@@ -66,12 +66,35 @@ jobs:
             ln -s android-37.0 "$SDK_ROOT/platforms/android-37"
           fi
 
+      - name: Check Available Signing Keystore
+        id: keystore-check
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$STORE_PASSWORD" ] && [ -n "$KEY_PASSWORD" ]; then
+            echo "needs_fallback=false" >> "$GITHUB_OUTPUT"
+          elif [ -f debug.keystore.base64 ] || [ -f debug.keystore ]; then
+            echo "needs_fallback=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "needs_fallback=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Restore Cached Fallback Debug Keystore
+        if: steps.keystore-check.outputs.needs_fallback == 'true'
+        uses: actions/cache@v5
+        with:
+          path: debug.keystore
+          key: alhatef-fallback-debug-keystore-v1
+
       - name: Restore Consistent Signing Keystore (Upgrade-in-Place)
         id: signing
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          NEEDS_FALLBACK: ${{ steps.keystore-check.outputs.needs_fallback }}
         run: |
           if [ -n "$KEYSTORE_BASE64" ] && [ -n "$STORE_PASSWORD" ] && [ -n "$KEY_PASSWORD" ]; then
             printf '%s' "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > my-upload-key.jks
@@ -80,6 +103,7 @@ jobs:
               exit 1
             fi
             keytool -list -keystore my-upload-key.jks -storepass "$STORE_PASSWORD" > /dev/null
+            keytool -list -v -keystore my-upload-key.jks -storepass "$STORE_PASSWORD" | grep -E "SHA256:" || true
             echo "mode=release" >> "$GITHUB_OUTPUT"
             echo "Using permanent release keystore from GitHub Secrets."
           elif [ -f debug.keystore.base64 ]; then
@@ -89,15 +113,32 @@ jobs:
               exit 1
             fi
             keytool -list -keystore debug.keystore -storepass android > /dev/null
+            keytool -list -v -keystore debug.keystore -storepass android | grep -E "SHA256:" || true
             echo "mode=debug" >> "$GITHUB_OUTPUT"
             echo "Using repository debug.keystore.base64 for consistent upgrade-in-place signing."
           elif [ -f debug.keystore ]; then
             keytool -list -keystore debug.keystore -storepass android > /dev/null
+            keytool -list -v -keystore debug.keystore -storepass android | grep -E "SHA256:" || true
             echo "mode=debug" >> "$GITHUB_OUTPUT"
-            echo "Using existing repository debug.keystore."
+            if [ "$NEEDS_FALLBACK" = "true" ]; then
+              echo "::warning::Using cached fallback debug.keystore. Push debug.keystore.base64 to the repo root (or configure GitHub Secrets) for permanent upgrade-in-place signing that never expires."
+            else
+              echo "Using existing repository debug.keystore."
+            fi
           else
-            echo "::error::No signing keystore found. Push debug.keystore.base64 to the repository root, or add KEYSTORE_BASE64, STORE_PASSWORD, and KEY_PASSWORD in GitHub Secrets."
-            exit 1
+            echo "::warning::No keystore found in Secrets or repository root. Generating and caching a fallback debug.keystore so this build succeeds. To guarantee permanent upgrade-in-place updates (and compatibility with AI Studio APKs), push debug.keystore.base64 to the repo root or add KEYSTORE_BASE64, STORE_PASSWORD, and KEY_PASSWORD in GitHub Secrets."
+            keytool -genkeypair \
+              -keystore debug.keystore \
+              -storetype PKCS12 \
+              -alias androiddebugkey \
+              -storepass android \
+              -keypass android \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+            keytool -list -v -keystore debug.keystore -storepass android | grep -E "SHA256:" || true
+            echo "mode=debug" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Build Signed Release APK
