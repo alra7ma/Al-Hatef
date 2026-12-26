@@ -1,27 +1,17 @@
 package com.example.ui.viewmodel
 
 import android.app.Application
+import android.content.ClipboardManager
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.AlHatefApp
 import com.example.data.local.AutomationRuleEntity
-import com.example.data.local.BlockedEventEntity
 import com.example.data.local.BlockedRuleEntity
-import com.example.data.local.CallLogFlagEntity
-import com.example.data.local.CallNoteEntity
-import com.example.data.local.CallScriptEntity
 import com.example.data.local.CampaignItemEntity
-import com.example.data.local.ContactMetaEntity
-import com.example.data.local.CustomGroupEntity
 import com.example.data.local.EmergencyCardEntity
-import com.example.data.local.LocalContactEntity
-import com.example.data.local.QuickReplyEntity
 import com.example.data.local.ReminderEntity
-import com.example.data.local.SpeedDialEntity
-import com.example.data.local.UssdCodeEntity
 import com.example.data.model.AppSettings
 import com.example.data.model.AppTab
-import com.example.data.model.CallDirection
 import com.example.data.model.CallFilter
 import com.example.data.model.CallLogEntry
 import com.example.data.model.CallStats
@@ -30,12 +20,11 @@ import com.example.data.model.CrmStage
 import com.example.data.model.SimInfo
 import com.example.data.model.ToolsDestination
 import com.example.util.ArabicPhoneUtils
-import com.example.util.BackupCryptoUtils
-import com.example.util.VcfCsvBackupUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -77,7 +66,7 @@ class AlHatefViewModel(application: Application) : AndroidViewModel(application)
 
     private val _redialCountdown = MutableStateFlow<Pair<String, Int>?>(null)
     val redialCountdown: StateFlow<Pair<String, Int>?> = _redialCountdown.asStateFlow()
-    private var redialJob: kotlinx.coroutines.Job? = null
+    private var redialJob: Job? = null
     private var redialSimSlot: Int = 0
 
     private val _recentsFilter = MutableStateFlow(CallFilter.ALL)
@@ -125,6 +114,19 @@ class AlHatefViewModel(application: Application) : AndroidViewModel(application)
     private var appliedInitialStartTab = false
     private var refreshJob: Job? = null
 
+    private val recordsHelper = ViewModelRecordsHelper(
+        scope = viewModelScope,
+        dao = dao,
+        repo = repo,
+        telecom = telecom,
+        onMessage = ::showMessage,
+        onRefresh = ::refreshSystemData,
+        onClearSelectedContact = { _selectedContact.value = null },
+        onFilterRawLogs = { id -> _rawCallLogs.value = _rawCallLogs.value.filterNot { it.id == id } },
+        onClearRawLogs = { _rawCallLogs.value = emptyList() },
+    )
+    private val backupHelper = ViewModelBackupHelper(viewModelScope, dao, prefs, ::showMessage)
+
     // Room Flows
     val blockedRules = dao.observeBlockedRules().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val blockedEvents = dao.observeBlockedEvents().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -142,51 +144,17 @@ class AlHatefViewModel(application: Application) : AndroidViewModel(application)
     private val localContacts = dao.observeLocalContacts().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     private val callLogFlags = dao.observeCallLogFlags().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    // Unified contacts (computed off Main thread)
     val allContacts: StateFlow<List<ContactEntry>> = combine(
-        _rawSystemContacts,
-        localContacts,
-        contactMeta,
-        _isDecoyMode,
+        _rawSystemContacts, localContacts, contactMeta, _isDecoyMode,
     ) { sys, loc, meta, decoy ->
         if (decoy) emptyList() else repo.mergeWithMeta(sys, loc, meta)
     }.flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    // Enriched call logs (O(N+M) contact hash join on Default dispatcher)
     val allCallLogs: StateFlow<List<CallLogEntry>> = combine(
-        _rawCallLogs,
-        allContacts,
-        callLogFlags,
-        callNotes,
-        _isDecoyMode,
+        _rawCallLogs, allContacts, callLogFlags, callNotes, _isDecoyMode,
     ) { logs, contacts, flags, notes, decoy ->
-        if (decoy) return@combine emptyList()
-        val contactsBySuffix = HashMap<String, ContactEntry>(contacts.size * 2)
-        for (c in contacts) {
-            val primaryKey = ArabicPhoneUtils.digitsOnly(c.primaryNumber).takeLast(9)
-            if (primaryKey.length >= 7) contactsBySuffix.putIfAbsent(primaryKey, c)
-            for (n in c.numbers) {
-                val altKey = ArabicPhoneUtils.digitsOnly(n.number).takeLast(9)
-                if (altKey.length >= 7) contactsBySuffix.putIfAbsent(altKey, c)
-            }
-        }
-        val flagMap = flags.associateBy { it.callKey }
-        val noteMap = notes.groupBy { ArabicPhoneUtils.digitsOnly(it.normalizedNumber).takeLast(9) }
-        logs.map { log ->
-            val key = ArabicPhoneUtils.digitsOnly(log.number).takeLast(9)
-            val matched = if (key.length >= 7) contactsBySuffix[key] else contacts.firstOrNull { ArabicPhoneUtils.numbersMatch(it.primaryNumber, log.number) }
-            val flag = flagMap[key] ?: flagMap[log.id.toString()]
-            val latestNote = noteMap[key]?.firstOrNull()?.note.orEmpty()
-            log.copy(
-                cachedName = matched?.displayName ?: log.cachedName,
-                isSaved = matched != null,
-                isPinned = flag?.isPinned == true,
-                isStarred = flag?.isStarred == true,
-                callbackDone = flag?.callbackDone == true,
-                note = latestNote,
-            )
-        }
+        enrichCallLogs(logs, contacts, flags, notes, decoy)
     }.flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
@@ -201,30 +169,7 @@ class AlHatefViewModel(application: Application) : AndroidViewModel(application)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val keypadMatches: StateFlow<List<ContactEntry>> = combine(_dialInput, allContacts) { query, contacts ->
-        if (query.isBlank()) emptyList()
-        else {
-            val cleanQ = ArabicPhoneUtils.convertEasternDigits(query.trim())
-            val qDigits = ArabicPhoneUtils.digitsOnly(cleanQ)
-            contacts.asSequence()
-                .filter { c ->
-                    !c.isArchived && !c.isVaulted &&
-                        ArabicPhoneUtils.matchesQuery(query, c.displayName, c.primaryNumber, "${c.notes} ${c.organization} ${c.jobTitle} ${c.customTag}")
-                }
-                .map { c ->
-                    val numDigits = ArabicPhoneUtils.digitsOnly(c.primaryNumber)
-                    val score = when {
-                        qDigits.isNotEmpty() && numDigits.startsWith(qDigits) -> 100
-                        qDigits.isNotEmpty() && ArabicPhoneUtils.toT9(c.displayName).startsWith(qDigits) -> 90
-                        qDigits.isNotEmpty() && numDigits.contains(qDigits) -> 70
-                        else -> 50
-                    } + (if (c.isStarred) 15 else 0) + (if (c.preferredSim in 1..2) 3 else 0)
-                    c to score
-                }
-                .sortedByDescending { it.second }
-                .take(6)
-                .map { it.first }
-                .toList()
-        }
+        matchKeypadContacts(query, contacts)
     }.flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
@@ -266,8 +211,7 @@ class AlHatefViewModel(application: Application) : AndroidViewModel(application)
 
     fun checkClipboard() {
         viewModelScope.launch {
-            val s = prefs.current()
-            if (s.clipboardAutoDetect) {
+            if (prefs.current().clipboardAutoDetect) {
                 val all = telecom.readAllClipboardPhones()
                 _clipboardPhones.value = all
                 _clipboardPhone.value = all.firstOrNull()
@@ -279,10 +223,9 @@ class AlHatefViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun readRawClipboardText(): String {
-        val cm = app.getSystemService(android.content.ClipboardManager::class.java) ?: return ""
+        val cm = app.getSystemService(ClipboardManager::class.java) ?: return ""
         val clip = cm.primaryClip ?: return ""
-        if (clip.itemCount == 0) return ""
-        return clip.getItemAt(0)?.coerceToText(app)?.toString().orEmpty()
+        return if (clip.itemCount == 0) "" else clip.getItemAt(0)?.coerceToText(app)?.toString().orEmpty()
     }
 
     fun dismissClipboard() {
@@ -300,12 +243,10 @@ class AlHatefViewModel(application: Application) : AndroidViewModel(application)
         _toolsDest.value = dest
     }
 
-    fun goBackFromTools(): Boolean {
-        return if (_selectedTab.value == AppTab.TOOLS && _toolsDest.value != ToolsDestination.HUB) {
-            _toolsDest.value = ToolsDestination.HUB
-            true
+    fun goBackFromTools(): Boolean =
+        if (_selectedTab.value == AppTab.TOOLS && _toolsDest.value != ToolsDestination.HUB) {
+            _toolsDest.value = ToolsDestination.HUB; true
         } else false
-    }
 
     fun updateDialInput(value: String) {
         _dialInput.value = ArabicPhoneUtils.cleanDialInput(value, settings.value.convertEasternDigits)
@@ -335,9 +276,7 @@ class AlHatefViewModel(application: Application) : AndroidViewModel(application)
     fun openContactDetail(contact: ContactEntry?) {
         if (contact != null && contact.isLocked && settings.value.pinEnabled && settings.value.appPinHash.isNotBlank()) {
             _lockedContactPrompt.value = contact
-        } else {
-            _selectedContact.value = contact
-        }
+        } else _selectedContact.value = contact
     }
 
     fun unlockContactWithPin(pin: String): Boolean {
@@ -361,7 +300,7 @@ class AlHatefViewModel(application: Application) : AndroidViewModel(application)
         redialJob = viewModelScope.launch {
             for (sec in interval downTo 1) {
                 _redialCountdown.value = clean to sec
-                kotlinx.coroutines.delay(1000)
+                delay(1000)
             }
             _redialCountdown.value = null
             executeCall(clean, redialSimSlot)
@@ -378,20 +317,13 @@ class AlHatefViewModel(application: Application) : AndroidViewModel(application)
         val cleaned = ArabicPhoneUtils.cleanDialInput(rawNumber, settings.value.convertEasternDigits)
         if (cleaned.isBlank()) {
             val last = settings.value.lastCallNumber
-            if (last.isNotBlank()) {
-                _dialInput.value = last
-            } else {
-                showMessage("أدخل رقماً للاتصال")
-            }
+            if (last.isNotBlank()) _dialInput.value = last else showMessage("أدخل رقماً للاتصال")
             return
         }
         val s = settings.value
         val isIntl = ArabicPhoneUtils.isInternationalNumber(cleaned, s.homeCountryCode)
-        if (s.confirmBeforeCall || (s.confirmInternational && isIntl)) {
-            _pendingConfirmCall.value = cleaned to simSlot
-        } else {
-            executeCall(cleaned, simSlot)
-        }
+        if (s.confirmBeforeCall || (s.confirmInternational && isIntl)) _pendingConfirmCall.value = cleaned to simSlot
+        else executeCall(cleaned, simSlot)
     }
 
     fun confirmPendingCall() {
@@ -403,392 +335,84 @@ class AlHatefViewModel(application: Application) : AndroidViewModel(application)
     fun dismissPendingCall() { _pendingConfirmCall.value = null }
 
     private fun executeCall(number: String, simSlot: Int) {
-        val ok = telecom.placeCall(number, simSlot)
-        if (ok) {
+        if (telecom.placeCall(number, simSlot)) {
             telecom.vibrateTap(settings.value.connectVibrate, strong = true)
             updateSettings { it.copy(lastCallNumber = number) }
         }
     }
 
-    fun updateSettings(transform: (AppSettings) -> AppSettings) {
-        viewModelScope.launch { prefs.update(transform) }
-    }
+    fun updateSettings(transform: (AppSettings) -> AppSettings) { viewModelScope.launch { prefs.update(transform) } }
+    fun showMessage(msg: String) { viewModelScope.launch { _snackbar.emit(msg) } }
 
-    fun showMessage(msg: String) {
-        viewModelScope.launch { _snackbar.emit(msg) }
-    }
+    // Delegated record operations
+    fun blockNumber(number: String, category: String = "مزعج", reason: String = "", type: String = "EXACT", isWhitelist: Boolean = false) =
+        recordsHelper.blockNumber(number, category, reason, type, isWhitelist)
+    fun deleteBlockRule(id: Long) = recordsHelper.deleteBlockRule(id)
+    fun toggleBlockRule(rule: BlockedRuleEntity) = recordsHelper.toggleBlockRule(rule)
+    fun clearBlockedEvents() = recordsHelper.clearBlockedEvents()
+    fun addRegionalSpamPack(packKey: String) = recordsHelper.addRegionalSpamPack(packKey)
 
-    // Blocking
-    fun blockNumber(number: String, category: String = "مزعج", reason: String = "", type: String = "EXACT", isWhitelist: Boolean = false) {
-        val clean = ArabicPhoneUtils.cleanDialInput(number)
-        if (clean.isBlank()) return
-        viewModelScope.launch {
-            dao.upsertBlockedRule(
-                BlockedRuleEntity(pattern = clean, ruleType = type, category = category, reason = reason, isWhitelist = isWhitelist)
-            )
-            showMessage(if (isWhitelist) "تمت الإضافة للقائمة البيضاء" else "تم حظر الرقم بنجاح")
-        }
-    }
-
-    fun deleteBlockRule(id: Long) {
-        viewModelScope.launch {
-            dao.deleteBlockedRule(id)
-            showMessage("تم حذف القاعدة")
-        }
-    }
-
-    fun toggleBlockRule(rule: BlockedRuleEntity) {
-        viewModelScope.launch {
-            dao.upsertBlockedRule(rule.copy(isEnabled = !rule.isEnabled))
-        }
-    }
-
-    fun clearBlockedEvents() {
-        viewModelScope.launch {
-            dao.clearBlockedEvents()
-            showMessage("تم مسح سجل الحظر")
-        }
-    }
-
-    fun addRegionalSpamPack(packKey: String) {
-        val rulesToAdd = when (packKey) {
-            "EG_MARKETING" -> listOf(
-                Triple("19", "PREFIX", "خطوط ساخنة وترويج"),
-                Triple("16", "PREFIX", "عروض ومبيعات"),
-                Triple("022", "PREFIX", "تسويق أرضي القاهرة"),
-            )
-            "SA_PROMO" -> listOf(
-                Triple("9200", "PREFIX", "مراكز اتصال ترويجية"),
-                Triple("800", "PREFIX", "أرقام مجانية تسويقية"),
-            )
-            "UAE_PROMO" -> listOf(
-                Triple("800", "PREFIX", "مبيعات الإمارات"),
-                Triple("600", "PREFIX", "مراكز خدمات وترويج"),
-            )
-            "INTL_SCAM" -> listOf(
-                Triple("+224", "COUNTRY", "مكالمات دولية مشبوهة"),
-                Triple("+247", "COUNTRY", "مكالمات دولية مشبوهة"),
-                Triple("+882", "COUNTRY", "أرقام أقمار صناعية مكلفة"),
-            )
-            else -> emptyList()
-        }
-        viewModelScope.launch {
-            rulesToAdd.forEach { (pat, type, cat) ->
-                dao.upsertBlockedRule(BlockedRuleEntity(pattern = pat, ruleType = type, category = cat, reason = "حزمة حماية جاهزة"))
-            }
-            showMessage("تمت إضافة ${rulesToAdd.size} قواعد حماية")
-        }
-    }
-
-    // Contacts & Metadata
     fun addContact(
-        name: String,
-        phone: String,
-        secondary: String = "",
-        email: String = "",
-        org: String = "",
-        jobTitle: String = "",
-        address: String = "",
-        birthday: String = "",
-        notes: String = "",
-        tag: String = "",
-        photoUri: String? = null,
-        saveToSystem: Boolean = true,
-        expiresInHours: Int = 0,
-    ) {
-        if (name.isBlank() || phone.isBlank()) {
-            showMessage("الاسم ورقم الهاتف مطلوبان")
-            return
-        }
-        viewModelScope.launch {
-            val cleanPhone = ArabicPhoneUtils.cleanDialInput(phone)
-            if (saveToSystem && telecom.hasPermission(android.Manifest.permission.WRITE_CONTACTS)) {
-                repo.insertSystemContact(name.trim(), cleanPhone, email.trim(), org.trim())
-            } else {
-                val exp = if (expiresInHours > 0) System.currentTimeMillis() + expiresInHours * 3_600_000L else 0L
-                dao.upsertLocalContact(
-                    LocalContactEntity(
-                        displayName = name.trim(),
-                        phoneNumber = cleanPhone,
-                        secondaryNumber = ArabicPhoneUtils.cleanDialInput(secondary),
-                        email = email.trim(),
-                        organization = org.trim(),
-                        jobTitle = jobTitle.trim(),
-                        address = address.trim(),
-                        birthday = birthday.trim(),
-                        notes = notes.trim(),
-                        tag = tag,
-                        photoUri = photoUri,
-                        expiresAt = exp,
-                    )
-                )
-            }
-            if (tag.isNotBlank() || notes.isNotBlank() || birthday.isNotBlank() || jobTitle.isNotBlank()) {
-                val key = ArabicPhoneUtils.digitsOnly(cleanPhone).takeLast(9)
-                if (key.isNotEmpty()) {
-                    val prev = dao.getContactMeta(key) ?: ContactMetaEntity(normalizedNumber = key)
-                    dao.upsertContactMeta(
-                        prev.copy(
-                            customTag = tag.ifBlank { prev.customTag },
-                            notes = notes.trim().ifBlank { prev.notes },
-                            company = org.trim().ifBlank { prev.company },
-                            jobTitle = jobTitle.trim().ifBlank { prev.jobTitle },
-                            birthday = birthday.trim().ifBlank { prev.birthday },
-                            updatedAt = System.currentTimeMillis(),
-                        )
-                    )
-                }
-            }
-            refreshSystemData()
-            showMessage("تم حفظ جهة الاتصال")
-        }
-    }
-
-    fun deleteLocalContact(id: Long) {
-        viewModelScope.launch {
-            if (id < 0) {
-                dao.deleteLocalContact(-id)
-                _selectedContact.value = null
-                showMessage("تم حذف جهة الاتصال المحلية")
-            }
-        }
-    }
-
+        name: String, phone: String, secondary: String = "", email: String = "", org: String = "",
+        jobTitle: String = "", address: String = "", birthday: String = "", notes: String = "",
+        tag: String = "", photoUri: String? = null, saveToSystem: Boolean = true, expiresInHours: Int = 0,
+    ) = recordsHelper.addContact(name, phone, secondary, email, org, jobTitle, address, birthday, notes, tag, photoUri, saveToSystem, expiresInHours)
+    fun deleteLocalContact(id: Long) = recordsHelper.deleteLocalContact(id)
     fun saveContactMeta(
-        number: String,
-        tag: String? = null,
-        notes: String? = null,
-        preferredSim: Int? = null,
-        crmStage: CrmStage? = null,
-        dealValue: String? = null,
-        rating: Int? = null,
-        isArchived: Boolean? = null,
-        isVaulted: Boolean? = null,
-        isEmergency: Boolean? = null,
-        isLocked: Boolean? = null,
-        birthday: String? = null,
-        periodicDays: Int? = null,
-    ) {
-        val key = ArabicPhoneUtils.digitsOnly(number).takeLast(9)
-        if (key.isEmpty()) return
-        viewModelScope.launch {
-            val prev = dao.getContactMeta(key) ?: ContactMetaEntity(normalizedNumber = key)
-            dao.upsertContactMeta(
-                prev.copy(
-                    customTag = tag ?: prev.customTag,
-                    notes = notes ?: prev.notes,
-                    preferredSim = preferredSim ?: prev.preferredSim,
-                    crmStage = crmStage?.name ?: prev.crmStage,
-                    dealValue = dealValue ?: prev.dealValue,
-                    rating = rating ?: prev.rating,
-                    isArchived = isArchived ?: prev.isArchived,
-                    isVaulted = isVaulted ?: prev.isVaulted,
-                    isEmergencyAllowed = isEmergency ?: prev.isEmergencyAllowed,
-                    isLocked = isLocked ?: prev.isLocked,
-                    birthday = birthday ?: prev.birthday,
-                    periodicContactDays = periodicDays ?: prev.periodicContactDays,
-                    updatedAt = System.currentTimeMillis(),
-                )
-            )
-            showMessage("تم تحديث البيانات")
-        }
-    }
+        number: String, tag: String? = null, notes: String? = null, preferredSim: Int? = null,
+        crmStage: CrmStage? = null, dealValue: String? = null, rating: Int? = null,
+        isArchived: Boolean? = null, isVaulted: Boolean? = null, isEmergency: Boolean? = null,
+        isLocked: Boolean? = null, birthday: String? = null, periodicDays: Int? = null,
+    ) = recordsHelper.saveContactMeta(number, tag, notes, preferredSim, crmStage, dealValue, rating, isArchived, isVaulted, isEmergency, isLocked, birthday, periodicDays)
 
-    // Call log actions
-    fun toggleCallPin(log: CallLogEntry) {
-        val key = ArabicPhoneUtils.digitsOnly(log.number).takeLast(9)
-        viewModelScope.launch {
-            val cur = dao.getCallLogFlag(key) ?: CallLogFlagEntity(key)
-            dao.upsertCallLogFlag(cur.copy(isPinned = !cur.isPinned, updatedAt = System.currentTimeMillis()))
-        }
-    }
+    fun toggleCallPin(log: CallLogEntry) = recordsHelper.toggleCallPin(log)
+    fun toggleCallStar(log: CallLogEntry) = recordsHelper.toggleCallStar(log)
+    fun markCallbackDone(log: CallLogEntry, done: Boolean) = recordsHelper.markCallbackDone(log, done)
+    fun markAllMissedDone() = recordsHelper.markAllMissedDone(allCallLogs.value)
+    fun deleteCallLog(log: CallLogEntry) = recordsHelper.deleteCallLog(log)
+    fun clearAllCallLogs() = recordsHelper.clearAllCallLogs()
 
-    fun toggleCallStar(log: CallLogEntry) {
-        val key = ArabicPhoneUtils.digitsOnly(log.number).takeLast(9)
-        viewModelScope.launch {
-            val cur = dao.getCallLogFlag(key) ?: CallLogFlagEntity(key)
-            dao.upsertCallLogFlag(cur.copy(isStarred = !cur.isStarred, updatedAt = System.currentTimeMillis()))
-        }
-    }
-
-    fun markCallbackDone(log: CallLogEntry, done: Boolean) {
-        val key = ArabicPhoneUtils.digitsOnly(log.number).takeLast(9)
-        viewModelScope.launch {
-            val cur = dao.getCallLogFlag(key) ?: CallLogFlagEntity(key)
-            dao.upsertCallLogFlag(cur.copy(callbackDone = done, updatedAt = System.currentTimeMillis()))
-            showMessage(if (done) "تم وضع علامة تمت المعاودة" else "تمت إعادة المكالمة للمتابعة")
-        }
-    }
-
-    fun deleteCallLog(log: CallLogEntry) {
-        viewModelScope.launch {
-            val ok = repo.deleteSystemCallLogById(log.id)
-            if (ok) {
-                _rawCallLogs.value = _rawCallLogs.value.filterNot { it.id == log.id }
-                showMessage("تم حذف المكالمة من السجل")
-            } else {
-                showMessage("يلزم منح صلاحية تعديل السجل لحذف المكالمة")
-            }
-        }
-    }
-
-    fun clearAllCallLogs() {
-        viewModelScope.launch {
-            if (repo.clearAllSystemCallLogs()) {
-                _rawCallLogs.value = emptyList()
-                showMessage("تم مسح سجل المكالمات")
-            } else {
-                showMessage("يلزم صلاحية تعديل سجل المكالمات")
-            }
-        }
-    }
-
-    // Notes, Reminders, SpeedDial, QuickReplies, USSD, Automation, Campaigns
-    fun addCallNote(number: String, note: String, outcome: String = "ناجحة") {
-        if (note.isBlank()) return
-        viewModelScope.launch {
-            dao.insertCallNote(
-                CallNoteEntity(
-                    normalizedNumber = ArabicPhoneUtils.normalizeNumberForMatch(number),
-                    outcome = outcome,
-                    note = note.trim(),
-                )
-            )
-            showMessage("تم حفظ الملاحظة")
-        }
-    }
-
-    fun deleteCallNote(id: Long) { viewModelScope.launch { dao.deleteCallNote(id) } }
-
-    fun clearAllCallNotes() {
-        viewModelScope.launch {
-            dao.clearCallNotes()
-            showMessage("تم مسح جميع ملاحظات المكالمات")
-        }
-    }
-
-    fun addReminder(contactName: String, phone: String, title: String, dueAt: Long, priority: String = "عادي") {
-        viewModelScope.launch {
-            dao.upsertReminder(
-                ReminderEntity(
-                    contactName = contactName.ifBlank { phone },
-                    phoneNumber = phone,
-                    title = title.ifBlank { "معاودة الاتصال" },
-                    dueAt = dueAt,
-                    priority = priority,
-                )
-            )
-            showMessage("تمت إضافة التذكير")
-        }
-    }
-
-    fun toggleReminderDone(reminder: ReminderEntity) {
-        viewModelScope.launch { dao.setReminderDone(reminder.id, !reminder.isDone) }
-    }
-
-    fun deleteReminder(id: Long) { viewModelScope.launch { dao.deleteReminder(id) } }
-
-    fun setSpeedDial(page: Int, slot: Int, label: String, phone: String) {
-        viewModelScope.launch {
-            dao.upsertSpeedDial(SpeedDialEntity("${page}_$slot", page, slot, label.ifBlank { phone }, phone))
-            showMessage("تم حفظ اختصار الطلب السريع ($slot)")
-        }
-    }
-
-    fun deleteSpeedDial(slotKey: String) {
-        viewModelScope.launch { dao.deleteSpeedDial(slotKey) }
-    }
-
-    fun addQuickReply(title: String, body: String, category: String = "عام") {
-        if (title.isBlank() || body.isBlank()) return
-        viewModelScope.launch {
-            dao.upsertQuickReply(QuickReplyEntity(title = title.trim(), body = body.trim(), category = category))
-            showMessage("تمت إضافة القالب")
-        }
-    }
-
-    fun deleteQuickReply(id: Long) { viewModelScope.launch { dao.deleteQuickReply(id) } }
-
-    fun addUssdCode(title: String, code: String, carrier: String = "عام") {
-        if (title.isBlank() || code.isBlank()) return
-        viewModelScope.launch {
-            dao.upsertUssdCode(UssdCodeEntity(title = title.trim(), code = code.trim(), carrier = carrier.trim().ifBlank { "عام" }))
-            showMessage("تم حفظ الرمز السريع")
-        }
-    }
-
-    fun deleteUssdCode(id: Long) { viewModelScope.launch { dao.deleteUssdCode(id) } }
-
-    fun addAutomationRule(title: String, triggerType: String, triggerValue: String, actionType: String, actionValue: String) {
-        if (title.isBlank()) return
-        viewModelScope.launch {
-            dao.upsertAutomationRule(
-                AutomationRuleEntity(
-                    title = title.trim(),
-                    triggerType = triggerType,
-                    triggerValue = triggerValue,
-                    actionType = actionType,
-                    actionValue = actionValue,
-                )
-            )
-            showMessage("تم إنشاء القاعدة الذكية")
-        }
-    }
-
-    fun toggleAutomationRule(rule: AutomationRuleEntity) {
-        viewModelScope.launch { dao.setAutomationRuleEnabled(rule.id, !rule.isEnabled) }
-    }
-
-    fun deleteAutomationRule(id: Long) { viewModelScope.launch { dao.deleteAutomationRule(id) } }
-
-    fun addCampaignItem(name: String, phone: String, campaignName: String = "حملة المتابعة") {
-        if (phone.isBlank()) return
-        viewModelScope.launch {
-            dao.upsertCampaignItem(CampaignItemEntity(campaignName = campaignName, contactName = name.ifBlank { phone }, phoneNumber = phone))
-            showMessage("تمت الإضافة لقائمة الاتصال")
-        }
-    }
-
-    fun updateCampaignStatus(item: CampaignItemEntity, status: String, note: String = item.note) {
-        viewModelScope.launch {
-            dao.upsertCampaignItem(
-                item.copy(status = status, attempts = item.attempts + 1, note = note, updatedAt = System.currentTimeMillis())
-            )
-        }
-    }
-
-    fun deleteCampaignItem(id: Long) { viewModelScope.launch { dao.deleteCampaignItem(id) } }
-
-    fun saveEmergencyCard(card: EmergencyCardEntity) {
-        viewModelScope.launch {
-            dao.upsertEmergencyCard(card)
-            showMessage("تم حفظ بطاقة الطوارئ الطبية")
-        }
-    }
+    fun addCallNote(number: String, note: String, outcome: String = "ناجحة") = recordsHelper.addCallNote(number, note, outcome)
+    fun deleteCallNote(id: Long) = recordsHelper.deleteCallNote(id)
+    fun clearAllCallNotes() = recordsHelper.clearAllCallNotes()
+    fun addReminder(contactName: String, phone: String, title: String, dueAt: Long, priority: String = "عادي") =
+        recordsHelper.addReminder(contactName, phone, title, dueAt, priority)
+    fun toggleReminderDone(reminder: ReminderEntity) = recordsHelper.toggleReminderDone(reminder)
+    fun deleteReminder(id: Long) = recordsHelper.deleteReminder(id)
+    fun setSpeedDial(page: Int, slot: Int, label: String, phone: String) = recordsHelper.setSpeedDial(page, slot, label, phone)
+    fun deleteSpeedDial(slotKey: String) = recordsHelper.deleteSpeedDial(slotKey)
+    fun addQuickReply(title: String, body: String, category: String = "عام") = recordsHelper.addQuickReply(title, body, category)
+    fun deleteQuickReply(id: Long) = recordsHelper.deleteQuickReply(id)
+    fun addUssdCode(title: String, code: String, carrier: String = "عام") = recordsHelper.addUssdCode(title, code, carrier)
+    fun deleteUssdCode(id: Long) = recordsHelper.deleteUssdCode(id)
+    fun addAutomationRule(title: String, triggerType: String, triggerValue: String, actionType: String, actionValue: String) =
+        recordsHelper.addAutomationRule(title, triggerType, triggerValue, actionType, actionValue)
+    fun toggleAutomationRule(rule: AutomationRuleEntity) = recordsHelper.toggleAutomationRule(rule)
+    fun deleteAutomationRule(id: Long) = recordsHelper.deleteAutomationRule(id)
+    fun addCampaignItem(name: String, phone: String, campaignName: String = "حملة المتابعة") =
+        recordsHelper.addCampaignItem(name, phone, campaignName)
+    fun updateCampaignStatus(item: CampaignItemEntity, status: String, note: String = item.note) =
+        recordsHelper.updateCampaignStatus(item, status, note)
+    fun deleteCampaignItem(id: Long) = recordsHelper.deleteCampaignItem(id)
+    fun saveEmergencyCard(card: EmergencyCardEntity) = recordsHelper.saveEmergencyCard(card)
+    fun addCustomGroup(name: String, colorHex: String, preferredSim: Int = 0) = recordsHelper.addCustomGroup(name, colorHex, preferredSim)
+    fun deleteCustomGroup(id: Long) = recordsHelper.deleteCustomGroup(id)
+    fun addCallScript(title: String, body: String, category: String = "مبيعات") = recordsHelper.addCallScript(title, body, category)
+    fun deleteCallScript(id: Long) = recordsHelper.deleteCallScript(id)
 
     // Security PIN
     fun verifyPin(pin: String): Boolean {
         val hash = ArabicPhoneUtils.sha256(pin)
         val s = settings.value
         return when {
-            hash == s.appPinHash -> {
-                _isLocked.value = false
-                _isDecoyMode.value = false
-                true
-            }
-            s.decoyPinHash.isNotBlank() && hash == s.decoyPinHash -> {
-                _isLocked.value = false
-                _isDecoyMode.value = true
-                true
-            }
+            hash == s.appPinHash -> { _isLocked.value = false; _isDecoyMode.value = false; true }
+            s.decoyPinHash.isNotBlank() && hash == s.decoyPinHash -> { _isLocked.value = false; _isDecoyMode.value = true; true }
             else -> false
         }
     }
 
     fun lockNow() {
-        if (settings.value.pinEnabled && settings.value.appPinHash.isNotBlank()) {
-            _isLocked.value = true
-        }
+        if (settings.value.pinEnabled && settings.value.appPinHash.isNotBlank()) _isLocked.value = true
     }
 
     fun setAppPin(pin: String, decoyPin: String = "") {
@@ -811,136 +435,16 @@ class AlHatefViewModel(application: Application) : AndroidViewModel(application)
         showMessage(if (pin.length >= 4) "تم تفعيل رمز الحماية" else "تم إلغاء قفل التطبيق")
     }
 
-    fun markAllMissedDone() {
-        viewModelScope.launch {
-            allCallLogs.value.filter { it.direction == CallDirection.MISSED && !it.callbackDone }.forEach { log ->
-                val key = ArabicPhoneUtils.digitsOnly(log.number).takeLast(9)
-                if (key.isNotEmpty()) {
-                    val cur = dao.getCallLogFlag(key) ?: CallLogFlagEntity(key)
-                    dao.upsertCallLogFlag(cur.copy(callbackDone = true, updatedAt = System.currentTimeMillis()))
-                }
-            }
-            showMessage("تم تحديد كل المكالمات الفائتة كمقروءة")
-        }
-    }
-
-    fun addCustomGroup(name: String, colorHex: String, preferredSim: Int = 0) {
-        if (name.isBlank()) return
-        viewModelScope.launch {
-            dao.upsertCustomGroup(CustomGroupEntity(name = name.trim(), colorHex = colorHex, preferredSim = preferredSim))
-            showMessage("تم إنشاء المجموعة")
-        }
-    }
-
-    fun deleteCustomGroup(id: Long) {
-        viewModelScope.launch { dao.deleteCustomGroup(id) }
-    }
-
-    fun addCallScript(title: String, body: String, category: String = "مبيعات") {
-        if (title.isBlank() || body.isBlank()) return
-        viewModelScope.launch {
-            dao.upsertCallScript(CallScriptEntity(title = title.trim(), body = body.trim(), category = category))
-            showMessage("تم حفظ نص المكالمة")
-        }
-    }
-
-    fun deleteCallScript(id: Long) {
-        viewModelScope.launch { dao.deleteCallScript(id) }
-    }
-
-    fun mergeDuplicateGroup(group: List<ContactEntry>) {
-        if (group.size < 2) return
-        viewModelScope.launch {
-            val primary = group.first()
-            val mergedNote = group.mapNotNull { it.notes.takeIf(String::isNotBlank) }.distinct().joinToString(" | ")
-            val mergedEmail = group.firstOrNull { it.email.isNotBlank() }?.email.orEmpty()
-            val mergedTag = group.firstOrNull { it.customTag.isNotBlank() }?.customTag.orEmpty()
-            val mergedOrg = group.firstOrNull { it.organization.isNotBlank() }?.organization.orEmpty()
-            val key = ArabicPhoneUtils.digitsOnly(primary.primaryNumber).takeLast(9)
-            val prev = dao.getContactMeta(key) ?: ContactMetaEntity(normalizedNumber = key)
-            dao.upsertContactMeta(
-                prev.copy(
-                    notes = mergedNote,
-                    customTag = mergedTag,
-                    company = mergedOrg,
-                    updatedAt = System.currentTimeMillis(),
-                )
-            )
-            // Remove extra local-only duplicates cleanly
-            group.drop(1).filter { it.isLocalOnly }.forEach { extra ->
-                dao.deleteLocalContact(-extra.id)
-            }
-            if (primary.isLocalOnly && mergedEmail.isNotBlank()) {
-                val existingLocal = localContacts.value.firstOrNull { it.id == -primary.id }
-                if (existingLocal != null) {
-                    dao.upsertLocalContact(existingLocal.copy(email = mergedEmail, notes = mergedNote, tag = mergedTag))
-                }
-            }
-            showMessage("تم دمج بيانات ${group.size} جهات اتصال بنجاح")
-        }
-    }
-
-    fun importContactsCsv(content: String) {
-        viewModelScope.launch {
-            val parsed = VcfCsvBackupUtils.parseContactsCsv(content)
-            parsed.forEach { dao.upsertLocalContact(it) }
-            showMessage("تم استيراد ${parsed.size} عميل من CSV")
-        }
-    }
-
-    // Export / Import (supports optional AES-256-GCM password!)
-    suspend fun buildJsonBackup(password: String = ""): String {
-        val raw = VcfCsvBackupUtils.exportJsonBackup(dao)
-        return if (password.isNotBlank()) BackupCryptoUtils.encrypt(raw, password) else raw
-    }
-
-    fun restoreJsonBackup(rawContent: String, password: String = "") {
-        viewModelScope.launch {
-            runCatching {
-                val json = if (BackupCryptoUtils.isEncrypted(rawContent)) {
-                    require(password.isNotBlank()) { "هذا الملف مشفّر — أدخل كلمة المرور أولاً" }
-                    BackupCryptoUtils.decrypt(rawContent, password)
-                } else rawContent
-                VcfCsvBackupUtils.importJsonBackup(dao, json)
-            }
-                .onSuccess { showMessage("تمت استعادة $it عنصر بنجاح") }
-                .onFailure { showMessage(it.message ?: "فشل استعادة النسخة: تأكد من الملف وكلمة المرور") }
-        }
-    }
-
-    fun buildVcfExport(): String = VcfCsvBackupUtils.buildVcfAll(allContacts.value)
-    fun importVcf(content: String) {
-        viewModelScope.launch {
-            val parsed = VcfCsvBackupUtils.parseVcf(content)
-            parsed.forEach { dao.upsertLocalContact(it) }
-            showMessage("تم استيراد ${parsed.size} جهة اتصال")
-        }
-    }
-
-    fun buildCsvExport(): String = VcfCsvBackupUtils.buildCallLogCsv(allCallLogs.value)
-
-    fun resetSettingsOnly() {
-        viewModelScope.launch {
-            prefs.resetDefaultsKeepingOnboarding()
-            showMessage("تمت إعادة ضبط الإعدادات للوضع الافتراضي")
-        }
-    }
-
-    fun clearLocalExtras() {
-        viewModelScope.launch {
-            dao.clearBlockedRules()
-            dao.clearBlockedEvents()
-            dao.clearContactMeta()
-            dao.clearCallNotes()
-            dao.clearReminders()
-            dao.clearSpeedDial()
-            dao.clearCampaignItems()
-            dao.clearLocalContacts()
-            dao.clearCustomGroups()
-            dao.clearCallScripts()
-            showMessage("تم مسح البيانات المحلية بنجاح")
-        }
-    }
+    // Delegated merge / backup / export / reset
+    fun mergeDuplicateGroup(group: List<ContactEntry>) = backupHelper.mergeDuplicateGroup(group, localContacts.value)
+    fun importContactsCsv(content: String) = backupHelper.importContactsCsv(content)
+    suspend fun buildJsonBackup(password: String = ""): String = backupHelper.buildJsonBackup(password)
+    fun restoreJsonBackup(rawContent: String, password: String = "") = backupHelper.restoreJsonBackup(rawContent, password)
+    fun buildVcfExport(): String = backupHelper.buildVcfExport(allContacts.value)
+    fun importVcf(content: String) = backupHelper.importVcf(content)
+    fun buildCsvExport(): String = backupHelper.buildCsvExport(allCallLogs.value)
+    fun resetSettingsOnly() = backupHelper.resetSettingsOnly()
+    fun clearLocalExtras() = backupHelper.clearLocalExtras()
 
     override fun onCleared() {
         super.onCleared()

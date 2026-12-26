@@ -281,141 +281,24 @@ fun RecentsScreen(
     }
 
     detailLog?.let { log ->
-        val callerStats = remember(log.number, logs) {
-            val matching = logs.filter { ArabicPhoneUtils.numbersMatch(it.number, log.number) }
-            Triple(
-                matching.size,
-                matching.count { it.direction == CallDirection.MISSED },
-                matching.sumOf { it.durationSec },
-            )
-        }
-        ModalBottomSheet(onDismissRequest = { detailLog = null }) {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    ContactAvatar(log.cachedName ?: log.number, size = 54.dp, isStarred = log.isStarred)
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(log.cachedName ?: "رقم غير مسجل", style = MaterialTheme.typography.titleLarge)
-                        LtrPhoneText(log.number, style = MaterialTheme.typography.bodyMedium)
-                        Text(
-                            "${ArabicPhoneUtils.formatExactTime(log.timestamp)} • ${ArabicPhoneUtils.formatDuration(log.durationSec)}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-
-                // Per-caller history summary
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.SpaceEvenly,
-                    ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("${callerStats.first}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                            Text("مكالمة", style = MaterialTheme.typography.labelSmall)
-                        }
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("${callerStats.second}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = CallMissedRed)
-                            Text("فائتة", style = MaterialTheme.typography.labelSmall)
-                        }
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(ArabicPhoneUtils.formatDuration(callerStats.third), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                            Text("إجمالي التحدث", style = MaterialTheme.typography.labelSmall)
-                        }
-                    }
-                }
-
-                // Quick actions
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    IconButton(onClick = { onCall(log.number, log.simSlot); detailLog = null }) {
-                        Icon(Icons.Default.Call, contentDescription = "اتصال", tint = CallIncomingGreen)
-                    }
-                    IconButton(onClick = { onWhatsApp(log.number); detailLog = null }) {
-                        Icon(Icons.AutoMirrored.Filled.Chat, contentDescription = "واتساب", tint = WhatsAppGreen)
-                    }
-                    IconButton(onClick = { onSms(log.number); detailLog = null }) {
-                        Icon(Icons.Outlined.Sms, contentDescription = "رسالة")
-                    }
-                    IconButton(onClick = { onCopy(log.number) }) {
-                        Icon(Icons.Outlined.ContentCopy, contentDescription = "نسخ")
-                    }
-                    IconButton(onClick = { onTogglePin(log) }) {
-                        Icon(if (log.isPinned) Icons.Default.PushPin else Icons.Outlined.PushPin, contentDescription = "تثبيت", tint = MaterialTheme.colorScheme.primary)
-                    }
-                    IconButton(onClick = { onToggleStar(log) }) {
-                        Icon(if (log.isStarred) Icons.Default.Star else Icons.Outlined.StarOutline, contentDescription = "تمييز بنجمة", tint = FavoriteGold)
-                    }
-                }
-
-                if (log.direction == CallDirection.MISSED) {
-                    OutlinedButton(
-                        onClick = { onMarkCallbackDone(log, !log.callbackDone); detailLog = null },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Icon(Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(if (log.callbackDone) "إعادة إلى قائمة المعاودة" else "وضع علامة تمت المعاودة")
-                    }
-                }
-
-                OutlinedTextField(
-                    value = noteText,
-                    onValueChange = { noteText = it },
-                    label = { Text("أضف ملاحظة على هذه المكالمة") },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(
-                        onClick = {
-                            if (noteText.isNotBlank()) {
-                                onAddNote(log.number, noteText)
-                                noteText = ""
-                            }
-                            detailLog = null
-                        },
-                        modifier = Modifier.weight(1f),
-                    ) { Text("حفظ الملاحظة") }
-                    OutlinedButton(
-                        onClick = {
-                            onAddReminder(log.cachedName ?: log.number, log.number, "معاودة الاتصال", System.currentTimeMillis() + 3_600_000L)
-                            detailLog = null
-                        },
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Icon(Icons.Outlined.AccessAlarm, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("تذكير ساعة")
-                    }
-                }
-
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(
-                        onClick = { onBlock(log.number); detailLog = null },
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Icon(Icons.Outlined.Block, contentDescription = null, tint = CallMissedRed, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("حظر", color = CallMissedRed)
-                    }
-                    OutlinedButton(
-                        onClick = { onDeleteLog(log); detailLog = null },
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("حذف")
-                    }
-                }
-                Spacer(Modifier.height(16.dp))
-            }
-        }
+        CallLogDetailSheet(
+            log = log,
+            allLogs = logs,
+            noteText = noteText,
+            onNoteTextChange = { noteText = it },
+            onDismiss = { detailLog = null },
+            onCall = onCall,
+            onWhatsApp = onWhatsApp,
+            onSms = onSms,
+            onCopy = onCopy,
+            onTogglePin = onTogglePin,
+            onToggleStar = onToggleStar,
+            onMarkCallbackDone = onMarkCallbackDone,
+            onAddNote = onAddNote,
+            onAddReminder = onAddReminder,
+            onBlock = onBlock,
+            onDeleteLog = onDeleteLog,
+        )
     }
 
     if (showClearConfirm) {
@@ -431,128 +314,4 @@ fun RecentsScreen(
             },
         )
     }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun SwipeableCallLogRow(
-    log: CallLogEntry,
-    settings: AppSettings,
-    onAction: (SwipeAction) -> Unit,
-    onClick: () -> Unit,
-    onCallClick: () -> Unit,
-) {
-    val dismissState = rememberSwipeToDismissBoxState(
-        confirmValueChange = { value ->
-            when (value) {
-                SwipeToDismissBoxValue.StartToEnd -> {
-                    if (settings.swipeRightAction != SwipeAction.NONE) onAction(settings.swipeRightAction)
-                    false
-                }
-                SwipeToDismissBoxValue.EndToStart -> {
-                    if (settings.swipeLeftAction != SwipeAction.NONE) onAction(settings.swipeLeftAction)
-                    false
-                }
-                SwipeToDismissBoxValue.Settled -> false
-            }
-        }
-    )
-
-    SwipeToDismissBox(
-        state = dismissState,
-        enableDismissFromStartToEnd = settings.swipeRightAction != SwipeAction.NONE,
-        enableDismissFromEndToStart = settings.swipeLeftAction != SwipeAction.NONE,
-        backgroundContent = {
-            val dir = dismissState.dismissDirection
-            val color by animateColorAsState(
-                targetValue = when (dir) {
-                    SwipeToDismissBoxValue.StartToEnd -> CallIncomingGreen
-                    SwipeToDismissBoxValue.EndToStart -> WhatsAppGreen
-                    else -> Color.Transparent
-                },
-                label = "swipe_bg",
-            )
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(color)
-                    .padding(horizontal = 20.dp),
-                contentAlignment = if (dir == SwipeToDismissBoxValue.StartToEnd) Alignment.CenterStart else Alignment.CenterEnd,
-            ) {
-                val label = if (dir == SwipeToDismissBoxValue.StartToEnd) settings.swipeRightAction.labelAr else settings.swipeLeftAction.labelAr
-                if (dir != SwipeToDismissBoxValue.Settled) {
-                    Text(label, color = Color.White, fontWeight = FontWeight.Bold)
-                }
-            }
-        },
-        content = {
-            Card(
-                onClick = onClick,
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = if (settings.compactDensity) 8.dp else 11.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    if (settings.showAvatars) {
-                        ContactAvatar(log.cachedName ?: log.number, size = 44.dp, isStarred = log.isStarred)
-                    }
-                    Column(modifier = Modifier.weight(1f)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            if (log.isPinned) {
-                                Icon(Icons.Default.PushPin, contentDescription = "مثبت", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(14.dp))
-                            }
-                            Text(
-                                text = (log.cachedName ?: log.number) + if (log.count > 1) " (${log.count})" else "",
-                                style = MaterialTheme.typography.titleSmall,
-                                color = if (log.direction == CallDirection.MISSED && !log.callbackDone) CallMissedRed else MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            val (dirIcon, dirTint) = when (log.direction) {
-                                CallDirection.INCOMING -> Icons.AutoMirrored.Filled.CallReceived to CallIncomingGreen
-                                CallDirection.OUTGOING -> Icons.AutoMirrored.Filled.CallMade to CallOutgoingBlue
-                                CallDirection.MISSED -> Icons.AutoMirrored.Filled.CallMissed to CallMissedRed
-                                CallDirection.REJECTED, CallDirection.BLOCKED -> Icons.Default.Block to CallBlockedAmber
-                            }
-                            Icon(dirIcon, contentDescription = null, tint = dirTint, modifier = Modifier.size(15.dp))
-                            if (settings.showNumbersInList && log.cachedName != null) {
-                                LtrPhoneText(log.number, style = MaterialTheme.typography.bodySmall)
-                            } else {
-                                Text(ArabicPhoneUtils.formatRelativeTime(log.timestamp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            if (log.simSlot in 1..2) {
-                                Surface(
-                                    shape = RoundedCornerShape(6.dp),
-                                    color = (if (log.simSlot == 1) SimOneColor else SimTwoColor).copy(alpha = 0.16f),
-                                ) {
-                                    Text(
-                                        text = "SIM ${log.simSlot}",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = if (log.simSlot == 1) SimOneColor else SimTwoColor,
-                                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
-                                    )
-                                }
-                            }
-                        }
-                        if (log.note.isNotBlank()) {
-                            Text(log.note, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
-                    Column(horizontalAlignment = Alignment.End) {
-                        Text(ArabicPhoneUtils.formatExactTime(log.timestamp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        IconButton(onClick = onCallClick) {
-                            Icon(Icons.Default.Call, contentDescription = "اتصال", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(21.dp))
-                        }
-                    }
-                }
-            }
-        }
-    )
 }

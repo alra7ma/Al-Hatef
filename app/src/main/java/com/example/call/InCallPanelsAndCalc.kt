@@ -1,0 +1,298 @@
+package com.example.call
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Backspace
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.data.local.CallScriptEntity
+import com.example.data.local.QuickReplyEntity
+import com.example.ui.theme.SalmonPrimary
+import com.example.util.ArabicPhoneUtils
+import java.util.Locale
+
+private val PanelCardColor = Color(0xFF2E1D18)
+
+@Composable
+internal fun InCallQuickReplyPanel(
+    quickReplies: List<QuickReplyEntity>,
+    onSelect: (String) -> Unit,
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(22.dp),
+        colors = CardDefaults.cardColors(containerColor = PanelCardColor),
+    ) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("رد سريع برسالة", color = Color.White, style = MaterialTheme.typography.titleSmall)
+            quickReplies.take(4).forEach { qr ->
+                Surface(
+                    onClick = { onSelect(qr.body) },
+                    shape = RoundedCornerShape(14.dp),
+                    color = Color.White.copy(alpha = 0.08f),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(qr.title, color = Color.White, modifier = Modifier.padding(12.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun InCallNotePanel(
+    quickNote: String,
+    onNoteChange: (String) -> Unit,
+    onSave: () -> Unit,
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(22.dp),
+        colors = CardDefaults.cardColors(containerColor = PanelCardColor),
+    ) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            OutlinedTextField(
+                value = quickNote,
+                onValueChange = onNoteChange,
+                label = { Text("ملاحظة أثناء المكالمة", color = Color(0xFFE0C8C0)) },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(8.dp))
+            Button(
+                onClick = onSave,
+                modifier = Modifier.align(Alignment.End),
+            ) { Text("حفظ الملاحظة") }
+        }
+    }
+}
+
+@Composable
+internal fun InCallDtmfPanel(
+    dtmfInput: String,
+    onBackspace: () -> Unit,
+    onDigit: (Char) -> Unit,
+) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        if (dtmfInput.isNotEmpty()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(ArabicPhoneUtils.formatLtr(dtmfInput), color = Color.White, fontSize = 22.sp)
+                IconButton(onClick = onBackspace) {
+                    Icon(Icons.AutoMirrored.Filled.Backspace, contentDescription = "حذف", tint = Color.White)
+                }
+            }
+        }
+        val rows = listOf(listOf('1', '2', '3'), listOf('4', '5', '6'), listOf('7', '8', '9'), listOf('*', '0', '#'))
+        rows.forEach { r ->
+            Row(horizontalArrangement = Arrangement.spacedBy(20.dp), modifier = Modifier.padding(vertical = 4.dp)) {
+                r.forEach { d ->
+                    Box(
+                        modifier = Modifier
+                            .size(56.dp)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.14f))
+                            .clickable { onDigit(d) },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(d.toString(), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun InCallCalcPanel(
+    calcExpr: String,
+    calcResult: String,
+    onKeyPress: (String) -> Unit,
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(22.dp),
+        colors = CardDefaults.cardColors(containerColor = PanelCardColor),
+    ) {
+        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("آلة حاسبة سريعة", color = Color(0xFFFFC9B9), style = MaterialTheme.typography.labelLarge)
+                Text(
+                    ArabicPhoneUtils.formatLtr(calcResult.ifBlank { calcExpr.ifBlank { "0" } }),
+                    color = Color.White,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+            if (calcExpr.isNotBlank() && calcResult.isNotBlank()) {
+                Text(
+                    ArabicPhoneUtils.formatLtr(calcExpr),
+                    color = Color(0xFFDDC5BE),
+                    style = MaterialTheme.typography.labelSmall,
+                    modifier = Modifier.align(Alignment.End),
+                )
+            }
+            val calcRows = listOf(
+                listOf("7", "8", "9", "÷"),
+                listOf("4", "5", "6", "×"),
+                listOf("1", "2", "3", "-"),
+                listOf("C", "0", ".", "+"),
+            )
+            calcRows.forEach { row ->
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    row.forEach { key ->
+                        Surface(
+                            onClick = { onKeyPress(key) },
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (key in listOf("÷", "×", "-", "+", "C")) {
+                                SalmonPrimary.copy(alpha = 0.28f)
+                            } else {
+                                Color.White.copy(alpha = 0.1f)
+                            },
+                            modifier = Modifier.weight(1f).height(48.dp),
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Text(key, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun InCallScriptPanel(callScripts: List<CallScriptEntity>) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(22.dp),
+        colors = CardDefaults.cardColors(containerColor = PanelCardColor),
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                "نصوص المكالمة الجاهزة",
+                color = Color(0xFFFFC9B9),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+            )
+            if (callScripts.isEmpty()) {
+                Text(
+                    "لا توجد نصوص محفوظة بعد. أضفها من المجموعات والنصوص.",
+                    color = Color(0xFFDDC5BE),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            } else {
+                callScripts.take(4).forEach { sc ->
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = Color.White.copy(alpha = 0.08f),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(modifier = Modifier.padding(10.dp)) {
+                            Text(sc.title, color = Color.White, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                            Spacer(Modifier.height(2.dp))
+                            Text(sc.body, color = Color(0xFFEBD8D2), style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun InCallActionButton(
+    icon: ImageVector,
+    label: String,
+    active: Boolean,
+    onClick: () -> Unit,
+) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Box(
+            modifier = Modifier
+                .size(62.dp)
+                .clip(CircleShape)
+                .background(if (active) Color.White else Color.White.copy(alpha = 0.14f))
+                .clickable(onClick = onClick),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = if (active) Color(0xFF2B1712) else Color.White,
+                modifier = Modifier.size(26.dp),
+            )
+        }
+        Text(text = label, color = Color(0xFFEBD8D2), style = MaterialTheme.typography.labelMedium)
+    }
+}
+
+private val CALC_TOKEN_REGEX = Regex("(\\d+\\.\\d+|\\d+|[+\\-*/])")
+
+internal fun evalSimpleExpression(raw: String): String {
+    val expr = raw.replace('×', '*').replace('÷', '/').trimEnd('+', '-', '*', '/', '.')
+    if (expr.isBlank()) return ""
+    return runCatching {
+        val tokens = CALC_TOKEN_REGEX.findAll(expr).map { it.value }.toMutableList()
+        if (tokens.isEmpty()) return ""
+        var i = 0
+        while (i < tokens.size) {
+            if ((tokens[i] == "*" || tokens[i] == "/") && i > 0 && i < tokens.size - 1) {
+                val a = tokens[i - 1].toDouble()
+                val b = tokens[i + 1].toDouble()
+                if (tokens[i] == "/" && b == 0.0) return "خطأ"
+                val res = if (tokens[i] == "*") a * b else a / b
+                tokens[i - 1] = res.toString()
+                tokens.removeAt(i)
+                tokens.removeAt(i)
+            } else i++
+        }
+        var total = tokens[0].toDouble()
+        var j = 1
+        while (j + 1 < tokens.size) {
+            val op = tokens[j]
+            val v = tokens[j + 1].toDouble()
+            total = if (op == "+") total + v else total - v
+            j += 2
+        }
+        if (!total.isFinite()) return "خطأ"
+        if (total % 1.0 == 0.0) total.toLong().toString()
+        else String.format(Locale.US, "%.2f", total).trimEnd('0').trimEnd('.')
+    }.getOrDefault("")
+}
