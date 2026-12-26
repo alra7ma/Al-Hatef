@@ -20,6 +20,10 @@ android {
     versionName = System.getenv("VERSION_NAME") ?: "1.0.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+    ndk {
+      abiFilters += "arm64-v8a"
+    }
   }
 
   // Do not remove or modify these signingConfigs. They are necessary for building, installing,
