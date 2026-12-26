@@ -1,0 +1,6 @@
+{
+  "name": "الهاتف",
+  "description": "تطبيق اتصال وإدارة مكالمات عربي متكامل بتصميم سيموني أنيق ولوحة اتصال T9 وحماية من الإزعاج ودعم شريحتين وإدارة عملاء.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

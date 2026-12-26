@@ -1,0 +1,251 @@
+package com.example.data.model
+
+enum class AppThemeMode(val labelAr: String) {
+    SALMON_LIGHT("سيموني فاتح"),
+    SALMON_DARK("سيموني داكن"),
+    AMOLED("أسود AMOLED"),
+    SYSTEM("حسب النظام"),
+    EMERALD("زمردي هادئ"),
+    OCEAN("بحري أنيق"),
+    ROYAL_GOLD("ليلي ذهبي"),
+    DYNAMIC("ألوان النظام الديناميكية"),
+}
+
+enum class AppTab(val labelAr: String) {
+    FAVORITES("المفضلة"),
+    RECENTS("السجل"),
+    CONTACTS("الأسماء"),
+    KEYPAD("الاتصال"),
+    TOOLS("الأدوات"),
+}
+
+enum class KeypadStyle(val labelAr: String) {
+    CIRCLE("دائري"),
+    ROUNDED("مربع ناعم"),
+    MINIMAL("بسيط مسطح"),
+}
+
+enum class SwipeAction(val labelAr: String) {
+    CALL("اتصال"),
+    SMS("رسالة"),
+    WHATSAPP("واتساب"),
+    COPY("نسخ الرقم"),
+    BLOCK("حظر"),
+    NONE("إيقاف"),
+}
+
+enum class CallFilter(val labelAr: String) {
+    ALL("الكل"),
+    MISSED("الفائتة"),
+    NEEDS_CALLBACK("تحتاج معاودة"),
+    INCOMING("الواردة"),
+    OUTGOING("الصادرة"),
+    UNSAVED("غير مسجلة"),
+    BLOCKED("المحظورة"),
+    INTERNATIONAL("دولية"),
+    PINNED("المثبتة"),
+    STARRED("المميزة"),
+}
+
+enum class CallDirection {
+    INCOMING,
+    OUTGOING,
+    MISSED,
+    REJECTED,
+    BLOCKED,
+}
+
+enum class CrmStage(val labelAr: String) {
+    NONE("عادي"),
+    NEW_LEAD("عميل جديد"),
+    FOLLOW_UP("قيد المتابعة"),
+    NEGOTIATING("مفاوضات"),
+    CLOSED_WON("تم الاتفاق"),
+    POSTPONED("مؤجل"),
+}
+
+enum class BlockRuleType(val labelAr: String) {
+    EXACT("رقم محدد"),
+    PREFIX("بادئة / يبدأ بـ"),
+    CONTAINS("يحتوي على"),
+    ENDS_WITH("ينتهي بـ"),
+    COUNTRY("مفتاح دولة"),
+}
+
+enum class ToolsDestination {
+    HUB,
+    BLOCKLIST,
+    ANALYTICS,
+    AUTOMATION,
+    TEMPLATES_USSD,
+    CRM_QUEUE,
+    TRAVEL_WORLD,
+    PRIVACY_VAULT,
+    SMART_MODES,
+    APPEARANCE,
+    DIAGNOSTICS_BACKUP,
+    DUPLICATES_CLEANER,
+    EMERGENCY_CARD,
+    MY_CARD_QR,
+    CALL_PREVIEW,
+    GROUPS_SCRIPTS,
+    DRIVER_PANEL,
+    NUMBER_TOOLS,
+    NOTES_HUB,
+    FEATURE_CATALOG,
+}
+
+data class PhoneNumberItem(
+    val number: String,
+    val typeLabel: String = "موبايل",
+    val isPrimary: Boolean = false,
+)
+
+data class ContactEntry(
+    val id: Long,
+    val displayName: String,
+    val primaryNumber: String,
+    val numbers: List<PhoneNumberItem> = emptyList(),
+    val photoUri: String? = null,
+    val isStarred: Boolean = false,
+    val email: String = "",
+    val organization: String = "",
+    val jobTitle: String = "",
+    val address: String = "",
+    val birthday: String = "",
+    val notes: String = "",
+    val accountName: String = "",
+    val isLocalOnly: Boolean = false,
+    val customTag: String = "",
+    val preferredSim: Int = 0, // 0 = ask/default, 1 = SIM1, 2 = SIM2
+    val crmStage: CrmStage = CrmStage.NONE,
+    val dealValue: String = "",
+    val rating: Int = 0,
+    val isArchived: Boolean = false,
+    val isVaulted: Boolean = false,
+    val isEmergencyAllowed: Boolean = false,
+    val isLocked: Boolean = false,
+    val periodicDays: Int = 0,
+)
+
+data class CallLogEntry(
+    val id: Long,
+    val number: String,
+    val cachedName: String?,
+    val direction: CallDirection,
+    val timestamp: Long,
+    val durationSec: Long,
+    val simSlot: Int, // 0 unknown, 1 SIM1, 2 SIM2
+    val count: Int = 1,
+    val isPinned: Boolean = false,
+    val isStarred: Boolean = false,
+    val callbackDone: Boolean = false,
+    val isSaved: Boolean = false,
+    val note: String = "",
+    val countryName: String = "",
+    val countryFlag: String = "",
+)
+
+data class SimInfo(
+    val slot: Int, // 1 or 2
+    val displayName: String,
+    val carrierName: String,
+    val number: String = "",
+    val subscriptionId: Int = -1,
+)
+
+data class CountryCodeEntry(
+    val code: String,
+    val nameAr: String,
+    val flag: String,
+    val utcOffsetHours: Double,
+    val emergencyNumber: String,
+    val carrierHint: String = "",
+)
+
+data class CallStats(
+    val totalCalls: Int = 0,
+    val incomingCalls: Int = 0,
+    val outgoingCalls: Int = 0,
+    val missedCalls: Int = 0,
+    val blockedCalls: Int = 0,
+    val totalDurationSec: Long = 0,
+    val sim1DurationSec: Long = 0,
+    val sim2DurationSec: Long = 0,
+    val internationalCalls: Int = 0,
+    val weeklyCounts: List<Int> = List(7) { 0 },
+    val hourlyCounts: List<Int> = List(24) { 0 },
+    val topContacts: List<Pair<String, Pair<Int, Long>>> = emptyList(), // name/num -> (count, sec)
+    val prevMonthDurationSec: Long = 0,
+    val answeredRatePercent: Int = 0,
+)
+
+data class AppSettings(
+    val onboardingDone: Boolean = false,
+    val themeMode: AppThemeMode = AppThemeMode.SALMON_LIGHT,
+    val fontScale: Float = 1.0f,
+    val highContrast: Boolean = false,
+    val elderlyMode: Boolean = false,
+    val driverMode: Boolean = false,
+    val oneHandedMode: Boolean = false,
+    val oneHandedRight: Boolean = true,
+    val compactDensity: Boolean = false,
+    val keypadStyle: KeypadStyle = KeypadStyle.CIRCLE,
+    val startTab: AppTab = AppTab.KEYPAD,
+    val showAvatars: Boolean = true,
+    val showNumbersInList: Boolean = true,
+    val groupCallLog: Boolean = true,
+    val showContactGrid: Boolean = false,
+    val contactGridColumns: Int = 2,
+    val keypadSound: Boolean = true,
+    val keypadVibrate: Boolean = true,
+    val connectVibrate: Boolean = true,
+    val disconnectVibrate: Boolean = true,
+    val clipboardAutoDetect: Boolean = true,
+    val convertEasternDigits: Boolean = true,
+    val swipeRightAction: SwipeAction = SwipeAction.CALL,
+    val swipeLeftAction: SwipeAction = SwipeAction.WHATSAPP,
+    val sim1Label: String = "الشريحة 1",
+    val sim2Label: String = "الشريحة 2",
+    val defaultSim: Int = 0, // 0 = ask, 1 = SIM1, 2 = SIM2
+    val sim1QuotaMin: Int = 300,
+    val sim2QuotaMin: Int = 200,
+    val simRenewDay: Int = 1,
+    val flashAlertEnabled: Boolean = false,
+    val announceCallerEnabled: Boolean = false,
+    val announceRepeatCount: Int = 1,
+    val flipToSilence: Boolean = true,
+    val autoSpeakerOnMove: Boolean = false,
+    val confirmBeforeCall: Boolean = false,
+    val confirmInternational: Boolean = true,
+    val callTimerAlertMin: Int = 0,
+    val autoRedialAttempts: Int = 0,
+    val autoRedialIntervalSec: Int = 10,
+    val blockHiddenNumbers: Boolean = false,
+    val blockUnknownNumbers: Boolean = false,
+    val blockInternational: Boolean = false,
+    val repeatCallerBypass: Boolean = true,
+    val silentBlockReject: Boolean = true,
+    val travelMode: Boolean = false,
+    val homeCountryCode: String = "+20",
+    val hideCallerOnLockscreen: Boolean = false,
+    val lockScreenPrivacyBlur: Boolean = false,
+    val pinEnabled: Boolean = false,
+    val appPinHash: String = "",
+    val decoyPinHash: String = "",
+    val lockRecentsOnly: Boolean = false,
+    val businessHoursEnabled: Boolean = false,
+    val businessStartHour: Int = 9,
+    val businessEndHour: Int = 17,
+    val focusQuietUntilMillis: Long = 0L,
+    val showPostCallSummary: Boolean = true,
+    val voicemailSim1: String = "",
+    val voicemailSim2: String = "",
+    val userProfileMode: String = "balanced", // simple, balanced, pro, business
+    val myCardName: String = "",
+    val myCardPhone: String = "",
+    val myCardEmail: String = "",
+    val myCardOrg: String = "",
+    val intlRatePerMin: Double = 5.0,
+    val lastCallNumber: String = "",
+)
