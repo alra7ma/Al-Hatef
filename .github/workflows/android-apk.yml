@@ -57,16 +57,14 @@ jobs:
           KEYSTORE_PATH: ${{ github.workspace }}/my-upload-key.jks
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-          VERSION_CODE: ${{ 100 + github.run_number }}
           VERSION_NAME: 1.0.${{ github.run_number }}
-        run: ./gradlew :app:assembleRelease --no-daemon
+        run: VERSION_CODE=$((100 + ${GITHUB_RUN_NUMBER:-1})) ./gradlew :app:assembleRelease --no-daemon
 
       - name: Build Consistently Signed Debug APK
         if: steps.signing.outputs.mode == 'debug'
         env:
-          VERSION_CODE: ${{ 100 + github.run_number }}
           VERSION_NAME: 1.0.${{ github.run_number }}
-        run: ./gradlew :app:assembleDebug --no-daemon
+        run: VERSION_CODE=$((100 + ${GITHUB_RUN_NUMBER:-1})) ./gradlew :app:assembleDebug --no-daemon
 
       - name: Copy APK to Easy Download Name
         run: |
