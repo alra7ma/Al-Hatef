@@ -147,10 +147,22 @@ fun InCallScreen(
         return
     }
 
+    val bgColors = when (settings.inCallBgStyle) {
+        "OCEAN_DARK" -> listOf(Color(0xFF0E293D), Color(0xFF0A1924), Color(0xFF060E15))
+        "EMERALD_DARK" -> listOf(Color(0xFF0F2D24), Color(0xFF0A1B16), Color(0xFF050E0B))
+        "ROYAL_DARK" -> listOf(Color(0xFF28200D), Color(0xFF171207), Color(0xFF0D0A04))
+        "AMOLED" -> listOf(Color(0xFF090909), Color(0xFF000000), Color(0xFF000000))
+        else -> listOf(Color(0xFF2B1712), Color(0xFF170D0A), Color(0xFF0E0806))
+    }
+    val avatarSizeDp = settings.inCallAvatarSizeDp.coerceIn(72, 160).dp
+    val pulseSizeDp = (settings.inCallAvatarSizeDp.coerceIn(72, 160) + 20).dp
+    val nameSp = settings.inCallNameSizeSp.coerceIn(20, 44).sp
+    val numSp = settings.inCallNumberSizeSp.coerceIn(13, 26).sp
+
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(colors = listOf(Color(0xFF2B1712), Color(0xFF170D0A), Color(0xFF0E0806))))
+            .background(Brush.verticalGradient(colors = bgColors))
             .windowInsetsPadding(WindowInsets.safeDrawing)
             .padding(horizontal = 24.dp, vertical = 20.dp),
     ) {
@@ -174,12 +186,12 @@ fun InCallScreen(
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
                     )
                 }
-                Spacer(Modifier.height(28.dp))
+                Spacer(Modifier.height(24.dp))
                 Box(contentAlignment = Alignment.Center) {
                     if (state.isIncoming || isPreview) {
                         Box(
                             modifier = Modifier
-                                .size(132.dp)
+                                .size(pulseSizeDp)
                                 .scale(pulseScale)
                                 .clip(CircleShape)
                                 .background(SalmonPrimary.copy(alpha = 0.2f))
@@ -187,7 +199,7 @@ fun InCallScreen(
                     }
                     Box(
                         modifier = Modifier
-                            .size(112.dp)
+                            .size(avatarSizeDp)
                             .clip(CircleShape)
                             .background(Brush.linearGradient(listOf(SalmonPrimary, SalmonDeep))),
                         contentAlignment = Alignment.Center,
@@ -195,29 +207,29 @@ fun InCallScreen(
                         Text(
                             text = ArabicPhoneUtils.initialsOf(displayTitle),
                             color = Color.White,
-                            fontSize = 40.sp,
+                            fontSize = (settings.inCallAvatarSizeDp.coerceIn(72, 160) * 0.35f).sp,
                             fontWeight = FontWeight.Bold,
                         )
                     }
                 }
-                Spacer(Modifier.height(20.dp))
+                Spacer(Modifier.height(18.dp))
                 Text(
                     text = displayTitle,
                     color = Color.White,
-                    style = MaterialTheme.typography.displayMedium,
+                    style = MaterialTheme.typography.displayMedium.copy(fontSize = nameSp, lineHeight = nameSp * 1.15f),
                     textAlign = TextAlign.Center,
                 )
                 Spacer(Modifier.height(6.dp))
                 if (state.number.isNotBlank() && !settings.hideCallerOnLockscreen) {
+                    val countrySuffix = if (settings.inCallShowCountryBadge) country?.let { " • ${it.flag} ${it.nameAr}" }.orEmpty() else ""
                     Text(
-                        text = ArabicPhoneUtils.formatLtr(state.number) +
-                            (country?.let { " • ${it.flag} ${it.nameAr}" }.orEmpty()),
+                        text = ArabicPhoneUtils.formatLtr(state.number) + countrySuffix,
                         color = Color(0xFFDDC5BE),
-                        style = MaterialTheme.typography.bodyLarge,
+                        style = MaterialTheme.typography.bodyLarge.copy(fontSize = numSp),
                     )
                 }
                 Spacer(Modifier.height(10.dp))
-                if (state.callState == Call.STATE_ACTIVE || isPreview) {
+                if (settings.inCallShowTimer && (state.callState == Call.STATE_ACTIVE || isPreview)) {
                     Text(
                         text = ArabicPhoneUtils.formatLtr(ArabicPhoneUtils.formatTimerClock(elapsedSec)),
                         color = Color(0xFFFFC2B0),
@@ -302,6 +314,7 @@ fun InCallScreen(
             } else {
                 InCallActiveControls(
                     state = state,
+                    settings = settings,
                     isPreview = isPreview,
                     showDtmf = showDtmf,
                     showNote = showNote,

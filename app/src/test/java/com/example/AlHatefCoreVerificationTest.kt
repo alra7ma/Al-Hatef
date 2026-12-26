@@ -7,7 +7,10 @@ import com.example.data.local.AlHatefDatabase
 import com.example.data.local.AutomationRuleEntity
 import com.example.data.local.CallScriptEntity
 import com.example.data.local.CustomGroupEntity
+import com.example.data.model.AppSettings
+import com.example.data.model.AppTab
 import com.example.data.model.CallDirection
+import com.example.data.model.CallFilter
 import com.example.data.model.CallLogEntry
 import com.example.data.model.ContactEntry
 import com.example.util.ArabicPhoneUtils
@@ -254,5 +257,37 @@ class AlHatefCoreVerificationTest {
         } finally {
             db.close()
         }
+    }
+
+    @Test
+    fun `arabic and english T9 handle hamza, word initials, and spaced digits`() {
+        assertEquals("4242", ArabicPhoneUtils.toT9("سارة"))
+        assertEquals("2", ArabicPhoneUtils.toT9("ء"))
+        assertTrue(ArabicPhoneUtils.matchesQuery("4248", "سارة محمود", "01012345678"))
+        assertTrue(ArabicPhoneUtils.matchesQuery("26", "أحمد علي", "01012345678"))
+        assertTrue(ArabicPhoneUtils.matchesQuery("254", "Ali Hassan", "01012345678"))
+        assertTrue(ArabicPhoneUtils.matchesQuery("6662", "Mona", "01012345678"))
+        assertTrue(ArabicPhoneUtils.matchesQuery("42-42", "سارة محمود", "01012345678"))
+        assertTrue(ArabicPhoneUtils.matchesQuery("23 4", "بدر سعيد", "01012345678"))
+    }
+
+    @Test
+    fun `tabs configuration supports 7 tabs including Messages and Settings without hiding Settings`() {
+        val defaults = AppSettings()
+        assertEquals(7, defaults.orderedTabs().size)
+        assertTrue(AppTab.MESSAGES in defaults.visibleTabs())
+        assertTrue(AppTab.SETTINGS in defaults.visibleTabs())
+
+        val customized = defaults.copy(
+            tabOrderCsv = "SETTINGS,MESSAGES,KEYPAD",
+            hiddenTabsCsv = "SETTINGS,FAVORITES",
+        )
+        assertTrue(AppTab.SETTINGS in customized.visibleTabs())
+        assertFalse(AppTab.FAVORITES in customized.visibleTabs())
+        assertEquals(AppTab.SETTINGS, customized.orderedTabs().first())
+        assertEquals(AppTab.MESSAGES, customized.orderedTabs()[1])
+
+        assertTrue(defaults.customTags().isNotEmpty())
+        assertFalse(CallFilter.entries.any { it.name == "NEEDS_CALLBACK" })
     }
 }

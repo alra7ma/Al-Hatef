@@ -124,7 +124,6 @@ fun RecentsScreen(
             val matchFilter = when (filter) {
                 CallFilter.ALL -> true
                 CallFilter.MISSED -> log.direction == CallDirection.MISSED
-                CallFilter.NEEDS_CALLBACK -> log.direction == CallDirection.MISSED && !log.callbackDone
                 CallFilter.INCOMING -> log.direction == CallDirection.INCOMING
                 CallFilter.OUTGOING -> log.direction == CallDirection.OUTGOING
                 CallFilter.UNSAVED -> !log.isSaved
@@ -153,8 +152,6 @@ fun RecentsScreen(
         }
     }
 
-    val unreturnedMissed = remember(logs) { logs.count { it.direction == CallDirection.MISSED && !it.callbackDone } }
-
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp)) {
         // Header
         Row(
@@ -162,22 +159,8 @@ fun RecentsScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text("سجل المكالمات", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                if (unreturnedMissed > 0) {
-                    Text(
-                        "لديك $unreturnedMissed مكالمة فائتة تحتاج معاودة",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = CallMissedRed,
-                    )
-                }
-            }
+            Text("سجل المكالمات", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             Row {
-                if (unreturnedMissed > 0) {
-                    IconButton(onClick = onMarkAllMissedDone) {
-                        Icon(Icons.Default.CheckCircle, contentDescription = "تحديد الكل كمقروء", tint = CallIncomingGreen)
-                    }
-                }
                 IconButton(onClick = onExportCsv) {
                     Icon(Icons.Default.FileDownload, contentDescription = "تصدير CSV")
                 }
@@ -199,12 +182,12 @@ fun RecentsScreen(
             )
         }
 
-        // Search
+        // Search (magnifying glass icon only)
         OutlinedTextField(
             value = query,
             onValueChange = onQueryChange,
-            placeholder = { Text("ابحث بالاسم أو الرقم أو الملاحظة...") },
-            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+            placeholder = null,
+            leadingIcon = { Icon(Icons.Default.Search, contentDescription = "بحث") },
             trailingIcon = {
                 if (query.isNotEmpty()) {
                     IconButton(onClick = { onQueryChange("") }) {
@@ -213,7 +196,7 @@ fun RecentsScreen(
                 }
             },
             singleLine = true,
-            shape = RoundedCornerShape(18.dp),
+            shape = RoundedCornerShape(settings.cardCornerRadiusDp.coerceIn(8, 28).dp),
             modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
         )
 

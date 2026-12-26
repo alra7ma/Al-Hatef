@@ -18,10 +18,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.CallMade
 import androidx.compose.material.icons.automirrored.filled.CallMissed
 import androidx.compose.material.icons.automirrored.filled.CallReceived
-import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Call
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Star
@@ -48,7 +46,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -60,8 +60,10 @@ import com.example.data.model.AppSettings
 import com.example.data.model.CallDirection
 import com.example.data.model.CallLogEntry
 import com.example.data.model.SwipeAction
+import com.example.ui.components.CallReminderDialog
 import com.example.ui.components.ContactAvatar
 import com.example.ui.components.LtrPhoneText
+import com.example.ui.components.WhatsAppBrandIcon
 import com.example.ui.theme.CallBlockedAmber
 import com.example.ui.theme.CallIncomingGreen
 import com.example.ui.theme.CallMissedRed
@@ -100,6 +102,7 @@ internal fun CallLogDetailSheet(
             matching.sumOf { it.durationSec },
         )
     }
+    var showReminderDialog by remember { mutableStateOf(false) }
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
@@ -147,7 +150,7 @@ internal fun CallLogDetailSheet(
                     Icon(Icons.Default.Call, contentDescription = "اتصال", tint = CallIncomingGreen)
                 }
                 IconButton(onClick = { onWhatsApp(log.number); onDismiss() }) {
-                    Icon(Icons.AutoMirrored.Filled.Chat, contentDescription = "واتساب", tint = WhatsAppGreen)
+                    WhatsAppBrandIcon(size = 24.dp)
                 }
                 IconButton(onClick = { onSms(log.number); onDismiss() }) {
                     Icon(Icons.Outlined.Sms, contentDescription = "رسالة")
@@ -160,17 +163,6 @@ internal fun CallLogDetailSheet(
                 }
                 IconButton(onClick = { onToggleStar(log) }) {
                     Icon(if (log.isStarred) Icons.Default.Star else Icons.Outlined.StarOutline, contentDescription = "تمييز بنجمة", tint = FavoriteGold)
-                }
-            }
-
-            if (log.direction == CallDirection.MISSED) {
-                OutlinedButton(
-                    onClick = { onMarkCallbackDone(log, !log.callbackDone); onDismiss() },
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Icon(Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(if (log.callbackDone) "إعادة إلى قائمة المعاودة" else "وضع علامة تمت المعاودة")
                 }
             }
 
@@ -192,15 +184,12 @@ internal fun CallLogDetailSheet(
                     modifier = Modifier.weight(1f),
                 ) { Text("حفظ الملاحظة") }
                 OutlinedButton(
-                    onClick = {
-                        onAddReminder(log.cachedName ?: log.number, log.number, "معاودة الاتصال", System.currentTimeMillis() + 3_600_000L)
-                        onDismiss()
-                    },
+                    onClick = { showReminderDialog = true },
                     modifier = Modifier.weight(1f),
                 ) {
                     Icon(Icons.Outlined.AccessAlarm, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text("تذكير ساعة")
+                    Text("تذكير بالاتصال")
                 }
             }
 
@@ -224,6 +213,18 @@ internal fun CallLogDetailSheet(
             }
             Spacer(Modifier.height(16.dp))
         }
+    }
+
+    if (showReminderDialog) {
+        CallReminderDialog(
+            initialName = log.cachedName.orEmpty(),
+            initialPhone = log.number,
+            onDismiss = { showReminderDialog = false },
+            onConfirm = { name, phone, title, dueAt ->
+                onAddReminder(name, phone, title, dueAt)
+                onDismiss()
+            },
+        )
     }
 }
 
@@ -281,19 +282,22 @@ internal fun SwipeableCallLogRow(
             }
         },
         content = {
+            val cardCorner = settings.cardCornerRadiusDp.coerceIn(8, 28).dp
+            val rowVert = if (settings.compactDensity) (settings.listRowPaddingDp - 3).coerceAtLeast(5).dp else settings.listRowPaddingDp.coerceIn(6, 22).dp
+            val avatarDp = settings.avatarSizeDp.coerceIn(32, 64).dp
             Card(
                 onClick = onClick,
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(cardCorner),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = if (settings.compactDensity) 8.dp else 11.dp),
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = rowVert),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     if (settings.showAvatars) {
-                        ContactAvatar(log.cachedName ?: log.number, size = 44.dp, isStarred = log.isStarred)
+                        ContactAvatar(log.cachedName ?: log.number, size = avatarDp, isStarred = log.isStarred)
                     }
                     Column(modifier = Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -303,7 +307,7 @@ internal fun SwipeableCallLogRow(
                             Text(
                                 text = (log.cachedName ?: log.number) + if (log.count > 1) " (${log.count})" else "",
                                 style = MaterialTheme.typography.titleSmall,
-                                color = if (log.direction == CallDirection.MISSED && !log.callbackDone) CallMissedRed else MaterialTheme.colorScheme.onSurface,
+                                color = if (log.direction == CallDirection.MISSED) CallMissedRed else MaterialTheme.colorScheme.onSurface,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )

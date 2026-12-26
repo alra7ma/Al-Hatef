@@ -19,6 +19,7 @@ import com.example.data.model.ContactEntry
 import com.example.data.model.CrmStage
 import com.example.data.model.SimInfo
 import com.example.data.model.ToolsDestination
+import com.example.system.CallReminderScheduler
 import com.example.util.ArabicPhoneUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -124,8 +125,20 @@ class AlHatefViewModel(application: Application) : AndroidViewModel(application)
         onClearSelectedContact = { _selectedContact.value = null },
         onFilterRawLogs = { id -> _rawCallLogs.value = _rawCallLogs.value.filterNot { it.id == id } },
         onClearRawLogs = { _rawCallLogs.value = emptyList() },
+        onScheduleReminder = { CallReminderScheduler.schedule(app, it) },
+        onCancelReminder = { CallReminderScheduler.cancel(app, it) },
     )
     private val backupHelper = ViewModelBackupHelper(viewModelScope, dao, prefs, ::showMessage)
+    private val tagsHelper = ViewModelTagsHelper(
+        app = app,
+        scope = viewModelScope,
+        dao = dao,
+        prefs = prefs,
+        currentSettings = { settings.value },
+        onMessage = ::showMessage,
+        onTagRenamed = { oldName, newName -> if (_selectedTag.value == oldName) _selectedTag.value = newName },
+        onTagDeleted = { name -> if (_selectedTag.value == name) _selectedTag.value = "" },
+    )
 
     // Room Flows
     val blockedRules = dao.observeBlockedRules().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -179,7 +192,8 @@ class AlHatefViewModel(application: Application) : AndroidViewModel(application)
             val cur = prefs.current()
             if (!appliedInitialStartTab) {
                 appliedInitialStartTab = true
-                _selectedTab.value = cur.startTab
+                val visible = cur.visibleTabs()
+                _selectedTab.value = if (cur.startTab in visible) cur.startTab else visible.first()
             }
             if (cur.pinEnabled && cur.appPinHash.isNotBlank() && !cur.lockRecentsOnly) {
                 _isLocked.value = true
@@ -343,6 +357,11 @@ class AlHatefViewModel(application: Application) : AndroidViewModel(application)
 
     fun updateSettings(transform: (AppSettings) -> AppSettings) { viewModelScope.launch { prefs.update(transform) } }
     fun showMessage(msg: String) { viewModelScope.launch { _snackbar.emit(msg) } }
+
+    fun pinTabToHome(tab: AppTab) = tagsHelper.pinTabToHome(tab)
+    fun addCustomTag(rawName: String) = tagsHelper.addCustomTag(rawName)
+    fun renameCustomTag(oldName: String, rawNewName: String) = tagsHelper.renameCustomTag(oldName, rawNewName)
+    fun deleteCustomTag(name: String) = tagsHelper.deleteCustomTag(name)
 
     // Delegated record operations
     fun blockNumber(number: String, category: String = "مزعج", reason: String = "", type: String = "EXACT", isWhitelist: Boolean = false) =

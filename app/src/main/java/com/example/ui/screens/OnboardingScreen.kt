@@ -112,7 +112,7 @@ fun OnboardingScreen(
             )
             Spacer(Modifier.height(20.dp))
             Text(
-                text = "أهلاً بك في الهاتف",
+                text = "تطبيق الهاتف",
                 style = MaterialTheme.typography.displayMedium,
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center,

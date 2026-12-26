@@ -16,7 +16,16 @@ enum class AppTab(val labelAr: String) {
     RECENTS("السجل"),
     CONTACTS("الأسماء"),
     KEYPAD("الاتصال"),
+    MESSAGES("الرسائل"),
     TOOLS("الأدوات"),
+    SETTINGS("الإعدادات"),
+}
+
+enum class KeypadLettersMode(val labelAr: String) {
+    ARABIC("عربية"),
+    ENGLISH("إنجليزية"),
+    BOTH("الاثنين"),
+    NONE("إخفاء"),
 }
 
 enum class KeypadStyle(val labelAr: String) {
@@ -37,7 +46,6 @@ enum class SwipeAction(val labelAr: String) {
 enum class CallFilter(val labelAr: String) {
     ALL("الكل"),
     MISSED("الفائتة"),
-    NEEDS_CALLBACK("تحتاج معاودة"),
     INCOMING("الواردة"),
     OUTGOING("الصادرة"),
     UNSAVED("غير مسجلة"),
@@ -208,6 +216,37 @@ data class AppSettings(
     val sim1Label: String = "الشريحة 1",
     val sim2Label: String = "الشريحة 2",
     val defaultSim: Int = 0, // 0 = ask, 1 = SIM1, 2 = SIM2
+    val defaultSmsSim: Int = 0, // 0 = ask/default, 1 = SIM1, 2 = SIM2
+    val tabOrderCsv: String = DEFAULT_TAB_ORDER_CSV,
+    val hiddenTabsCsv: String = "",
+    val customTagsCsv: String = DEFAULT_CUSTOM_TAGS_CSV,
+    val keypadLettersMode: KeypadLettersMode = KeypadLettersMode.ARABIC,
+    val keypadButtonHeightDp: Int = 66,
+    val keypadDigitSizeSp: Int = 26,
+    val keypadLetterSizeSp: Int = 10,
+    val keypadRowSpacingDp: Int = 12,
+    val keypadCornerRadiusDp: Int = 32,
+    val dialNumberSizeSp: Int = 34,
+    val callButtonHeightDp: Int = 60,
+    val callButtonWidthPercent: Float = 0.50f,
+    val keypadShowCopyButton: Boolean = true,
+    val keypadShowCarrierBadge: Boolean = true,
+    val keypadShowUssdButton: Boolean = true,
+    val avatarSizeDp: Int = 44,
+    val listRowPaddingDp: Int = 11,
+    val cardCornerRadiusDp: Int = 18,
+    val inCallAvatarSizeDp: Int = 112,
+    val inCallNameSizeSp: Int = 32,
+    val inCallNumberSizeSp: Int = 17,
+    val inCallButtonSizeDp: Int = 62,
+    val inCallEndButtonSizeDp: Int = 76,
+    val inCallShowCountryBadge: Boolean = true,
+    val inCallShowTimer: Boolean = true,
+    val inCallShowCalcButton: Boolean = true,
+    val inCallShowScriptButton: Boolean = true,
+    val inCallShowTorchButton: Boolean = true,
+    val inCallShowNoteButton: Boolean = true,
+    val inCallBgStyle: String = "WARM_DARK",
     val sim1QuotaMin: Int = 300,
     val sim2QuotaMin: Int = 200,
     val simRenewDay: Int = 1,
@@ -248,4 +287,38 @@ data class AppSettings(
     val myCardOrg: String = "",
     val intlRatePerMin: Double = 5.0,
     val lastCallNumber: String = "",
-)
+) {
+    fun orderedTabs(): List<AppTab> {
+        val parsed = tabOrderCsv
+            .split(",")
+            .mapNotNull { raw -> runCatching { AppTab.valueOf(raw.trim()) }.getOrNull() }
+            .distinct()
+            .toMutableList()
+        for (tab in AppTab.entries) {
+            if (tab !in parsed) parsed.add(tab)
+        }
+        return parsed
+    }
+
+    fun hiddenTabs(): Set<AppTab> = hiddenTabsCsv
+        .split(",")
+        .mapNotNull { raw -> runCatching { AppTab.valueOf(raw.trim()) }.getOrNull() }
+        .filter { it != AppTab.SETTINGS }
+        .toSet()
+
+    fun visibleTabs(): List<AppTab> {
+        val hidden = hiddenTabs()
+        return orderedTabs().filter { it !in hidden }.ifEmpty { listOf(AppTab.SETTINGS) }
+    }
+
+    fun customTags(): List<String> = customTagsCsv
+        .split(",")
+        .map { it.trim() }
+        .filter { it.isNotEmpty() }
+        .distinct()
+
+    companion object {
+        const val DEFAULT_TAB_ORDER_CSV = "FAVORITES,RECENTS,CONTACTS,KEYPAD,MESSAGES,TOOLS,SETTINGS"
+        const val DEFAULT_CUSTOM_TAGS_CSV = "عائلة,عمل,أصدقاء,توصيل,بنك,خدمة,عميل,مورد,طوارئ"
+    }
+}

@@ -91,11 +91,11 @@ object ArabicPhoneUtils {
 
     fun charToT9Digit(ch: Char): Char? {
         return when (ch.lowercaseChar()) {
-            in 'a'..'c', 'ا', 'أ', 'إ', 'آ', 'ب', 'ت', 'ث', 'ة' -> '2'
-            in 'd'..'f', 'ج', 'ح', 'خ', 'د', 'ذ' -> '3'
-            in 'g'..'i', 'ر', 'ز', 'س', 'ش' -> '4'
+            in 'a'..'c', 'ا', 'أ', 'إ', 'آ', 'ٱ', 'ء', 'ب', 'ت', 'ث', 'ة' -> '2'
+            in 'd'..'f', 'ج', 'چ', 'ح', 'خ', 'د', 'ذ' -> '3'
+            in 'g'..'i', 'ر', 'ز', 'س', 'ش', 'گ' -> '4'
             in 'j'..'l', 'ص', 'ض', 'ط', 'ظ' -> '5'
-            in 'm'..'o', 'ع', 'غ', 'ف', 'ق' -> '6'
+            in 'm'..'o', 'ع', 'غ', 'ف', 'ق', 'پ', 'ڤ' -> '6'
             in 'p'..'s', 'ك', 'ل', 'م', 'ن' -> '7'
             in 't'..'v', 'ه', 'و', 'ؤ' -> '8'
             in 'w'..'z', 'ي', 'ى', 'ئ' -> '9'
@@ -105,7 +105,8 @@ object ArabicPhoneUtils {
     }
 
     fun toT9(text: String): String = buildString {
-        for (ch in normalizeArabicText(text)) {
+        val cleaned = text.lowercase(Locale.ROOT).replace(TASHKEEL_REGEX, "")
+        for (ch in cleaned) {
             charToT9Digit(ch)?.let { append(it) }
         }
     }
@@ -137,10 +138,16 @@ object ArabicPhoneUtils {
         val qNoSpaces = normQ.replace(" ", "")
         if (qNoSpaces.length in 2..4 && initials.contains(qNoSpaces)) return true
 
-        // Arabic + English T9 matching
-        if (qDigits.isNotEmpty() && westernQ.all { it.isDigit() }) {
-            if (toT9(name).contains(qDigits)) return true
-            if (extraText.isNotBlank() && toT9(extraText).contains(qDigits)) return true
+        // Arabic + English T9 matching (allows spaces/dashes/parens in typed digits)
+        val isT9DigitQuery = qDigits.isNotEmpty() && westernQ.all { it.isDigit() || it.isWhitespace() || it in "-()." }
+        if (isT9DigitQuery) {
+            if (toT9(name).contains(qDigits) || toT9(normName).contains(qDigits)) return true
+            if (extraText.isNotBlank() && (toT9(extraText).contains(qDigits) || toT9(normExtra).contains(qDigits))) return true
+            val nameWordInitialsT9 = normName.split(WHITESPACE_REGEX)
+                .filter { it.isNotEmpty() }
+                .mapNotNull { charToT9Digit(it.first()) }
+                .joinToString("")
+            if (qDigits.length in 2..6 && nameWordInitialsT9.contains(qDigits)) return true
         }
         // Fuzzy match for minor Arabic/English spelling typos
         if (qNoSpaces.length >= 3 && fuzzyMatches(cleanQ, name)) return true
@@ -369,15 +376,12 @@ object ArabicPhoneUtils {
         return formatted.replace("AM", "ص").replace("PM", "م")
     }
 
-    fun greetingByHour(): String {
-        val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
-        return when (hour) {
-            in 5..11 -> "صباح الخير"
-            in 12..16 -> "مساء النور"
-            in 17..22 -> "مساء الخير"
-            else -> "أهلاً بك"
-        }
+    fun formatDateTime(timestamp: Long): String {
+        val date = DATE_FORMAT_SHORT.get()?.format(Date(timestamp)).orEmpty()
+        return "$date • ${formatExactTime(timestamp)}"
     }
+
+    fun greetingByHour(): String = ""
 
     fun sha256(input: String): String {
         val bytes = MessageDigest.getInstance("SHA-256").digest(input.toByteArray())

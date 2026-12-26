@@ -35,6 +35,8 @@ internal class ViewModelRecordsHelper(
     private val onClearSelectedContact: () -> Unit,
     private val onFilterRawLogs: (Long) -> Unit,
     private val onClearRawLogs: () -> Unit,
+    private val onScheduleReminder: (ReminderEntity) -> Unit,
+    private val onCancelReminder: (Long) -> Unit,
 ) {
     fun blockNumber(number: String, category: String, reason: String, type: String, isWhitelist: Boolean) {
         val clean = ArabicPhoneUtils.cleanDialInput(number)
@@ -292,25 +294,44 @@ internal class ViewModelRecordsHelper(
     }
 
     fun addReminder(contactName: String, phone: String, title: String, dueAt: Long, priority: String) {
+        val cleanPhone = ArabicPhoneUtils.cleanDialInput(phone)
+        if (cleanPhone.isBlank()) {
+            onMessage("أدخل رقم هاتف صالح للتذكير")
+            return
+        }
+        val safeDueAt = dueAt.coerceAtLeast(System.currentTimeMillis() + 10_000L)
         scope.launch {
-            dao.upsertReminder(
-                ReminderEntity(
-                    contactName = contactName.ifBlank { phone },
-                    phoneNumber = phone,
-                    title = title.ifBlank { "معاودة الاتصال" },
-                    dueAt = dueAt,
-                    priority = priority,
-                )
+            val entity = ReminderEntity(
+                contactName = contactName.trim().ifBlank { cleanPhone },
+                phoneNumber = cleanPhone,
+                title = title.trim().ifBlank { "معاودة الاتصال" },
+                dueAt = safeDueAt,
+                priority = priority,
             )
-            onMessage("تمت إضافة التذكير")
+            val newId = dao.upsertReminder(entity)
+            onScheduleReminder(entity.copy(id = newId))
+            onMessage("تم جدولة تذكير الاتصال: ${ArabicPhoneUtils.formatDateTime(safeDueAt)}")
         }
     }
 
     fun toggleReminderDone(reminder: ReminderEntity) {
-        scope.launch { dao.setReminderDone(reminder.id, !reminder.isDone) }
+        val nextDone = !reminder.isDone
+        scope.launch {
+            dao.setReminderDone(reminder.id, nextDone)
+            if (nextDone) {
+                onCancelReminder(reminder.id)
+            } else if (reminder.dueAt > System.currentTimeMillis()) {
+                onScheduleReminder(reminder.copy(isDone = false))
+            }
+        }
     }
 
-    fun deleteReminder(id: Long) { scope.launch { dao.deleteReminder(id) } }
+    fun deleteReminder(id: Long) {
+        scope.launch {
+            onCancelReminder(id)
+            dao.deleteReminder(id)
+        }
+    }
 
     fun setSpeedDial(page: Int, slot: Int, label: String, phone: String) {
         scope.launch {

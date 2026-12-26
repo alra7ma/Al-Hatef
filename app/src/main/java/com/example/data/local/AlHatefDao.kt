@@ -48,6 +48,12 @@ interface AlHatefDao {
     @Query("DELETE FROM contact_meta WHERE normalizedNumber = :num")
     suspend fun deleteContactMeta(num: String)
 
+    @Query("UPDATE contact_meta SET customTag = :newTag WHERE customTag = :oldTag")
+    suspend fun renameTagInMeta(oldTag: String, newTag: String)
+
+    @Query("UPDATE contact_meta SET customTag = '' WHERE customTag = :oldTag")
+    suspend fun clearTagInMeta(oldTag: String)
+
     // Call Notes
     @Query("SELECT * FROM call_notes ORDER BY createdAt DESC")
     fun observeAllCallNotes(): Flow<List<CallNoteEntity>>
@@ -177,6 +183,12 @@ interface AlHatefDao {
 
     @Query("DELETE FROM local_contacts WHERE expiresAt > 0 AND expiresAt < :now")
     suspend fun purgeExpiredLocalContacts(now: Long)
+
+    @Query("UPDATE local_contacts SET tag = :newTag WHERE tag = :oldTag")
+    suspend fun renameTagInLocal(oldTag: String, newTag: String)
+
+    @Query("UPDATE local_contacts SET tag = '' WHERE tag = :oldTag")
+    suspend fun clearTagInLocal(oldTag: String)
 
     // Custom Groups
     @Query("SELECT * FROM custom_groups ORDER BY name ASC")

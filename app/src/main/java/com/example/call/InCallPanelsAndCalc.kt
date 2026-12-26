@@ -241,12 +241,15 @@ internal fun InCallActionButton(
     icon: ImageVector,
     label: String,
     active: Boolean,
+    buttonSizeDp: Int = 62,
     onClick: () -> Unit,
 ) {
+    val sizeDp = buttonSizeDp.coerceIn(48, 84).dp
+    val iconDp = (buttonSizeDp.coerceIn(48, 84) * 0.42f).dp
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Box(
             modifier = Modifier
-                .size(62.dp)
+                .size(sizeDp)
                 .clip(CircleShape)
                 .background(if (active) Color.White else Color.White.copy(alpha = 0.14f))
                 .clickable(onClick = onClick),
@@ -256,7 +259,7 @@ internal fun InCallActionButton(
                 imageVector = icon,
                 contentDescription = label,
                 tint = if (active) Color(0xFF2B1712) else Color.White,
-                modifier = Modifier.size(26.dp),
+                modifier = Modifier.size(iconDp),
             )
         }
         Text(text = label, color = Color(0xFFEBD8D2), style = MaterialTheme.typography.labelMedium)

@@ -183,8 +183,8 @@ fun ContactsScreen(
         OutlinedTextField(
             value = query,
             onValueChange = onQueryChange,
-            placeholder = { Text("ابحث بالاسم أو الرقم أو المهنة أو الملاحظة...") },
-            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+            placeholder = null,
+            leadingIcon = { Icon(Icons.Default.Search, contentDescription = "بحث") },
             trailingIcon = {
                 if (query.isNotEmpty()) {
                     IconButton(onClick = { onQueryChange("") }) {
@@ -193,12 +193,13 @@ fun ContactsScreen(
                 }
             },
             singleLine = true,
-            shape = RoundedCornerShape(18.dp),
+            shape = RoundedCornerShape(settings.cardCornerRadiusDp.coerceIn(8, 28).dp),
             modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
         )
 
+        val customTags = remember(settings.customTagsCsv) { settings.customTags() }
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 6.dp)) {
-            items(ArabicPhoneUtils.PRESET_TAGS) { tag ->
+            items(customTags) { tag ->
                 FilterChip(
                     selected = selectedTag == tag,
                     onClick = { onTagSelect(tag) },
@@ -257,23 +258,32 @@ fun ContactsScreen(
                     contentPadding = PaddingValues(vertical = 8.dp),
                 ) {
                     items(filtered, key = { it.id }) { contact ->
+                        val cardCorner = settings.cardCornerRadiusDp.coerceIn(8, 28).dp
+                        val rowVert = if (settings.compactDensity) (settings.listRowPaddingDp - 3).coerceAtLeast(5).dp else settings.listRowPaddingDp.coerceIn(6, 22).dp
+                        val avatarDp = settings.avatarSizeDp.coerceIn(32, 64).dp
                         Card(
                             onClick = { onOpenContact(contact) },
                             modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(18.dp),
+                            shape = RoundedCornerShape(cardCorner),
                             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = if (settings.compactDensity) 8.dp else 11.dp),
+                                modifier = Modifier.padding(start = 12.dp, end = 2.dp, top = rowVert, bottom = rowVert),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 if (settings.showAvatars) {
-                                    ContactAvatar(contact.displayName, contact.photoUri, size = 44.dp, isStarred = contact.isStarred, tag = contact.customTag)
+                                    ContactAvatar(contact.displayName, contact.photoUri, size = avatarDp, isStarred = contact.isStarred, tag = contact.customTag)
                                 }
                                 Column(modifier = Modifier.weight(1f)) {
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        Text(contact.displayName, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(
+                                            contact.displayName,
+                                            style = MaterialTheme.typography.titleSmall,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f, fill = false),
+                                        )
                                         if (contact.customTag.isNotBlank()) {
                                             Surface(
                                                 shape = RoundedCornerShape(6.dp),
@@ -283,6 +293,7 @@ fun ContactsScreen(
                                                     contact.customTag,
                                                     style = MaterialTheme.typography.labelSmall,
                                                     color = tagColorFor(contact.customTag),
+                                                    maxLines = 1,
                                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
                                                 )
                                             }
@@ -299,9 +310,6 @@ fun ContactsScreen(
                                             maxLines = 1,
                                         )
                                     }
-                                }
-                                IconButton(onClick = { onWhatsApp(contact.primaryNumber) }) {
-                                    Icon(Icons.AutoMirrored.Filled.Chat, contentDescription = "واتساب", tint = WhatsAppGreen, modifier = Modifier.size(20.dp))
                                 }
                                 IconButton(onClick = { onCall(contact.primaryNumber, contact.preferredSim) }) {
                                     Icon(Icons.Default.Call, contentDescription = "اتصال", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
@@ -343,6 +351,7 @@ fun ContactsScreen(
 
     if (showAddSheet) {
         AddContactDialog(
+            availableTags = settings.customTags(),
             onDismiss = { showAddSheet = false },
             onSave = { name, phone, sec, email, org, job, addr, bday, note, tag, photo, expHrs ->
                 onAddContact(name, phone, sec, email, org, job, addr, bday, note, tag, photo, expHrs)

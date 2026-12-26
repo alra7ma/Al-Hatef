@@ -21,7 +21,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
@@ -30,6 +29,7 @@ import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.AccessAlarm
 import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.Lock
@@ -64,9 +64,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.data.model.ContactEntry
 import com.example.data.model.CrmStage
+import com.example.ui.components.CallReminderDialog
 import com.example.ui.components.ContactAvatar
 import com.example.ui.components.LtrPhoneText
+import com.example.ui.components.TelegramBrandIcon
 import com.example.ui.components.VisualCardMatrix
+import com.example.ui.components.WhatsAppBrandIcon
+import com.example.ui.components.WhatsAppBusinessBrandIcon
 import com.example.ui.theme.CallIncomingGreen
 import com.example.ui.theme.CallMissedRed
 import com.example.ui.theme.FavoriteGold
@@ -77,6 +81,7 @@ import com.example.util.VcfCsvBackupUtils
 
 @Composable
 internal fun AddContactDialog(
+    availableTags: List<String>,
     onDismiss: () -> Unit,
     onSave: (String, String, String, String, String, String, String, String, String, String, String?, Int) -> Unit,
 ) {
@@ -123,7 +128,7 @@ internal fun AddContactDialog(
                 OutlinedTextField(value = birthday, onValueChange = { birthday = it }, label = { Text("تاريخ الميلاد (DD/MM)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = note, onValueChange = { note = it }, label = { Text("ملاحظات قابلة للبحث") }, modifier = Modifier.fillMaxWidth())
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    items(ArabicPhoneUtils.PRESET_TAGS) { t ->
+                    items(availableTags) { t ->
                         FilterChip(selected = tag == t, onClick = { tag = if (tag == t) "" else t }, label = { Text(t) })
                     }
                 }
@@ -147,6 +152,7 @@ internal fun AddContactDialog(
 @Composable
 fun ContactDetailSheet(
     contact: ContactEntry,
+    availableTags: List<String> = ArabicPhoneUtils.PRESET_TAGS,
     onDismiss: () -> Unit,
     onCall: (String, Int) -> Unit,
     onWhatsApp: (String, Boolean) -> Unit,
@@ -158,6 +164,7 @@ fun ContactDetailSheet(
     onShare: (String) -> Unit,
     onBlock: (String) -> Unit,
     onDeleteLocal: (Long) -> Unit,
+    onAddReminder: (String, String, String, Long) -> Unit = { _, _, _, _ -> },
     onSaveMeta: (
         number: String,
         tag: String?,
@@ -181,6 +188,7 @@ fun ContactDetailSheet(
     var sim by remember(contact.id) { mutableIntStateOf(contact.preferredSim) }
     var periodicDays by remember(contact.id) { mutableIntStateOf(contact.periodicDays) }
     var showQr by remember { mutableStateOf(false) }
+    var showReminderDialog by remember { mutableStateOf(false) }
 
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
@@ -217,10 +225,25 @@ fun ContactDetailSheet(
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                 DetailCircleAction(Icons.Default.Call, "اتصال", CallIncomingGreen) { onCall(contact.primaryNumber, sim) }
-                DetailCircleAction(Icons.AutoMirrored.Filled.Chat, "واتساب", WhatsAppGreen) { onWhatsApp(contact.primaryNumber, false) }
-                DetailCircleAction(Icons.AutoMirrored.Filled.Chat, "أعمال", Color(0xFF1E7E4C)) { onWhatsApp(contact.primaryNumber, true) }
+                DetailBrandAction("واتساب", WhatsAppGreen, { onWhatsApp(contact.primaryNumber, false) }) {
+                    WhatsAppBrandIcon(size = 26.dp, contentDescription = "واتساب")
+                }
+                DetailBrandAction("أعمال", Color(0xFF1E7E4C), { onWhatsApp(contact.primaryNumber, true) }) {
+                    WhatsAppBusinessBrandIcon(size = 26.dp, contentDescription = "واتساب للأعمال")
+                }
                 DetailCircleAction(Icons.Outlined.Sms, "رسالة", MaterialTheme.colorScheme.primary) { onSms(contact.primaryNumber) }
-                DetailCircleAction(Icons.AutoMirrored.Filled.Chat, "تيليجرام", TelegramBlue) { onTelegram(contact.primaryNumber) }
+                DetailBrandAction("تيليجرام", TelegramBlue, { onTelegram(contact.primaryNumber) }) {
+                    TelegramBrandIcon(size = 26.dp, contentDescription = "تيليجرام")
+                }
+            }
+
+            OutlinedButton(
+                onClick = { showReminderDialog = true },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Icon(Icons.Outlined.AccessAlarm, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("جدولة تذكير بالاتصال بهذا الرقم")
             }
 
             if (contact.numbers.size > 1) {
@@ -285,7 +308,7 @@ fun ContactDetailSheet(
 
             Text("الوسم والتصنيف", style = MaterialTheme.typography.labelLarge)
             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                items(ArabicPhoneUtils.PRESET_TAGS) { t ->
+                items(availableTags) { t ->
                     FilterChip(selected = tag == t, onClick = { tag = if (tag == t) "" else t }, label = { Text(t) })
                 }
             }
@@ -363,6 +386,15 @@ fun ContactDetailSheet(
             Spacer(Modifier.height(16.dp))
         }
     }
+
+    if (showReminderDialog) {
+        CallReminderDialog(
+            initialName = contact.displayName,
+            initialPhone = contact.primaryNumber,
+            onDismiss = { showReminderDialog = false },
+            onConfirm = onAddReminder,
+        )
+    }
 }
 
 @Composable
@@ -381,6 +413,28 @@ private fun DetailCircleAction(
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(22.dp))
+            }
+        }
+        Text(label, style = MaterialTheme.typography.labelSmall)
+    }
+}
+
+@Composable
+private fun DetailBrandAction(
+    label: String,
+    bgTint: Color,
+    onClick: () -> Unit,
+    iconContent: @Composable () -> Unit,
+) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Surface(
+            onClick = onClick,
+            shape = CircleShape,
+            color = bgTint.copy(alpha = 0.12f),
+            modifier = Modifier.size(48.dp),
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                iconContent()
             }
         }
         Text(label, style = MaterialTheme.typography.labelSmall)

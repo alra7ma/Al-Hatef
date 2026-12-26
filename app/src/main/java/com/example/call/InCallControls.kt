@@ -148,6 +148,7 @@ internal fun InCallIncomingControls(
 @Composable
 internal fun InCallActiveControls(
     state: ActiveCallUiState,
+    settings: com.example.data.model.AppSettings,
     isPreview: Boolean,
     showDtmf: Boolean,
     showNote: Boolean,
@@ -158,36 +159,48 @@ internal fun InCallActiveControls(
     onToggleTorch: () -> Unit,
     onEnd: () -> Unit,
 ) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(20.dp)) {
+    val btnSz = settings.inCallButtonSizeDp.coerceIn(48, 84)
+    val endSz = settings.inCallEndButtonSizeDp.coerceIn(56, 98).dp
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(18.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-            InCallActionButton(if (state.isMuted) Icons.Default.MicOff else Icons.Default.Mic, "كتم", state.isMuted) {
+            InCallActionButton(if (state.isMuted) Icons.Default.MicOff else Icons.Default.Mic, "كتم", state.isMuted, btnSz) {
                 if (!isPreview) CallManager.toggleMute()
             }
-            InCallActionButton(Icons.Default.Dialpad, "الأرقام", showDtmf) { onTogglePanel("dtmf") }
-            InCallActionButton(Icons.AutoMirrored.Filled.VolumeUp, "مكبر", state.isSpeaker) {
+            InCallActionButton(Icons.Default.Dialpad, "الأرقام", showDtmf, btnSz) { onTogglePanel("dtmf") }
+            InCallActionButton(Icons.AutoMirrored.Filled.VolumeUp, "مكبر", state.isSpeaker, btnSz) {
                 if (!isPreview) CallManager.toggleSpeaker()
             }
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-            InCallActionButton(if (state.isHeld) Icons.Default.PlayArrow else Icons.Default.Pause, if (state.isHeld) "استئناف" else "تعليق", state.isHeld) {
+            InCallActionButton(if (state.isHeld) Icons.Default.PlayArrow else Icons.Default.Pause, if (state.isHeld) "استئناف" else "تعليق", state.isHeld, btnSz) {
                 if (!isPreview) CallManager.toggleHold()
             }
-            InCallActionButton(Icons.Default.NoteAlt, "ملاحظة", showNote) { onTogglePanel("note") }
-            InCallActionButton(Icons.Default.FlashlightOn, "كشاف", torchOn, onToggleTorch)
+            if (settings.inCallShowNoteButton) {
+                InCallActionButton(Icons.Default.NoteAlt, "ملاحظة", showNote, btnSz) { onTogglePanel("note") }
+            }
+            if (settings.inCallShowTorchButton) {
+                InCallActionButton(Icons.Default.FlashlightOn, "كشاف", torchOn, btnSz, onToggleTorch)
+            }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            FilterChip(
-                selected = showCalc,
-                onClick = { onTogglePanel("calc") },
-                label = { Text("آلة حاسبة", color = Color.White) },
-                leadingIcon = { Icon(Icons.Default.Calculate, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp)) },
-            )
-            FilterChip(
-                selected = showScript,
-                onClick = { onTogglePanel("script") },
-                label = { Text("نص المكالمة", color = Color.White) },
-                leadingIcon = { Icon(Icons.Default.Description, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp)) },
-            )
+        if (settings.inCallShowCalcButton || settings.inCallShowScriptButton) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (settings.inCallShowCalcButton) {
+                    FilterChip(
+                        selected = showCalc,
+                        onClick = { onTogglePanel("calc") },
+                        label = { Text("آلة حاسبة", color = Color.White) },
+                        leadingIcon = { Icon(Icons.Default.Calculate, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp)) },
+                    )
+                }
+                if (settings.inCallShowScriptButton) {
+                    FilterChip(
+                        selected = showScript,
+                        onClick = { onTogglePanel("script") },
+                        label = { Text("نص المكالمة", color = Color.White) },
+                        leadingIcon = { Icon(Icons.Default.Description, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp)) },
+                    )
+                }
+            }
         }
         if (state.callCount >= 2) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -206,9 +219,16 @@ internal fun InCallActiveControls(
             }
         }
         Box(
-            modifier = Modifier.size(74.dp).clip(CircleShape).background(CallMissedRed).clickable(onClick = onEnd),
+            modifier = Modifier.size(endSz).clip(CircleShape).background(CallMissedRed).clickable(onClick = onEnd),
             contentAlignment = Alignment.Center,
-        ) { Icon(Icons.Default.CallEnd, contentDescription = "إنهاء المكالمة", tint = Color.White, modifier = Modifier.size(34.dp)) }
+        ) {
+            Icon(
+                Icons.Default.CallEnd,
+                contentDescription = "إنهاء المكالمة",
+                tint = Color.White,
+                modifier = Modifier.size((settings.inCallEndButtonSizeDp.coerceIn(56, 98) * 0.44f).dp),
+            )
+        }
         if (isPreview) {
             Text("اضغط زر الإنهاء للخروج من المعاينة", color = Color(0xFFDDC5BE), style = MaterialTheme.typography.bodySmall)
         }

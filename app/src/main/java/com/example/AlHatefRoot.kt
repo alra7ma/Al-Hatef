@@ -15,35 +15,31 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Dialpad
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.People
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Sms
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.Call
 import androidx.compose.material.icons.outlined.Dialpad
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.People
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Sms
 import androidx.compose.material.icons.outlined.StarOutline
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -53,23 +49,23 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.call.ActiveCallUiState
 import com.example.call.InCallScreen
 import com.example.data.model.AppTab
-import com.example.data.model.ContactEntry
 import com.example.data.model.ToolsDestination
-import com.example.ui.components.LtrPhoneText
+import com.example.ui.components.AlHatefBottomBar
 import com.example.ui.components.PinLockOverlay
-import com.example.ui.screens.ContactDetailSheet
 import com.example.ui.screens.ContactsScreen
 import com.example.ui.screens.FavoritesScreen
 import com.example.ui.screens.KeypadScreen
+import com.example.ui.screens.MessagesScreen
 import com.example.ui.screens.OnboardingScreen
 import com.example.ui.screens.RecentsScreen
+import com.example.ui.screens.settings.SettingsTabScreen
 import com.example.ui.viewmodel.AlHatefViewModel
+import kotlinx.coroutines.launch
 
 @Composable
 internal fun AlHatefRoot(
@@ -140,6 +136,13 @@ internal fun AlHatefRoot(
     val roleLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         viewModel.refreshSystemData()
     }
+    val notifPermLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    fun scheduleReminderSafe(name: String, phone: String, title: String, dueAt: Long) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !viewModel.telecom.hasNotificationsPermission()) {
+            notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        viewModel.addReminder(name, phone, title, dueAt)
+    }
 
     var pendingExportContent by remember { mutableStateOf("") }
     val createDocLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("*/*")) { uri ->
@@ -207,13 +210,23 @@ internal fun AlHatefRoot(
         return
     }
 
-    val navItems = listOf(
-        Triple(AppTab.FAVORITES, Icons.Filled.Star, Icons.Outlined.StarOutline),
-        Triple(AppTab.RECENTS, Icons.Filled.Call, Icons.Outlined.Call),
-        Triple(AppTab.CONTACTS, Icons.Filled.People, Icons.Outlined.People),
-        Triple(AppTab.KEYPAD, Icons.Filled.Dialpad, Icons.Outlined.Dialpad),
-        Triple(AppTab.TOOLS, Icons.Filled.GridView, Icons.Outlined.GridView),
-    )
+    val iconMap = remember {
+        mapOf(
+            AppTab.FAVORITES to (Icons.Filled.Star to Icons.Outlined.StarOutline),
+            AppTab.RECENTS to (Icons.Filled.Call to Icons.Outlined.Call),
+            AppTab.CONTACTS to (Icons.Filled.People to Icons.Outlined.People),
+            AppTab.KEYPAD to (Icons.Filled.Dialpad to Icons.Outlined.Dialpad),
+            AppTab.MESSAGES to (Icons.Filled.Sms to Icons.Outlined.Sms),
+            AppTab.TOOLS to (Icons.Filled.GridView to Icons.Outlined.GridView),
+            AppTab.SETTINGS to (Icons.Filled.Settings to Icons.Outlined.Settings),
+        )
+    }
+    val navItems = remember(settings.tabOrderCsv, settings.hiddenTabsCsv) {
+        settings.visibleTabs().map { tab ->
+            val pair = iconMap[tab] ?: (Icons.Filled.GridView to Icons.Outlined.GridView)
+            Triple(tab, pair.first, pair.second)
+        }
+    }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         val isExpanded = maxWidth >= 600.dp
@@ -222,18 +235,11 @@ internal fun AlHatefRoot(
             snackbarHost = { SnackbarHost(snackbarHostState) },
             bottomBar = {
                 if (!isExpanded && !(selectedTab == AppTab.TOOLS && toolsDest != ToolsDestination.HUB)) {
-                    NavigationBar(modifier = Modifier.windowInsetsPadding(WindowInsets.navigationBars)) {
-                        navItems.forEach { (tab, filledIcon, outlinedIcon) ->
-                            val selected = selectedTab == tab
-                            NavigationBarItem(
-                                selected = selected,
-                                onClick = { viewModel.setTab(tab) },
-                                icon = { Icon(if (selected) filledIcon else outlinedIcon, contentDescription = tab.labelAr) },
-                                label = { Text(tab.labelAr) },
-                                modifier = Modifier.testTag("nav_${tab.name.lowercase()}"),
-                            )
-                        }
-                    }
+                    AlHatefBottomBar(
+                        items = navItems,
+                        selectedTab = selectedTab,
+                        onSelect = { viewModel.setTab(it) },
+                    )
                 }
             },
         ) { innerPadding ->
@@ -265,7 +271,7 @@ internal fun AlHatefRoot(
                                 onCall = { num, sim -> viewModel.requestCall(num, sim) },
                                 onAutoRedial = { num, sim -> viewModel.startAutoRedial(num, sim) },
                                 onWhatsApp = { viewModel.telecom.openWhatsApp(it) },
-                                onSms = { viewModel.telecom.openSms(it) },
+                                onSms = { viewModel.telecom.openSms(it, simSlot = settings.defaultSmsSim) },
                                 onAddContact = { name, phone -> viewModel.addContact(name = name, phone = phone) },
                                 onContactClick = { viewModel.openContactDetail(it) },
                                 onDismissClipboard = { viewModel.dismissClipboard() },
@@ -283,7 +289,7 @@ internal fun AlHatefRoot(
                                 onQueryChange = { viewModel.setRecentsQuery(it) },
                                 onCall = { num, sim -> viewModel.requestCall(num, sim) },
                                 onWhatsApp = { viewModel.telecom.openWhatsApp(it) },
-                                onSms = { viewModel.telecom.openSms(it) },
+                                onSms = { viewModel.telecom.openSms(it, simSlot = settings.defaultSmsSim) },
                                 onCopy = {
                                     viewModel.telecom.copyToClipboard("phone", it)
                                     viewModel.showMessage("تم نسخ الرقم")
@@ -294,7 +300,7 @@ internal fun AlHatefRoot(
                                 onMarkCallbackDone = { log, done -> viewModel.markCallbackDone(log, done) },
                                 onDeleteLog = { viewModel.deleteCallLog(it) },
                                 onAddNote = { num, note -> viewModel.addCallNote(num, note) },
-                                onAddReminder = { n, p, t, due -> viewModel.addReminder(n, p, t, due) },
+                                onAddReminder = { n, p, t, due -> scheduleReminderSafe(n, p, t, due) },
                                 onClearAll = { viewModel.clearAllCallLogs() },
                                 onExportCsv = {
                                     pendingExportContent = viewModel.buildCsvExport()
@@ -331,6 +337,67 @@ internal fun AlHatefRoot(
                                 onDeleteSpeedDial = { viewModel.deleteSpeedDial(it) },
                                 onOpenEmergency = { viewModel.openTools(ToolsDestination.EMERGENCY_CARD) },
                             )
+                            AppTab.MESSAGES -> MessagesScreen(
+                                contacts = allContacts,
+                                recentLogs = allCallLogs,
+                                quickReplies = quickReplies,
+                                customGroups = customGroups,
+                                settings = settings,
+                                onUpdateSmsSim = { slot -> viewModel.updateSettings { it.copy(defaultSmsSim = slot) } },
+                                onSendSms = { num, body, sim -> viewModel.telecom.openSms(num, body, sim) },
+                                onSendGroupSms = { nums, body, sim -> viewModel.telecom.openGroupSms(nums, body, sim) },
+                                onOpenWhatsApp = { num, body, biz -> viewModel.telecom.openWhatsApp(num, body, biz) },
+                                onOpenTelegram = { viewModel.telecom.openTelegram(it) },
+                                onAddQuickReply = { t, b, c -> viewModel.addQuickReply(t, b, c) },
+                                onDeleteQuickReply = { viewModel.deleteQuickReply(it) },
+                                onCopy = {
+                                    viewModel.telecom.copyToClipboard("message", it)
+                                    viewModel.showMessage("تم نسخ النص")
+                                },
+                                onShare = { viewModel.telecom.shareText("رسالة", it) },
+                            )
+                            AppTab.SETTINGS -> SettingsTabScreen(
+                                settings = settings,
+                                hasContactsPerm = hasContactsPerm,
+                                hasCallLogPerm = hasCallLogPerm,
+                                hasCallPhonePerm = viewModel.telecom.hasCallPhonePermission(),
+                                isDefaultDialer = viewModel.telecom.isDefaultDialer(),
+                                isScreeningHolder = viewModel.telecom.isCallScreeningHolder(),
+                                onUpdateSettings = { viewModel.updateSettings(it) },
+                                onPinTab = { viewModel.pinTabToHome(it) },
+                                onAddTag = { viewModel.addCustomTag(it) },
+                                onRenameTag = { oldName, newName -> viewModel.renameCustomTag(oldName, newName) },
+                                onDeleteTag = { viewModel.deleteCustomTag(it) },
+                                onOpenCallPreview = { viewModel.openTools(ToolsDestination.CALL_PREVIEW) },
+                                onOpenPrivacyVault = { viewModel.openTools(ToolsDestination.PRIVACY_VAULT) },
+                                onRequestPerms = { permLauncher.launch(corePermissions) },
+                                onRequestDialerRole = {
+                                    viewModel.telecom.createRequestDefaultDialerIntent()?.let { roleLauncher.launch(it) }
+                                        ?: viewModel.showMessage("تعذر فتح طلب التطبيق الافتراضي")
+                                },
+                                onRequestScreeningRole = {
+                                    viewModel.telecom.createRequestCallScreeningIntent()?.let { roleLauncher.launch(it) }
+                                        ?: viewModel.showMessage("تعذر فتح طلب خدمة الحظر")
+                                },
+                                onTestFlash = { scope.launch { viewModel.telecom.blinkFlash(3) } },
+                                onTestTts = { viewModel.telecom.speakArabic("تجربة نطق اسم المتصل من تطبيق الهاتف") },
+                                onExportBackup = {
+                                    scope.launch {
+                                        pendingExportContent = viewModel.buildJsonBackup("")
+                                        createDocLauncher.launch("alhatef_backup.json")
+                                    }
+                                },
+                                onImportBackup = {
+                                    importMode = "json"
+                                    pendingBackupPassword = ""
+                                    openDocLauncher.launch(arrayOf("application/json", "*/*"))
+                                },
+                                onExportVcf = {
+                                    pendingExportContent = viewModel.buildVcfExport()
+                                    createDocLauncher.launch("alhatef_contacts.vcf")
+                                },
+                                onResetSettings = { viewModel.resetSettingsOnly() },
+                            )
                             AppTab.TOOLS -> ToolsDestinationRouter(
                                 dest = dest, viewModel = viewModel, scope = scope, settings = settings,
                                 allContacts = allContacts, stats = stats, duplicates = duplicates,
@@ -364,114 +431,11 @@ internal fun AlHatefRoot(
     AlHatefOverlays(
         viewModel = viewModel,
         selectedContact = selectedContact,
+        availableTags = settings.customTags(),
+        defaultSmsSim = settings.defaultSmsSim,
         pendingConfirm = pendingConfirm,
         redialCountdown = redialCountdown,
         lockedContactPrompt = lockedContactPrompt,
+        onAddReminder = ::scheduleReminderSafe,
     )
-}
-
-@Composable
-private fun AlHatefOverlays(
-    viewModel: AlHatefViewModel,
-    selectedContact: ContactEntry?,
-    pendingConfirm: Pair<String, Int>?,
-    redialCountdown: Pair<String, Int>?,
-    lockedContactPrompt: ContactEntry?,
-) {
-    selectedContact?.let { contact ->
-        ContactDetailSheet(
-            contact = contact,
-            onDismiss = { viewModel.openContactDetail(null) },
-            onCall = { num, sim -> viewModel.requestCall(num, sim) },
-            onWhatsApp = { num, biz -> viewModel.telecom.openWhatsApp(num, business = biz) },
-            onTelegram = { viewModel.telecom.openTelegram(it) },
-            onSms = { viewModel.telecom.openSms(it) },
-            onEmail = { viewModel.telecom.openEmail(it) },
-            onMaps = { viewModel.telecom.openMaps(it) },
-            onCopy = {
-                viewModel.telecom.copyToClipboard("phone", it)
-                viewModel.showMessage("تم نسخ الرقم")
-            },
-            onShare = { viewModel.telecom.shareText(contact.displayName, it) },
-            onBlock = { viewModel.blockNumber(it) },
-            onDeleteLocal = { viewModel.deleteLocalContact(it) },
-            onSaveMeta = { num, tag, notes, sim, stage, deal, rating, arch, vault, bday, locked, pDays ->
-                viewModel.saveContactMeta(
-                    number = num, tag = tag, notes = notes, preferredSim = sim,
-                    crmStage = stage, dealValue = deal, rating = rating, isArchived = arch,
-                    isVaulted = vault, isLocked = locked, birthday = bday, periodicDays = pDays,
-                )
-            },
-        )
-    }
-
-    pendingConfirm?.let { (number, _) ->
-        AlertDialog(
-            onDismissRequest = { viewModel.dismissPendingCall() },
-            title = { Text("تأكيد إجراء المكالمة") },
-            text = {
-                Column {
-                    Text("هل تريد الاتصال بالرقم التالي؟")
-                    LtrPhoneText(number, style = MaterialTheme.typography.titleMedium)
-                }
-            },
-            confirmButton = { Button(onClick = { viewModel.confirmPendingCall() }) { Text("نعم، اتصال") } },
-            dismissButton = { TextButton(onClick = { viewModel.dismissPendingCall() }) { Text("إلغاء") } },
-        )
-    }
-
-    redialCountdown?.let { (number, secLeft) ->
-        AlertDialog(
-            onDismissRequest = { viewModel.cancelAutoRedial() },
-            title = { Text("إعادة اتصال تلقائية") },
-            text = {
-                Column {
-                    Text("سيتم الاتصال تلقائياً بعد $secLeft ثانية:")
-                    LtrPhoneText(number, style = MaterialTheme.typography.titleMedium)
-                }
-            },
-            confirmButton = {
-                Button(onClick = {
-                    viewModel.cancelAutoRedial()
-                    viewModel.requestCall(number)
-                }) { Text("اتصال الآن") }
-            },
-            dismissButton = { TextButton(onClick = { viewModel.cancelAutoRedial() }) { Text("إلغاء") } },
-        )
-    }
-
-    lockedContactPrompt?.let { lockedContact ->
-        var pinInput by remember(lockedContact.id) { mutableStateOf("") }
-        var wrongPin by remember(lockedContact.id) { mutableStateOf(false) }
-        AlertDialog(
-            onDismissRequest = { viewModel.dismissLockedContactPrompt() },
-            title = { Text("بطاقة مقفولة — ${lockedContact.displayName}") },
-            text = {
-                Column {
-                    Text("أدخل رمز الحماية (PIN) لعرض تفاصيل جهة الاتصال:")
-                    OutlinedTextField(
-                        value = pinInput,
-                        onValueChange = {
-                            if (it.length <= 4) {
-                                pinInput = it.filter(Char::isDigit)
-                                wrongPin = false
-                            }
-                        },
-                        label = { Text("رمز PIN") },
-                        singleLine = true,
-                        isError = wrongPin,
-                    )
-                    if (wrongPin) {
-                        Text("الرمز غير صحيح", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
-                    }
-                }
-            },
-            confirmButton = {
-                Button(onClick = { if (!viewModel.unlockContactWithPin(pinInput)) wrongPin = true }) { Text("فتح") }
-            },
-            dismissButton = {
-                TextButton(onClick = { viewModel.dismissLockedContactPrompt() }) { Text("إلغاء") }
-            },
-        )
-    }
 }

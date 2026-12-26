@@ -175,17 +175,18 @@ class TelecomHelper(private val context: Context) {
         }
     }
 
-    fun openSms(number: String, body: String = "") {
+    fun openSms(number: String, body: String = "", simSlot: Int = 0) {
         val cleaned = ArabicPhoneUtils.cleanDialInput(number)
         val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:${Uri.encode(cleaned)}")).apply {
             if (body.isNotBlank()) putExtra("sms_body", body)
+            attachSmsSimExtras(this, simSlot)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         runCatching { context.startActivity(intent) }
             .onFailure { Toast.makeText(context, "لا يوجد تطبيق رسائل متاح", Toast.LENGTH_SHORT).show() }
     }
 
-    fun openGroupSms(numbers: List<String>, body: String = "") {
+    fun openGroupSms(numbers: List<String>, body: String = "", simSlot: Int = 0) {
         val cleaned = numbers.map { ArabicPhoneUtils.cleanDialInput(it) }.filter { it.isNotBlank() }.distinct()
         if (cleaned.isEmpty()) {
             Toast.makeText(context, "لا توجد أرقام في هذه المجموعة", Toast.LENGTH_SHORT).show()
@@ -194,10 +195,27 @@ class TelecomHelper(private val context: Context) {
         val joined = cleaned.joinToString(";")
         val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:${Uri.encode(joined)}")).apply {
             if (body.isNotBlank()) putExtra("sms_body", body)
+            attachSmsSimExtras(this, simSlot)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         runCatching { context.startActivity(intent) }
             .onFailure { Toast.makeText(context, "لا يوجد تطبيق رسائل متاح", Toast.LENGTH_SHORT).show() }
+    }
+
+    private fun attachSmsSimExtras(intent: Intent, simSlot: Int) {
+        if (simSlot !in 1..2) return
+        val slotIndex = simSlot - 1
+        val simInfo = getSimCards().firstOrNull { it.slot == simSlot }
+        val subId = simInfo?.subscriptionId ?: -1
+        intent.putExtra("com.android.phone.extra.slot", slotIndex)
+        intent.putExtra("sim_slot", slotIndex)
+        intent.putExtra("slot_id", slotIndex)
+        intent.putExtra("simSlot", slotIndex)
+        if (subId >= 0) {
+            intent.putExtra("subscription_id", subId)
+            intent.putExtra("android.telephony.extra.SUBSCRIPTION_INDEX", subId)
+            intent.putExtra("sms_sub_id", subId)
+        }
     }
 
     fun openWhatsApp(number: String, message: String = "", business: Boolean = false) {

@@ -182,7 +182,7 @@ internal fun ToolsDestinationRouter(
             onReadClipboard = { viewModel.readRawClipboardText() },
             onCall = { viewModel.requestCall(it) },
             onWhatsApp = { viewModel.telecom.openWhatsApp(it) },
-            onSms = { viewModel.telecom.openSms(it) },
+            onSms = { viewModel.telecom.openSms(it, simSlot = settings.defaultSmsSim) },
             onSaveContact = { num ->
                 viewModel.updateDialInput(num)
                 viewModel.setTab(AppTab.KEYPAD)

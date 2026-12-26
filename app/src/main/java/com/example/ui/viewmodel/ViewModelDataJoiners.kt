@@ -59,9 +59,16 @@ internal fun matchKeypadContacts(
         }
         .map { c ->
             val numDigits = ArabicPhoneUtils.digitsOnly(c.primaryNumber)
+            val normName = ArabicPhoneUtils.normalizeArabicText(c.displayName)
+            val wordInitialsT9 = normName.split(Regex("\\s+"))
+                .filter { it.isNotEmpty() }
+                .mapNotNull { ArabicPhoneUtils.charToT9Digit(it.first()) }
+                .joinToString("")
             val score = when {
                 qDigits.isNotEmpty() && numDigits.startsWith(qDigits) -> 100
-                qDigits.isNotEmpty() && ArabicPhoneUtils.toT9(c.displayName).startsWith(qDigits) -> 90
+                qDigits.isNotEmpty() && ArabicPhoneUtils.toT9(c.displayName).startsWith(qDigits) -> 92
+                qDigits.length in 2..6 && wordInitialsT9.startsWith(qDigits) -> 88
+                qDigits.isNotEmpty() && ArabicPhoneUtils.toT9(c.displayName).contains(qDigits) -> 80
                 qDigits.isNotEmpty() && numDigits.contains(qDigits) -> 70
                 else -> 50
             } + (if (c.isStarred) 15 else 0) + (if (c.preferredSim in 1..2) 3 else 0)

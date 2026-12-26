@@ -1,0 +1,200 @@
+package com.example.ui.screens.settings
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.example.data.model.AppSettings
+import com.example.data.model.KeypadLettersMode
+import com.example.data.model.KeypadStyle
+import kotlin.math.roundToInt
+
+@Composable
+internal fun SettingsKeypadCustomizerCard(
+    settings: AppSettings,
+    cornerDp: Dp,
+    onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
+) {
+    SettingsSectionCard(
+        title = "تخصيص لوحة الأرقام والبحث T9",
+        subtitle = "تحكم في لغة الحروف تحت الأرقام، أحجام الأزرار والخطوط، والأيقونات الظاهرة.",
+        cornerDp = cornerDp,
+    ) {
+        Text("الحروف تحت الأرقام:", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            items(KeypadLettersMode.entries) { mode ->
+                FilterChip(
+                    selected = settings.keypadLettersMode == mode,
+                    onClick = { onUpdateSettings { it.copy(keypadLettersMode = mode) } },
+                    label = { Text(mode.labelAr) },
+                )
+            }
+        }
+
+        Text("شكل أزرار الأرقام:", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            items(KeypadStyle.entries) { st ->
+                FilterChip(
+                    selected = settings.keypadStyle == st,
+                    onClick = { onUpdateSettings { it.copy(keypadStyle = st) } },
+                    label = { Text(st.labelAr) },
+                )
+            }
+        }
+
+        SettingsIntSliderRow("ارتفاع زر الرقم", settings.keypadButtonHeightDp, 48..92, "dp") { v ->
+            onUpdateSettings { it.copy(keypadButtonHeightDp = v) }
+        }
+        SettingsIntSliderRow("حجم خط الرقم", settings.keypadDigitSizeSp, 18..38, "sp") { v ->
+            onUpdateSettings { it.copy(keypadDigitSizeSp = v) }
+        }
+        SettingsIntSliderRow("حجم الحروف أسفل الرقم", settings.keypadLetterSizeSp, 8..16, "sp") { v ->
+            onUpdateSettings { it.copy(keypadLetterSizeSp = v) }
+        }
+        SettingsIntSliderRow("المسافة بين الصفوف", settings.keypadRowSpacingDp, 4..24, "dp") { v ->
+            onUpdateSettings { it.copy(keypadRowSpacingDp = v) }
+        }
+        SettingsIntSliderRow("استدارة الأزرار (للشكل الناعم)", settings.keypadCornerRadiusDp, 6..44, "dp") { v ->
+            onUpdateSettings { it.copy(keypadCornerRadiusDp = v) }
+        }
+        SettingsIntSliderRow("حجم الرقم المكتوب بالأعلى", settings.dialNumberSizeSp, 22..46, "sp") { v ->
+            onUpdateSettings { it.copy(dialNumberSizeSp = v) }
+        }
+        SettingsIntSliderRow("ارتفاع زر الاتصال", settings.callButtonHeightDp, 48..84, "dp") { v ->
+            onUpdateSettings { it.copy(callButtonHeightDp = v) }
+        }
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("عرض زر الاتصال", style = MaterialTheme.typography.bodyMedium)
+            Text(
+                "${(settings.callButtonWidthPercent * 100).roundToInt()}%",
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
+        Slider(
+            value = settings.callButtonWidthPercent,
+            onValueChange = { v -> onUpdateSettings { it.copy(callButtonWidthPercent = v.coerceIn(0.32f, 0.92f)) } },
+            valueRange = 0.32f..0.92f,
+        )
+
+        SettingsSwitchRow("إظهار زر النسخ بجانب الرقم", settings.keypadShowCopyButton) { v ->
+            onUpdateSettings { it.copy(keypadShowCopyButton = v) }
+        }
+        SettingsSwitchRow("إظهار شارة الدولة والشبكة والتوقيت", settings.keypadShowCarrierBadge) { v ->
+            onUpdateSettings { it.copy(keypadShowCarrierBadge = v) }
+        }
+        SettingsSwitchRow("إظهار اختصار رموز USSD بالأعلى", settings.keypadShowUssdButton) { v ->
+            onUpdateSettings { it.copy(keypadShowUssdButton = v) }
+        }
+        SettingsSwitchRow("وضع اليد الواحدة", settings.oneHandedMode) { v ->
+            onUpdateSettings { it.copy(oneHandedMode = v) }
+        }
+        if (settings.oneHandedMode) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(selected = settings.oneHandedRight, onClick = { onUpdateSettings { it.copy(oneHandedRight = true) } }, label = { Text("يمين") })
+                FilterChip(selected = !settings.oneHandedRight, onClick = { onUpdateSettings { it.copy(oneHandedRight = false) } }, label = { Text("يسار") })
+            }
+        }
+        SettingsSwitchRow("تحويل الأرقام العربية الشرقية تلقائياً", settings.convertEasternDigits) { v ->
+            onUpdateSettings { it.copy(convertEasternDigits = v) }
+        }
+    }
+}
+
+@Composable
+internal fun SettingsInCallCustomizerCard(
+    settings: AppSettings,
+    cornerDp: Dp,
+    onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
+    onOpenCallPreview: () -> Unit,
+) {
+    val bgOptions = listOf(
+        "WARM_DARK" to "سيموني ليلي",
+        "OCEAN_DARK" to "بحري داكن",
+        "EMERALD_DARK" to "زمردي داكن",
+        "ROYAL_DARK" to "ذهبي ليلي",
+        "AMOLED" to "أسود نقي",
+    )
+
+    SettingsSectionCard(
+        title = "تخصيص شاشة المكالمة",
+        subtitle = "تحكم في شكل وأحجام كل عنصر داخل صفحة المكالمة وعاينها مباشرة.",
+        cornerDp = cornerDp,
+    ) {
+        Text("نمط خلفية المكالمة:", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            items(bgOptions) { (key, label) ->
+                FilterChip(
+                    selected = settings.inCallBgStyle == key,
+                    onClick = { onUpdateSettings { it.copy(inCallBgStyle = key) } },
+                    label = { Text(label) },
+                )
+            }
+        }
+
+        SettingsIntSliderRow("حجم صورة/رمز المتصل", settings.inCallAvatarSizeDp, 72..160, "dp") { v ->
+            onUpdateSettings { it.copy(inCallAvatarSizeDp = v) }
+        }
+        SettingsIntSliderRow("حجم اسم المتصل", settings.inCallNameSizeSp, 20..44, "sp") { v ->
+            onUpdateSettings { it.copy(inCallNameSizeSp = v) }
+        }
+        SettingsIntSliderRow("حجم رقم المتصل", settings.inCallNumberSizeSp, 13..26, "sp") { v ->
+            onUpdateSettings { it.copy(inCallNumberSizeSp = v) }
+        }
+        SettingsIntSliderRow("حجم أزرار التحكم", settings.inCallButtonSizeDp, 48..84, "dp") { v ->
+            onUpdateSettings { it.copy(inCallButtonSizeDp = v) }
+        }
+        SettingsIntSliderRow("حجم زر إنهاء المكالمة", settings.inCallEndButtonSizeDp, 56..98, "dp") { v ->
+            onUpdateSettings { it.copy(inCallEndButtonSizeDp = v) }
+        }
+
+        SettingsSwitchRow("إظهار الدولة والعلم", settings.inCallShowCountryBadge) { v ->
+            onUpdateSettings { it.copy(inCallShowCountryBadge = v) }
+        }
+        SettingsSwitchRow("إظهار مؤقت المكالمة", settings.inCallShowTimer) { v ->
+            onUpdateSettings { it.copy(inCallShowTimer = v) }
+        }
+        SettingsSwitchRow("إظهار زر الملاحظة", settings.inCallShowNoteButton) { v ->
+            onUpdateSettings { it.copy(inCallShowNoteButton = v) }
+        }
+        SettingsSwitchRow("إظهار زر الكشاف", settings.inCallShowTorchButton) { v ->
+            onUpdateSettings { it.copy(inCallShowTorchButton = v) }
+        }
+        SettingsSwitchRow("إظهار الآلة الحاسبة", settings.inCallShowCalcButton) { v ->
+            onUpdateSettings { it.copy(inCallShowCalcButton = v) }
+        }
+        SettingsSwitchRow("إظهار نص المكالمة الجاهز", settings.inCallShowScriptButton) { v ->
+            onUpdateSettings { it.copy(inCallShowScriptButton = v) }
+        }
+        SettingsSwitchRow("إظهار ملخص ما بعد المكالمة", settings.showPostCallSummary) { v ->
+            onUpdateSettings { it.copy(showPostCallSummary = v) }
+        }
+        SettingsSwitchRow("إخفاء بيانات المتصل على شاشة القفل", settings.hideCallerOnLockscreen) { v ->
+            onUpdateSettings { it.copy(hideCallerOnLockscreen = v) }
+        }
+
+        Button(onClick = onOpenCallPreview, modifier = Modifier.fillMaxWidth()) {
+            Icon(Icons.Default.Visibility, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(6.dp))
+            Text("معاينة شاشة المكالمة الآن")
+        }
+    }
+}

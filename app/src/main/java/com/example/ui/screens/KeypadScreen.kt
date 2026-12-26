@@ -23,9 +23,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Backspace
-import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.filled.Call
-import androidx.compose.material.icons.filled.ContentPaste
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.SimCard
 import androidx.compose.material.icons.filled.SwapHoriz
@@ -70,6 +69,7 @@ import com.example.data.model.KeypadStyle
 import com.example.data.model.SimInfo
 import com.example.ui.components.ContactAvatar
 import com.example.ui.components.LtrPhoneText
+import com.example.ui.components.WhatsAppBrandIcon
 import com.example.ui.theme.CallIncomingGreen
 import com.example.ui.theme.SalmonDeep
 import com.example.ui.theme.SalmonPrimary
@@ -121,25 +121,13 @@ fun KeypadScreen(
             .padding(horizontal = 14.dp, vertical = 6.dp),
         horizontalAlignment = horizontalAlign,
     ) {
-        // Greeting & Quick Header
-        if (input.isEmpty()) {
+        // Compact top bar (USSD shortcut only — no greeting or T9 hint text)
+        if (input.isEmpty() && settings.keypadShowUssdButton) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column {
-                    Text(
-                        text = ArabicPhoneUtils.greetingByHour(),
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Text(
-                        text = "ابحث بالاسم أو الرقم باستخدام لوحة T9 العربية",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
                 IconButton(onClick = onOpenUssd, modifier = Modifier.testTag("open_ussd_button")) {
                     Icon(Icons.Outlined.Tag, contentDescription = "رموز USSD", tint = MaterialTheme.colorScheme.primary)
                 }
@@ -187,7 +175,7 @@ fun KeypadScreen(
                                     }
                                 }
                                 IconButton(onClick = { onWhatsApp(contact.primaryNumber) }) {
-                                    Icon(Icons.AutoMirrored.Filled.Chat, contentDescription = "واتساب", tint = WhatsAppGreen, modifier = Modifier.size(20.dp))
+                                    WhatsAppBrandIcon(size = 22.dp)
                                 }
                                 IconButton(onClick = { onCall(contact.primaryNumber, contact.preferredSim) }) {
                                     Icon(Icons.Default.Call, contentDescription = "اتصال", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
@@ -210,7 +198,7 @@ fun KeypadScreen(
                             Text("حفظ الرقم")
                         }
                         OutlinedButton(onClick = { onWhatsApp(input) }, modifier = Modifier.testTag("keypad_whatsapp")) {
-                            Icon(Icons.AutoMirrored.Filled.Chat, contentDescription = null, tint = WhatsAppGreen, modifier = Modifier.size(18.dp))
+                            WhatsAppBrandIcon(size = 18.dp, contentDescription = null)
                             Spacer(Modifier.width(4.dp))
                             Text("واتساب")
                         }
@@ -253,22 +241,23 @@ fun KeypadScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Box(modifier = Modifier.size(48.dp)) {
-                    if (input.isNotEmpty()) {
+                    if (input.isNotEmpty() && settings.keypadShowCopyButton) {
                         IconButton(onClick = { onCopy(input) }, modifier = Modifier.align(Alignment.Center)) {
-                            Icon(Icons.Default.ContentPaste, contentDescription = "نسخ", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+                            Icon(Icons.Default.ContentCopy, contentDescription = "نسخ", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
                         }
                     }
                 }
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                    val baseDialSp = settings.dialNumberSizeSp.coerceIn(22, 46)
                     Text(
                         text = input.ifEmpty { " " },
                         style = MaterialTheme.typography.displayMedium.copy(
                             fontFeatureSettings = "tnum",
                             fontSize = when {
-                                input.length > 14 -> 22.sp
-                                input.length > 10 -> 28.sp
-                                settings.elderlyMode -> 38.sp
-                                else -> 34.sp
+                                input.length > 14 -> (baseDialSp - 12).coerceAtLeast(18).sp
+                                input.length > 10 -> (baseDialSp - 6).coerceAtLeast(22).sp
+                                settings.elderlyMode -> (baseDialSp + 4).coerceAtMost(48).sp
+                                else -> baseDialSp.sp
                             },
                         ),
                         maxLines = 1,
@@ -298,7 +287,7 @@ fun KeypadScreen(
             }
 
             // Live Country / World Clock / Carrier Badge
-            if (country != null || carrier.isNotBlank()) {
+            if (settings.keypadShowCarrierBadge && (country != null || carrier.isNotBlank())) {
                 val localTime = country?.let { ArabicPhoneUtils.formatLocalTimeForOffset(it.utcOffsetHours) }
                 Surface(
                     shape = RoundedCornerShape(50),

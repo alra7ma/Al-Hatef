@@ -51,10 +51,13 @@ class MainActivity : ComponentActivity() {
 
     private fun handleDialIntent(intent: Intent?) {
         if (intent == null) return
-        when (intent.getStringExtra(AlHatefWidgetProvider.EXTRA_START_TARGET)) {
-            "KEYPAD" -> viewModel.setTab(AppTab.KEYPAD)
-            "RECENTS" -> viewModel.setTab(AppTab.RECENTS)
-            "EMERGENCY" -> viewModel.openTools(ToolsDestination.EMERGENCY_CARD)
+        val target = intent.getStringExtra(AlHatefWidgetProvider.EXTRA_START_TARGET)
+        if (target == "EMERGENCY") {
+            viewModel.openTools(ToolsDestination.EMERGENCY_CARD)
+        } else if (!target.isNullOrBlank()) {
+            runCatching { AppTab.valueOf(target) }.getOrNull()?.let { tab ->
+                viewModel.setTab(tab)
+            }
         }
         when (intent.action) {
             Intent.ACTION_DIAL, Intent.ACTION_VIEW -> {

@@ -18,6 +18,7 @@ import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.outlined.AccessAlarm
 import androidx.compose.material.icons.outlined.Nightlight
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -46,6 +47,7 @@ import com.example.data.local.ReminderEntity
 import com.example.data.model.AppSettings
 import com.example.data.model.ContactEntry
 import com.example.data.model.CrmStage
+import com.example.ui.components.CallReminderDialog
 import com.example.ui.components.LtrPhoneText
 import com.example.ui.components.SectionHeaderRow
 import com.example.ui.screens.ToolsSubScreenScaffold
@@ -73,6 +75,7 @@ fun CrmAndQueueScreen(
     var rName by remember { mutableStateOf("") }
     var rPhone by remember { mutableStateOf("") }
     var rTitle by remember { mutableStateOf("") }
+    var showReminderPicker by remember { mutableStateOf(false) }
 
     ToolsSubScreenScaffold(title = "العملاء والتذكيرات والحملات", onBack = onBack) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -88,21 +91,18 @@ fun CrmAndQueueScreen(
                         Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
                             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text("إضافة تذكير معاودة اتصال", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                                OutlinedTextField(value = rName, onValueChange = { rName = it }, label = { Text("الاسم") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                                OutlinedTextField(value = rPhone, onValueChange = { rPhone = it }, label = { Text("الرقم") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                                OutlinedTextField(value = rTitle, onValueChange = { rTitle = it }, label = { Text("الموضوع / المهمة") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                                Text(
+                                    "حدّد الرقم والموعد (اليوم والساعة) ليصلك إشعار تذكير مع زر اتصال مباشر.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
                                 Button(
-                                    onClick = {
-                                        if (rPhone.isNotBlank()) {
-                                            onAddReminder(rName, rPhone, rTitle, System.currentTimeMillis() + 3_600_000L)
-                                            rName = ""; rPhone = ""; rTitle = ""
-                                        }
-                                    },
+                                    onClick = { showReminderPicker = true },
                                     modifier = Modifier.fillMaxWidth(),
                                 ) {
-                                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                                    Spacer(Modifier.width(4.dp))
-                                    Text("جدولة تذكير بعد ساعة")
+                                    Icon(Icons.Outlined.AccessAlarm, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("جدولة تذكير بتاريخ ووقت مخصص")
                                 }
                             }
                         }
@@ -115,6 +115,12 @@ fun CrmAndQueueScreen(
                                     Text(rem.contactName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                                     Text(rem.title, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     LtrPhoneText(rem.phoneNumber, style = MaterialTheme.typography.labelSmall)
+                                    Text(
+                                        ArabicPhoneUtils.formatDateTime(rem.dueAt),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (rem.isDone) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
+                                        fontWeight = FontWeight.Medium,
+                                    )
                                 }
                                 IconButton(onClick = { onCall(rem.phoneNumber) }) {
                                     Icon(Icons.Default.Call, contentDescription = "اتصال", tint = CallIncomingGreen)
@@ -125,6 +131,14 @@ fun CrmAndQueueScreen(
                             }
                         }
                     }
+                }
+                if (showReminderPicker) {
+                    CallReminderDialog(
+                        onDismiss = { showReminderPicker = false },
+                        onConfirm = { name, phone, title, dueAt ->
+                            onAddReminder(name, phone, title, dueAt)
+                        },
+                    )
                 }
             } else if (mode == 1) {
                 val doneCount = campaignItems.count { it.status == "DONE" || it.status == "ANSWERED" }

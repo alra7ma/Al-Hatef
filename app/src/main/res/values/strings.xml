@@ -5,7 +5,9 @@
     <string name="tab_recents">السجل</string>
     <string name="tab_contacts">الأسماء</string>
     <string name="tab_keypad">الاتصال</string>
+    <string name="tab_messages">الرسائل</string>
     <string name="tab_more">الأدوات</string>
+    <string name="tab_settings">الإعدادات</string>
     <string name="action_call">اتصال</string>
     <string name="action_message">رسالة</string>
     <string name="action_whatsapp">واتساب</string>

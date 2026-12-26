@@ -1,0 +1,129 @@
+package com.example
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import com.example.data.model.ContactEntry
+import com.example.ui.components.LtrPhoneText
+import com.example.ui.screens.ContactDetailSheet
+import com.example.ui.viewmodel.AlHatefViewModel
+
+@Composable
+internal fun AlHatefOverlays(
+    viewModel: AlHatefViewModel,
+    selectedContact: ContactEntry?,
+    availableTags: List<String>,
+    defaultSmsSim: Int,
+    pendingConfirm: Pair<String, Int>?,
+    redialCountdown: Pair<String, Int>?,
+    lockedContactPrompt: ContactEntry?,
+    onAddReminder: (String, String, String, Long) -> Unit,
+) {
+    selectedContact?.let { contact ->
+        ContactDetailSheet(
+            contact = contact,
+            availableTags = availableTags,
+            onDismiss = { viewModel.openContactDetail(null) },
+            onCall = { num, sim -> viewModel.requestCall(num, sim) },
+            onWhatsApp = { num, biz -> viewModel.telecom.openWhatsApp(num, business = biz) },
+            onTelegram = { viewModel.telecom.openTelegram(it) },
+            onSms = { viewModel.telecom.openSms(it, simSlot = defaultSmsSim) },
+            onEmail = { viewModel.telecom.openEmail(it) },
+            onMaps = { viewModel.telecom.openMaps(it) },
+            onCopy = {
+                viewModel.telecom.copyToClipboard("phone", it)
+                viewModel.showMessage("تم نسخ الرقم")
+            },
+            onShare = { viewModel.telecom.shareText(contact.displayName, it) },
+            onBlock = { viewModel.blockNumber(it) },
+            onDeleteLocal = { viewModel.deleteLocalContact(it) },
+            onAddReminder = onAddReminder,
+            onSaveMeta = { num, tag, notes, sim, stage, deal, rating, arch, vault, bday, locked, pDays ->
+                viewModel.saveContactMeta(
+                    number = num, tag = tag, notes = notes, preferredSim = sim,
+                    crmStage = stage, dealValue = deal, rating = rating, isArchived = arch,
+                    isVaulted = vault, isLocked = locked, birthday = bday, periodicDays = pDays,
+                )
+            },
+        )
+    }
+
+    pendingConfirm?.let { (number, _) ->
+        AlertDialog(
+            onDismissRequest = { viewModel.dismissPendingCall() },
+            title = { Text("تأكيد إجراء المكالمة") },
+            text = {
+                Column {
+                    Text("هل تريد الاتصال بالرقم التالي؟")
+                    LtrPhoneText(number, style = MaterialTheme.typography.titleMedium)
+                }
+            },
+            confirmButton = { Button(onClick = { viewModel.confirmPendingCall() }) { Text("نعم، اتصال") } },
+            dismissButton = { TextButton(onClick = { viewModel.dismissPendingCall() }) { Text("إلغاء") } },
+        )
+    }
+
+    redialCountdown?.let { (number, secLeft) ->
+        AlertDialog(
+            onDismissRequest = { viewModel.cancelAutoRedial() },
+            title = { Text("إعادة اتصال تلقائية") },
+            text = {
+                Column {
+                    Text("سيتم الاتصال تلقائياً بعد $secLeft ثانية:")
+                    LtrPhoneText(number, style = MaterialTheme.typography.titleMedium)
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    viewModel.cancelAutoRedial()
+                    viewModel.requestCall(number)
+                }) { Text("اتصال الآن") }
+            },
+            dismissButton = { TextButton(onClick = { viewModel.cancelAutoRedial() }) { Text("إلغاء") } },
+        )
+    }
+
+    lockedContactPrompt?.let { lockedContact ->
+        var pinInput by remember(lockedContact.id) { mutableStateOf("") }
+        var wrongPin by remember(lockedContact.id) { mutableStateOf(false) }
+        AlertDialog(
+            onDismissRequest = { viewModel.dismissLockedContactPrompt() },
+            title = { Text("بطاقة مقفولة — ${lockedContact.displayName}") },
+            text = {
+                Column {
+                    Text("أدخل رمز الحماية (PIN) لعرض تفاصيل جهة الاتصال:")
+                    OutlinedTextField(
+                        value = pinInput,
+                        onValueChange = {
+                            if (it.length <= 4) {
+                                pinInput = it.filter(Char::isDigit)
+                                wrongPin = false
+                            }
+                        },
+                        label = { Text("رمز PIN") },
+                        singleLine = true,
+                        isError = wrongPin,
+                    )
+                    if (wrongPin) {
+                        Text("الرمز غير صحيح", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+            },
+            confirmButton = {
+                Button(onClick = { if (!viewModel.unlockContactWithPin(pinInput)) wrongPin = true }) { Text("فتح") }
+            },
+            dismissButton = {
+                TextButton(onClick = { viewModel.dismissLockedContactPrompt() }) { Text("إلغاء") }
+            },
+        )
+    }
+}
