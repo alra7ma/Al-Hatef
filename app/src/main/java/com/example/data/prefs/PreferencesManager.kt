@@ -123,11 +123,29 @@ class PreferencesManager(private val context: Context) {
         val MY_CARD_ORG = stringPreferencesKey("my_card_org")
         val INTL_RATE = doublePreferencesKey("intl_rate")
         val LAST_CALL_NUMBER = stringPreferencesKey("last_call_number")
+        val FAV_PAGES_COUNT = intPreferencesKey("fav_pages_count")
+        val FAV_PAGE_NAMES_CSV = stringPreferencesKey("fav_page_names_csv")
+        val CONTACTS_SHOW_NUMBER = booleanPreferencesKey("contacts_show_number")
+        val SIM_BTNS_SWAPPED = booleanPreferencesKey("sim_btns_swapped")
+        val SIM_BTNS_ALIGN = stringPreferencesKey("sim_btns_align")
+        val SIM1_COLOR_HEX = stringPreferencesKey("sim1_color_hex")
+        val SIM2_COLOR_HEX = stringPreferencesKey("sim2_color_hex")
+        val SIM1_ICON_NAME = stringPreferencesKey("sim1_icon_name")
+        val SIM2_ICON_NAME = stringPreferencesKey("sim2_icon_name")
+        val PRAYER_ON_HASH = booleanPreferencesKey("prayer_on_hash")
+        val PRAYER_DURATION_MIN = intPreferencesKey("prayer_duration_min")
     }
+
+    private val fastPrefs = context.getSharedPreferences("alhatef_fast_boot", Context.MODE_PRIVATE)
 
     val settingsFlow: Flow<AppSettings> = context.dataStore.data.map { p -> p.toSettings() }
 
     suspend fun current(): AppSettings = settingsFlow.first()
+
+    fun fastStartTab(): AppTab {
+        val raw = fastPrefs.getString("start_tab", null) ?: return AppTab.KEYPAD
+        return runCatching { AppTab.valueOf(raw) }.getOrDefault(AppTab.KEYPAD)
+    }
 
     suspend fun update(transform: (AppSettings) -> AppSettings) {
         context.dataStore.edit { prefs ->
@@ -230,6 +248,18 @@ class PreferencesManager(private val context: Context) {
             prefs[Keys.MY_CARD_ORG] = updated.myCardOrg
             prefs[Keys.INTL_RATE] = updated.intlRatePerMin
             prefs[Keys.LAST_CALL_NUMBER] = updated.lastCallNumber
+            prefs[Keys.FAV_PAGES_COUNT] = updated.favoritePagesCount
+            prefs[Keys.FAV_PAGE_NAMES_CSV] = updated.favoritePageNamesCsv
+            prefs[Keys.CONTACTS_SHOW_NUMBER] = updated.contactsShowNumber
+            prefs[Keys.SIM_BTNS_SWAPPED] = updated.simButtonsSwapped
+            prefs[Keys.SIM_BTNS_ALIGN] = updated.simButtonsAlign
+            prefs[Keys.SIM1_COLOR_HEX] = updated.sim1ColorHex
+            prefs[Keys.SIM2_COLOR_HEX] = updated.sim2ColorHex
+            prefs[Keys.SIM1_ICON_NAME] = updated.sim1IconName
+            prefs[Keys.SIM2_ICON_NAME] = updated.sim2IconName
+            prefs[Keys.PRAYER_ON_HASH] = updated.prayerModeOnHashLongPress
+            prefs[Keys.PRAYER_DURATION_MIN] = updated.prayerModeDurationMin
+            fastPrefs.edit().putString("start_tab", updated.startTab.name).apply()
         }
     }
 
@@ -340,5 +370,16 @@ class PreferencesManager(private val context: Context) {
         myCardOrg = this[Keys.MY_CARD_ORG] ?: "",
         intlRatePerMin = this[Keys.INTL_RATE] ?: 5.0,
         lastCallNumber = this[Keys.LAST_CALL_NUMBER] ?: "",
+        favoritePagesCount = this[Keys.FAV_PAGES_COUNT] ?: 2,
+        favoritePageNamesCsv = this[Keys.FAV_PAGE_NAMES_CSV] ?: "صفحة 1,صفحة 2",
+        contactsShowNumber = this[Keys.CONTACTS_SHOW_NUMBER] ?: true,
+        simButtonsSwapped = this[Keys.SIM_BTNS_SWAPPED] ?: false,
+        simButtonsAlign = this[Keys.SIM_BTNS_ALIGN] ?: "CENTER",
+        sim1ColorHex = this[Keys.SIM1_COLOR_HEX] ?: "#1E88E5",
+        sim2ColorHex = this[Keys.SIM2_COLOR_HEX] ?: "#00897B",
+        sim1IconName = this[Keys.SIM1_ICON_NAME] ?: "SIM",
+        sim2IconName = this[Keys.SIM2_ICON_NAME] ?: "SIM",
+        prayerModeOnHashLongPress = this[Keys.PRAYER_ON_HASH] ?: true,
+        prayerModeDurationMin = this[Keys.PRAYER_DURATION_MIN] ?: 30,
     )
 }

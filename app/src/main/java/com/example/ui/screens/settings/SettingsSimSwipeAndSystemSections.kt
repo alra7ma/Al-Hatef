@@ -1,13 +1,28 @@
 package com.example.ui.screens.settings
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Dialpad
+import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.filled.SimCard
+import androidx.compose.material.icons.filled.Swipe
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -19,26 +34,46 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.data.model.AppSettings
 import com.example.data.model.AppThemeMode
 import com.example.data.model.SwipeAction
+import com.example.ui.components.SIM_COLOR_OPTIONS
+import com.example.ui.components.SIM_ICON_OPTIONS
+import com.example.ui.components.simColorFor
 import kotlin.math.roundToInt
 
 @Composable
 internal fun SettingsSimAndCallsCard(
     settings: AppSettings,
     cornerDp: Dp,
+    isDefaultDialer: Boolean = false,
+    isDefaultSms: Boolean = false,
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
+    onRequestDialerRole: () -> Unit = {},
+    onRequestSmsRole: () -> Unit = {},
 ) {
     SettingsSectionCard(
         title = "الشرائح والاتصال والرسائل",
-        subtitle = "حدد الشريحة المفضلة للاتصال والشريحة المفضلة لإرسال الرسائل.",
+        subtitle = "تعيين التطبيق الافتراضي، الشريحة المفضلة، ومكان ولون وأيقونة كل شريحة.",
         cornerDp = cornerDp,
+        icon = Icons.Default.SimCard,
     ) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = onRequestDialerRole, modifier = Modifier.weight(1f)) {
+                Text(if (isDefaultDialer) "الهاتف الافتراضي ✓" else "تفعيل الهاتف الافتراضي", maxLines = 1)
+            }
+            OutlinedButton(onClick = onRequestSmsRole, modifier = Modifier.weight(1f)) {
+                Text(if (isDefaultSms) "الرسائل الافتراضي ✓" else "تفعيل الرسائل الافتراضي", maxLines = 1)
+            }
+        }
+
         val simOptions = listOf(0 to "تلقائي / سؤال", 1 to settings.sim1Label.ifBlank { "الشريحة 1" }, 2 to settings.sim2Label.ifBlank { "الشريحة 2" })
 
         Text("الشريحة المفضلة للاتصال:", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
@@ -62,6 +97,37 @@ internal fun SettingsSimAndCallsCard(
                 )
             }
         }
+
+        Text("مكان أزرار الشرائح في لوحة الأرقام:", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("RIGHT" to "يمين", "CENTER" to "وسط", "LEFT" to "يسار").forEach { (key, label) ->
+                FilterChip(
+                    selected = settings.simButtonsAlign == key,
+                    onClick = { onUpdateSettings { it.copy(simButtonsAlign = key) } },
+                    label = { Text(label) },
+                )
+            }
+        }
+        SettingsSwitchRow("تبديل ترتيب الشريحة 1 والشريحة 2", settings.simButtonsSwapped) { v ->
+            onUpdateSettings { it.copy(simButtonsSwapped = v) }
+        }
+
+        SimStylePicker(
+            title = "لون وأيقونة الشريحة 1 (${settings.sim1Label})",
+            selectedColorHex = settings.sim1ColorHex,
+            selectedIconName = settings.sim1IconName,
+            fallbackSlot = 1,
+            onColorPick = { hex -> onUpdateSettings { it.copy(sim1ColorHex = hex) } },
+            onIconPick = { key -> onUpdateSettings { it.copy(sim1IconName = key) } },
+        )
+        SimStylePicker(
+            title = "لون وأيقونة الشريحة 2 (${settings.sim2Label})",
+            selectedColorHex = settings.sim2ColorHex,
+            selectedIconName = settings.sim2IconName,
+            fallbackSlot = 2,
+            onColorPick = { hex -> onUpdateSettings { it.copy(sim2ColorHex = hex) } },
+            onIconPick = { key -> onUpdateSettings { it.copy(sim2IconName = key) } },
+        )
 
         OutlinedTextField(
             value = settings.sim1Label,
@@ -101,15 +167,54 @@ internal fun SettingsSimAndCallsCard(
 }
 
 @Composable
+private fun SimStylePicker(
+    title: String,
+    selectedColorHex: String,
+    selectedIconName: String,
+    fallbackSlot: Int,
+    onColorPick: (String) -> Unit,
+    onIconPick: (String) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(title, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(SIM_COLOR_OPTIONS) { (hex, _) ->
+                val color = simColorFor(hex, fallbackSlot)
+                val selected = selectedColorHex.equals(hex, ignoreCase = true)
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .background(color)
+                        .border(if (selected) 3.dp else 0.dp, if (selected) MaterialTheme.colorScheme.onSurface else Color.Transparent, CircleShape)
+                        .clickable { onColorPick(hex) },
+                )
+            }
+        }
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            items(SIM_ICON_OPTIONS) { opt ->
+                FilterChip(
+                    selected = selectedIconName == opt.key,
+                    onClick = { onIconPick(opt.key) },
+                    leadingIcon = { Icon(opt.icon, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                    label = { Text(opt.labelAr) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
 internal fun SettingsSwipeCard(
     settings: AppSettings,
     cornerDp: Dp,
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
 ) {
     SettingsSectionCard(
-        title = "سحب الأرقام في السجل",
-        subtitle = "اختر ما يحدث عند سحب الرقم يميناً أو يساراً، أو أوقفه تماماً.",
+        title = "السحب في السجل ووضع الصلاة",
+        subtitle = "تحكم في سحب المكالمات يميناً ويساراً وتفعيل الصامت المؤقت عند الضغط المطول على #.",
         cornerDp = cornerDp,
+        icon = Icons.Default.Swipe,
     ) {
         Text("عند السحب لليمين (بداية السطر):", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -140,6 +245,25 @@ internal fun SettingsSwipeCard(
         SettingsSwitchRow("تجميع المكالمات المتكررة في نفس اليوم", settings.groupCallLog) { v ->
             onUpdateSettings { it.copy(groupCallLog = v) }
         }
+        SettingsSwitchRow(
+            label = "وضع الصلاة بالضغط المطول على # (ثانيتان)",
+            subtitle = "يكتم صوت الهاتف مؤقتاً ويعيده تلقائياً بعد انتهاء المدة.",
+            checked = settings.prayerModeOnHashLongPress,
+        ) { v ->
+            onUpdateSettings { it.copy(prayerModeOnHashLongPress = v) }
+        }
+        if (settings.prayerModeOnHashLongPress) {
+            Text("مدة وضع الصلاة:", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                items(listOf(0 to "اسأل كل مرة", 15 to "15 د", 20 to "20 د", 30 to "30 د", 45 to "45 د", 60 to "60 د", 90 to "90 د")) { (mins, label) ->
+                    FilterChip(
+                        selected = settings.prayerModeDurationMin == mins,
+                        onClick = { onUpdateSettings { it.copy(prayerModeDurationMin = mins) } },
+                        label = { Text(label) },
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -151,9 +275,24 @@ internal fun SettingsAppearanceCard(
 ) {
     SettingsSectionCard(
         title = "المظهر العام وأحجام التطبيق",
-        subtitle = "عدّل الألوان والخطوط والأيقونات والمسافات والزوايا في كل التطبيق.",
+        subtitle = "عدّل الألوان والخطوط وما يظهر في تبويب الأسماء والمسافات والزوايا.",
         cornerDp = cornerDp,
+        icon = Icons.Default.Palette,
     ) {
+        Text("العرض في تبويب الأسماء:", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(
+                selected = !settings.contactsShowNumber,
+                onClick = { onUpdateSettings { it.copy(contactsShowNumber = false) } },
+                label = { Text("الاسم فقط") },
+            )
+            FilterChip(
+                selected = settings.contactsShowNumber,
+                onClick = { onUpdateSettings { it.copy(contactsShowNumber = true) } },
+                label = { Text("الاسم والرقم معاً") },
+            )
+        }
+
         Text("السمة اللونية:", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             items(AppThemeMode.entries) { mode ->
@@ -187,7 +326,7 @@ internal fun SettingsAppearanceCard(
         SettingsSwitchRow("إظهار الصور الرمزية", settings.showAvatars) { v ->
             onUpdateSettings { it.copy(showAvatars = v) }
         }
-        SettingsSwitchRow("إظهار الأرقام تحت الأسماء", settings.showNumbersInList) { v ->
+        SettingsSwitchRow("إظهار الأرقام تحت الأسماء في السجل", settings.showNumbersInList) { v ->
             onUpdateSettings { it.copy(showNumbersInList = v) }
         }
         SettingsSwitchRow("كثافة مضغوطة (مساحات أقل)", settings.compactDensity) { v ->
@@ -213,11 +352,13 @@ internal fun SettingsSoundSecurityBackupCard(
     hasCallLogPerm: Boolean,
     hasCallPhonePerm: Boolean,
     isDefaultDialer: Boolean,
+    isDefaultSms: Boolean = false,
     isScreeningHolder: Boolean,
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
     onOpenPrivacyVault: () -> Unit,
     onRequestPerms: () -> Unit,
     onRequestDialerRole: () -> Unit,
+    onRequestSmsRole: () -> Unit = {},
     onRequestScreeningRole: () -> Unit,
     onTestFlash: () -> Unit,
     onTestTts: () -> Unit,
@@ -229,8 +370,10 @@ internal fun SettingsSoundSecurityBackupCard(
     var showResetConfirm by remember { mutableStateOf(false) }
 
     SettingsSectionCard(
-        title = "الصوت والاهتزاز والأمان والنسخ الاحتياطي",
+        title = "الصوت والأمان والنسخ الاحتياطي الشامل",
+        subtitle = "نسخة احتياطية واحدة تحفظ حرفياً كل شيء: الأسماء والسجل والإعدادات والملاحظات.",
         cornerDp = cornerDp,
+        icon = Icons.Default.Security,
     ) {
         SettingsSwitchRow("نغمة ضغط الأزرار (DTMF)", settings.keypadSound) { v ->
             onUpdateSettings { it.copy(keypadSound = v) }
@@ -259,7 +402,8 @@ internal fun SettingsSoundSecurityBackupCard(
             append("الأسماء: ").append(if (hasContactsPerm) "✓" else "✗")
             append(" • السجل: ").append(if (hasCallLogPerm) "✓" else "✗")
             append(" • الاتصال: ").append(if (hasCallPhonePerm) "✓" else "✗")
-            append(" • الافتراضي: ").append(if (isDefaultDialer) "✓" else "✗")
+            append(" • الهاتف الافتراضي: ").append(if (isDefaultDialer) "✓" else "✗")
+            append(" • الرسائل الافتراضي: ").append(if (isDefaultSms) "✓" else "✗")
             append(" • الفحص: ").append(if (isScreeningHolder) "✓" else "✗")
         }
         Text(permsSummary, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -269,12 +413,13 @@ internal fun SettingsSoundSecurityBackupCard(
             OutlinedButton(onClick = onRequestDialerRole, modifier = Modifier.weight(1f)) { Text("الهاتف الافتراضي") }
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = onRequestSmsRole, modifier = Modifier.weight(1f)) { Text("الرسائل الافتراضي") }
             OutlinedButton(onClick = onRequestScreeningRole, modifier = Modifier.weight(1f)) { Text("حماية المكالمات") }
-            OutlinedButton(onClick = onOpenPrivacyVault, modifier = Modifier.weight(1f)) { Text("القفل والخزينة") }
         }
+        OutlinedButton(onClick = onOpenPrivacyVault, modifier = Modifier.fillMaxWidth()) { Text("القفل والخزينة السرية") }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = onExportBackup, modifier = Modifier.weight(1f)) { Text("نسخ احتياطي") }
-            OutlinedButton(onClick = onImportBackup, modifier = Modifier.weight(1f)) { Text("استعادة") }
+            Button(onClick = onExportBackup, modifier = Modifier.weight(1f)) { Text("نسخ شامل لكل شيء") }
+            OutlinedButton(onClick = onImportBackup, modifier = Modifier.weight(1f)) { Text("استعادة النسخة") }
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = onExportVcf, modifier = Modifier.weight(1f)) { Text("تصدير الأسماء") }

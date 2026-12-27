@@ -1,6 +1,8 @@
 package com.example.call
 
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.telecom.Call
 import android.telecom.CallAudioState
 import android.telecom.InCallService
@@ -34,6 +36,7 @@ object CallManager {
     private var serviceRef: WeakReference<InCallService>? = null
     private val service: InCallService? get() = serviceRef?.get()
     private val calls = mutableListOf<Call>()
+    private val mainHandler = Handler(Looper.getMainLooper())
 
     private val callback = object : Call.Callback() {
         override fun onStateChanged(call: Call, state: Int) {
@@ -52,17 +55,18 @@ object CallManager {
     fun onCallAdded(call: Call) {
         if (!calls.contains(call)) {
             calls.add(call)
-            call.registerCallback(callback)
+            runCatching { call.registerCallback(callback) }
         }
         syncState()
     }
 
     fun onCallRemoved(call: Call) {
-        val dur = if (call.details.connectTimeMillis > 0) {
-            ((System.currentTimeMillis() - call.details.connectTimeMillis) / 1000L).coerceAtLeast(0L)
+        val connectTime = runCatching { call.details?.connectTimeMillis ?: 0L }.getOrDefault(0L)
+        val dur = if (connectTime > 0) {
+            ((System.currentTimeMillis() - connectTime) / 1000L).coerceAtLeast(0L)
         } else 0L
-        val num = call.details.handle?.schemeSpecificPart.orEmpty()
-        call.unregisterCallback(callback)
+        val num = runCatching { call.details?.handle?.schemeSpecificPart.orEmpty() }.getOrDefault("")
+        runCatching { call.unregisterCallback(callback) }
         calls.remove(call)
         syncState(endedCall = call, fallbackNum = num, fallbackDur = dur)
     }
@@ -76,45 +80,47 @@ object CallManager {
     }
 
     fun answer() {
-        primaryCall()?.answer(android.telecom.VideoProfile.STATE_AUDIO_ONLY)
+        runCatching { primaryCall()?.answer(android.telecom.VideoProfile.STATE_AUDIO_ONLY) }
     }
 
     fun rejectOrHangup() {
         val c = primaryCall() ?: return
-        val callState = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) c.details.state else @Suppress("DEPRECATION") c.state
-        if (callState == Call.STATE_RINGING) {
-            c.reject(false, null)
-        } else {
-            c.disconnect()
+        val callState = stateOf(c)
+        runCatching {
+            if (callState == Call.STATE_RINGING) {
+                c.reject(false, null)
+            } else {
+                c.disconnect()
+            }
         }
     }
 
     fun rejectWithMessage(msg: String) {
         val c = primaryCall() ?: return
-        c.reject(true, msg)
+        runCatching { c.reject(true, msg) }
     }
 
     fun toggleMute() {
-        service?.setMuted(!_state.value.isMuted)
+        runCatching { service?.setMuted(!_state.value.isMuted) }
     }
 
     fun toggleSpeaker() {
         val target = if (_state.value.isSpeaker) CallAudioState.ROUTE_EARPIECE else CallAudioState.ROUTE_SPEAKER
         @Suppress("DEPRECATION")
-        service?.setAudioRoute(target)
+        runCatching { service?.setAudioRoute(target) }
     }
 
     fun toggleHold() {
         val c = primaryCall() ?: return
-        if (_state.value.isHeld) c.unhold() else c.hold()
+        runCatching { if (_state.value.isHeld) c.unhold() else c.hold() }
     }
 
     fun swapCalls() {
         if (calls.size < 2) return
         val held = calls.firstOrNull { stateOf(it) == Call.STATE_HOLDING }
         val active = calls.firstOrNull { stateOf(it) == Call.STATE_ACTIVE }
-        active?.hold()
-        held?.unhold()
+        runCatching { active?.hold() }
+        runCatching { held?.unhold() }
     }
 
     fun mergeConference() {
@@ -124,8 +130,9 @@ object CallManager {
     }
 
     fun sendDtmf(digit: Char) {
-        primaryCall()?.playDtmfTone(digit)
-        primaryCall()?.stopDtmfTone()
+        val c = primaryCall() ?: return
+        runCatching { c.playDtmfTone(digit) }
+        mainHandler.postDelayed({ runCatching { c.stopDtmfTone() } }, 120L)
     }
 
     fun clearEndedSummary() {
@@ -139,12 +146,15 @@ object CallManager {
             ?: calls.firstOrNull()
 
     private fun stateOf(call: Call): Int =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) call.details.state else @Suppress("DEPRECATION") call.state
+        runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) call.details?.state ?: Call.STATE_NEW
+            else @Suppress("DEPRECATION") call.state
+        }.getOrDefault(Call.STATE_NEW)
 
     private fun syncState(endedCall: Call? = null, fallbackNum: String = "", fallbackDur: Long = 0L) {
         val primary = primaryCall()
         if (primary == null) {
-            val endNum = fallbackNum.ifBlank { endedCall?.details?.handle?.schemeSpecificPart.orEmpty() }
+            val endNum = fallbackNum.ifBlank { runCatching { endedCall?.details?.handle?.schemeSpecificPart.orEmpty() }.getOrDefault("") }
             _state.value = ActiveCallUiState(
                 hasCall = false,
                 endedSummaryNumber = endNum.ifBlank { null },
@@ -152,11 +162,12 @@ object CallManager {
             )
             return
         }
+        val details = runCatching { primary.details }.getOrNull()
         val st = stateOf(primary)
-        val num = primary.details.handle?.schemeSpecificPart.orEmpty().ifBlank { "رقم مخفي" }
-        val name = primary.details.callerDisplayName.orEmpty().ifBlank { "" }
+        val num = details?.handle?.schemeSpecificPart.orEmpty().ifBlank { "رقم مخفي" }
+        val name = details?.callerDisplayName.orEmpty()
         val other = calls.firstOrNull { it != primary }
-        val canMerge = calls.size >= 2 && primary.details.can(Call.Details.CAPABILITY_MERGE_CONFERENCE)
+        val canMerge = calls.size >= 2 && (details?.can(Call.Details.CAPABILITY_MERGE_CONFERENCE) == true)
         _state.value = _state.value.copy(
             hasCall = true,
             number = num,
@@ -164,9 +175,9 @@ object CallManager {
             callState = st,
             isIncoming = st == Call.STATE_RINGING,
             isHeld = st == Call.STATE_HOLDING,
-            connectedAtMillis = primary.details.connectTimeMillis,
+            connectedAtMillis = details?.connectTimeMillis ?: 0L,
             callCount = calls.size,
-            secondaryNumber = other?.details?.handle?.schemeSpecificPart.orEmpty(),
+            secondaryNumber = runCatching { other?.details?.handle?.schemeSpecificPart.orEmpty() }.getOrDefault(""),
             canConference = canMerge,
             endedSummaryNumber = null,
         )

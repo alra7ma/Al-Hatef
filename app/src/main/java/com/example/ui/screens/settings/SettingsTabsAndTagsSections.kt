@@ -60,8 +60,8 @@ internal fun SettingsTabsManagerCard(
     }
 
     SettingsSectionCard(
-        title = "التبويبات السفلية والاختصارات",
-        subtitle = "أظهر أو أخفِ أي تبويب، غيّر ترتيبه، أو ثبّته كأيقونة على الشاشة الرئيسية.",
+        title = "التبويبات السفلية وصفحات المفضلة",
+        subtitle = "اضغط مطولاً ثانيتين على أي تبويب بالأسفل لتحريكه فوراً. صفحات المفضلة الحالية: ${settings.favoritePagesCount} (حتى 10 من علامة +).",
         cornerDp = cornerDp,
     ) {
         Text("التبويب الافتراضي عند فتح التطبيق:", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)

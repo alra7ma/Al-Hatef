@@ -23,7 +23,6 @@ import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.LocalHospital
 import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -47,6 +46,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -57,8 +57,8 @@ import com.example.data.model.CallLogEntry
 import com.example.data.model.CallStats
 import com.example.data.model.ContactEntry
 import com.example.ui.components.ContactAvatar
+import com.example.ui.components.CopyableText
 import com.example.ui.components.EmptyCallsIllustration
-import com.example.ui.components.LtrPhoneText
 import com.example.ui.components.SectionHeaderRow
 import com.example.ui.theme.CallMissedRed
 import com.example.ui.theme.FavoriteGold
@@ -77,12 +77,28 @@ fun FavoritesScreen(
     onSaveSpeedDial: (Int, Int, String, String) -> Unit,
     onDeleteSpeedDial: (String) -> Unit = {},
     onOpenEmergency: () -> Unit,
+    onAddFavoritePage: () -> Unit = {},
+    onRenameFavoritePage: (Int, String) -> Unit = { _, _ -> },
 ) {
     val favorites = remember(contacts) { contacts.filter { it.isStarred && !it.isVaulted && !it.isArchived } }
     val birthdays = remember(contacts) { contacts.filter { it.birthday.isNotBlank() } }
+    val pageNames = remember(settings.favoritePagesCount, settings.favoritePageNamesCsv) { settings.favoritePageNames() }
+    val maxPages = pageNames.size
+    var speedPage by remember { mutableIntStateOf(1) }
+    if (speedPage > maxPages) speedPage = maxPages
+    val speedMap = remember(speedDial, speedPage) { speedDial.filter { it.page == speedPage }.associateBy { it.slot } }
+
+    var editingSlot by remember { mutableIntStateOf(-1) }
+    var sdLabel by remember { mutableStateOf("") }
+    var sdPhone by remember { mutableStateOf("") }
+    var renamingPage by remember { mutableIntStateOf(-1) }
+    var renameText by remember { mutableStateOf("") }
+
     val dueReconnect = remember(contacts, callLogs) {
+        val periodicContacts = contacts.filter { it.periodicDays > 0 }
+        if (periodicContacts.isEmpty()) return@remember emptyList()
         val now = System.currentTimeMillis()
-        val lastCallBySuffix = HashMap<String, Long>(callLogs.size)
+        val lastCallBySuffix = HashMap<String, Long>(minOf(callLogs.size, 2048))
         for (log in callLogs) {
             val k = ArabicPhoneUtils.digitsOnly(log.number).takeLast(9)
             if (k.length >= 7) {
@@ -90,19 +106,12 @@ fun FavoritesScreen(
                 if (log.timestamp > prev) lastCallBySuffix[k] = log.timestamp
             }
         }
-        contacts.filter { c ->
-            if (c.periodicDays <= 0) return@filter false
+        periodicContacts.filter { c ->
             val k = ArabicPhoneUtils.digitsOnly(c.primaryNumber).takeLast(9)
             val last = if (k.length >= 7) lastCallBySuffix[k] ?: 0L else 0L
             (now - last) >= c.periodicDays * 86_400_000L
         }
     }
-    var speedPage by remember { mutableIntStateOf(1) }
-    val speedMap = remember(speedDial, speedPage) { speedDial.filter { it.page == speedPage }.associateBy { it.slot } }
-
-    var editingSlot by remember { mutableIntStateOf(-1) }
-    var sdLabel by remember { mutableStateOf("") }
-    var sdPhone by remember { mutableStateOf("") }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp),
@@ -116,7 +125,7 @@ fun FavoritesScreen(
             }
         }
 
-        // Elderly / Quick SOS Banner
+        // SOS Banner
         item {
             Card(
                 onClick = onOpenEmergency,
@@ -152,7 +161,7 @@ fun FavoritesScreen(
             }
         }
 
-        // Favorites Grid / Cards
+        // Favorites Cards with Real Photos
         if (favorites.isNotEmpty()) {
             item { SectionHeaderRow("جهات الاتصال المفضلة (${favorites.size})") }
             item {
@@ -170,7 +179,7 @@ fun FavoritesScreen(
                                 verticalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
                                 ContactAvatar(c.displayName, c.photoUri, size = if (settings.elderlyMode) 68.dp else 54.dp, isStarred = true)
-                                Text(c.displayName, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                CopyableText(c.displayName, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Surface(
                                     onClick = { onOpenContact(c) },
                                     shape = RoundedCornerShape(50),
@@ -202,9 +211,9 @@ fun FavoritesScreen(
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)),
                 ) {
                     Row(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Icon(Icons.Default.Cake, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        ContactAvatar(c.displayName, c.photoUri, size = 38.dp)
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(c.displayName, style = MaterialTheme.typography.titleSmall)
+                            CopyableText(c.displayName, style = MaterialTheme.typography.titleSmall)
                             Text("التاريخ: ${c.birthday}", style = MaterialTheme.typography.bodySmall)
                         }
                         IconButton(onClick = { onCall(c.primaryNumber, c.preferredSim) }) {
@@ -215,22 +224,25 @@ fun FavoritesScreen(
             }
         }
 
-        // Most Contacted
+        // Most Contacted with Contact Photos
         if (stats.topContacts.isNotEmpty()) {
             item { SectionHeaderRow("الأكثر تواصلاً") }
             item {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     items(stats.topContacts.take(6), key = { it.first }) { (label, pair) ->
-                        val resolvedNumber = remember(label, contacts, callLogs) {
-                            contacts.firstOrNull { it.displayName == label }?.primaryNumber
+                        val matchedContact = remember(label, contacts, callLogs) {
+                            contacts.firstOrNull { it.displayName == label }
+                                ?: callLogs.firstOrNull { it.cachedName == label }?.number?.let { num ->
+                                    contacts.firstOrNull { ArabicPhoneUtils.numbersMatch(it.primaryNumber, num) }
+                                }
+                        }
+                        val resolvedNumber = remember(label, matchedContact, callLogs) {
+                            matchedContact?.primaryNumber
                                 ?: callLogs.firstOrNull { it.cachedName == label }?.number
                                 ?: ArabicPhoneUtils.looksLikePhoneNumber(label)
                                 ?: label
                         }
-                        val resolvedSim = remember(resolvedNumber, contacts) {
-                            contacts.firstOrNull { ArabicPhoneUtils.numbersMatch(it.primaryNumber, resolvedNumber) }?.preferredSim
-                                ?: settings.defaultSim
-                        }
+                        val resolvedSim = matchedContact?.preferredSim ?: settings.defaultSim
                         Card(
                             onClick = { onCall(resolvedNumber, resolvedSim) },
                             shape = RoundedCornerShape(18.dp),
@@ -241,9 +253,9 @@ fun FavoritesScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                ContactAvatar(label, size = 38.dp)
+                                ContactAvatar(label, matchedContact?.photoUri, size = 38.dp)
                                 Column {
-                                    Text(label.take(14), style = MaterialTheme.typography.titleSmall)
+                                    CopyableText(label.take(14), style = MaterialTheme.typography.titleSmall)
                                     Text("${pair.first} مكالمة", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
@@ -253,7 +265,6 @@ fun FavoritesScreen(
             }
         }
 
-        // Periodic Reconnect Reminders
         if (dueReconnect.isNotEmpty()) {
             item { SectionHeaderRow("حان وقت التواصل معهم (${dueReconnect.size})") }
             items(dueReconnect, key = { "rc_${it.id}" }) { c ->
@@ -276,12 +287,52 @@ fun FavoritesScreen(
             }
         }
 
-        // Speed Dial Slots 1-9 (3 Pages = 27 Slots!)
-        item { SectionHeaderRow("اختصارات الطلب السريع (صفحة $speedPage / 3)") }
+        // Dynamic Speed Dial Pages (2 default, + button up to 10, renameable!)
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                (1..3).forEach { p ->
-                    FilterChip(selected = speedPage == p, onClick = { speedPage = p }, label = { Text("صفحة $p") })
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                SectionHeaderRow("الطلب السريع (${pageNames.getOrNull(speedPage - 1) ?: "صفحة $speedPage"} — $speedPage/$maxPages)")
+                IconButton(
+                    onClick = {
+                        renamingPage = speedPage
+                        renameText = pageNames.getOrNull(speedPage - 1) ?: "صفحة $speedPage"
+                    },
+                    modifier = Modifier.testTag("rename_fav_page_btn"),
+                ) {
+                    Icon(Icons.Default.Edit, contentDescription = "تغيير اسم الصفحة", modifier = Modifier.size(18.dp))
+                }
+            }
+        }
+        item {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                items(pageNames.indices.toList(), key = { "page_$it" }) { idx ->
+                    val pageNum = idx + 1
+                    FilterChip(
+                        selected = speedPage == pageNum,
+                        onClick = { speedPage = pageNum },
+                        label = { Text(pageNames[idx], maxLines = 1) },
+                        modifier = Modifier.testTag("fav_page_chip_$pageNum"),
+                    )
+                }
+                if (maxPages < 10) {
+                    item(key = "add_page_btn") {
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            onClick = {
+                                onAddFavoritePage()
+                                speedPage = (maxPages + 1).coerceAtMost(10)
+                            },
+                            modifier = Modifier.size(48.dp).testTag("add_fav_page_btn"),
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(Icons.Default.Add, contentDescription = "إضافة صفحة جديدة", tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -291,6 +342,9 @@ fun FavoritesScreen(
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         row.forEach { slot ->
                             val sd = speedMap[slot]
+                            val sdContact = sd?.let { s ->
+                                contacts.firstOrNull { ArabicPhoneUtils.numbersMatch(it.primaryNumber, s.phoneNumber) }
+                            }
                             Card(
                                 onClick = {
                                     if (sd != null) onCall(sd.phoneNumber, settings.defaultSim)
@@ -313,7 +367,11 @@ fun FavoritesScreen(
                                     verticalArrangement = Arrangement.spacedBy(4.dp),
                                 ) {
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                                        Text(slot.toString(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                                        if (sdContact?.photoUri != null) {
+                                            ContactAvatar(sd.label, sdContact.photoUri, size = 28.dp)
+                                        } else {
+                                            Text(slot.toString(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                                        }
                                         if (sd != null) {
                                             IconButton(
                                                 onClick = {
@@ -328,7 +386,7 @@ fun FavoritesScreen(
                                         }
                                     }
                                     if (sd != null) {
-                                        Text(sd.label, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        CopyableText(sd.label, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     } else {
                                         Icon(Icons.Default.Add, contentDescription = "إضافة", modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
@@ -342,12 +400,38 @@ fun FavoritesScreen(
         item { Spacer(Modifier.height(12.dp)) }
     }
 
+    if (renamingPage in 1..10) {
+        AlertDialog(
+            onDismissRequest = { renamingPage = -1 },
+            title = { Text("تغيير اسم الصفحة $renamingPage") },
+            text = {
+                OutlinedTextField(
+                    value = renameText,
+                    onValueChange = { renameText = it.replace(",", " ") },
+                    label = { Text("اسم الصفحة") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            },
+            confirmButton = {
+                Button(
+                    enabled = renameText.isNotBlank(),
+                    onClick = {
+                        onRenameFavoritePage(renamingPage, renameText.trim())
+                        renamingPage = -1
+                    },
+                ) { Text("حفظ") }
+            },
+            dismissButton = { TextButton(onClick = { renamingPage = -1 }) { Text("إلغاء") } },
+        )
+    }
+
     if (editingSlot in 1..9) {
         val existingKey = "${speedPage}_$editingSlot"
         val hasExisting = speedMap[editingSlot] != null
         AlertDialog(
             onDismissRequest = { editingSlot = -1 },
-            title = { Text("ضبط الطلب السريع — صفحة $speedPage زر $editingSlot") },
+            title = { Text("ضبط الطلب السريع — ${pageNames.getOrNull(speedPage - 1) ?: "صفحة $speedPage"} زر $editingSlot") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(value = sdLabel, onValueChange = { sdLabel = it }, label = { Text("الاسم المختصر") }, singleLine = true, modifier = Modifier.fillMaxWidth())

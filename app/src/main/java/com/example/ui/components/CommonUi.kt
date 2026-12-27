@@ -1,6 +1,7 @@
 package com.example.ui.components
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -45,7 +46,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -55,7 +55,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil.compose.AsyncImage
 import com.example.R
 import com.example.ui.theme.AvatarColors
 import com.example.ui.theme.FavoriteGold
@@ -125,11 +124,19 @@ fun ContactAvatar(
             contentAlignment = Alignment.Center,
         ) {
             if (!photoUri.isNullOrBlank()) {
-                AsyncImage(
-                    model = photoUri,
+                LocalContactPhoto(
+                    photoUri = photoUri,
                     contentDescription = name,
-                    contentScale = ContentScale.Crop,
+                    size = size,
                     modifier = Modifier.fillMaxSize().clip(CircleShape),
+                    fallback = {
+                        Text(
+                            text = ArabicPhoneUtils.initialsOf(name),
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = (size.value * 0.36f).sp,
+                        )
+                    },
                 )
             } else {
                 Text(
@@ -175,17 +182,14 @@ fun EmptyCallsIllustration(
     onAction: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
-    val previewPainter = if (LocalInspectionMode.current) painterResource(R.drawable.img_empty_calls) else null
     Column(
         modifier = modifier.fillMaxWidth().padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        AsyncImage(
-            model = R.drawable.img_empty_calls,
+        Image(
+            painter = painterResource(R.drawable.img_empty_calls),
             contentDescription = title,
-            placeholder = previewPainter,
-            error = previewPainter,
             contentScale = ContentScale.Crop,
             modifier = Modifier
                 .fillMaxWidth(0.75f)

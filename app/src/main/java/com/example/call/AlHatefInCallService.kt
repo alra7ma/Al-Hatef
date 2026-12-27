@@ -16,6 +16,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
 class AlHatefInCallService : InCallService() {
@@ -25,6 +26,11 @@ class AlHatefInCallService : InCallService() {
         super.onCreate()
         CallManager.attachService(this)
         ensureChannel()
+        serviceScope.launch {
+            CallManager.state.collectLatest { st ->
+                if (st.hasCall) postShadeNotification(st)
+            }
+        }
     }
 
     override fun onCallAdded(call: Call) {
@@ -34,27 +40,7 @@ class AlHatefInCallService : InCallService() {
         val number = call.details.handle?.schemeSpecificPart.orEmpty().ifBlank { "رقم مخفي" }
         val callerName = call.details.callerDisplayName.orEmpty().ifBlank { number }
 
-        val intent = Intent(this, InCallActivity::class.java).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
-        }
-        val pi = PendingIntent.getActivity(this, 1001, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-
-        val notification = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle(callerName)
-            .setContentText("مكالمة جارية - الهاتف")
-            .setPriority(NotificationCompat.PRIORITY_MAX)
-            .setCategory(NotificationCompat.CATEGORY_CALL)
-            .setOngoing(true)
-            .setContentIntent(pi)
-            .setFullScreenIntent(pi, true)
-            .build()
-
-        runCatching {
-            val nm = getSystemService(NotificationManager::class.java)
-            nm?.notify(NOTIFICATION_ID, notification)
-        }
-        runCatching { startActivity(intent) }
+        postShadeNotification(CallManager.state.value.copy(hasCall = true, number = number, callerName = callerName))
 
         val app = application as? AlHatefApp
         val st = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) call.details.state else @Suppress("DEPRECATION") call.state
@@ -117,11 +103,63 @@ class AlHatefInCallService : InCallService() {
         serviceScope.cancel()
     }
 
+    private fun postShadeNotification(st: ActiveCallUiState) {
+        val openIntent = Intent(this, InCallActivity::class.java).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+        }
+        val contentPi = PendingIntent.getActivity(this, 1001, openIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+
+        fun actionPi(action: String, req: Int): PendingIntent =
+            PendingIntent.getBroadcast(
+                this,
+                req,
+                Intent(this, CallNotificationActionReceiver::class.java).setAction(action),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+
+        val title = st.callerName.ifBlank { st.number.ifBlank { "مكالمة" } }
+        val statusText = when {
+            st.isIncoming -> "مكالمة واردة — تحكم من قائمة الإشعارات"
+            st.isHeld -> "المكالمة معلّقة"
+            st.callState == Call.STATE_ACTIVE -> "مكالمة جارية"
+            else -> "جارٍ الاتصال..."
+        }
+
+        // Notification stays strictly in the notification shade (LOW importance, NO heads-up/full-screen popup)
+        val builder = NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(R.mipmap.ic_launcher)
+            .setContentTitle(title)
+            .setContentText(statusText)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setCategory(NotificationCompat.CATEGORY_CALL)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setSilent(true)
+            .setContentIntent(contentPi)
+
+        if (st.isIncoming) {
+            builder.addAction(0, "رد", actionPi(ACTION_CALL_ANSWER, 1010))
+            builder.addAction(0, "رفض", actionPi(ACTION_CALL_HANGUP, 1011))
+        } else {
+            builder.addAction(0, if (st.isMuted) "إلغاء الكتم" else "كتم", actionPi(ACTION_CALL_MUTE, 1012))
+            builder.addAction(0, if (st.isSpeaker) "السماعة الداخلية" else "مكبر الصوت", actionPi(ACTION_CALL_SPEAKER, 1013))
+            builder.addAction(0, "إنهاء", actionPi(ACTION_CALL_HANGUP, 1014))
+        }
+
+        runCatching {
+            val nm = getSystemService(NotificationManager::class.java)
+            nm?.notify(NOTIFICATION_ID, builder.build())
+        }
+    }
+
     private fun ensureChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val nm = getSystemService(NotificationManager::class.java) ?: return
-            val channel = NotificationChannel(CHANNEL_ID, "المكالمات", NotificationManager.IMPORTANCE_HIGH).apply {
-                description = "إشعارات المكالمات الواردة والجارية"
+            // Use LOW importance so the call notification lives inside the pull-down shade without popping over the screen
+            val channel = NotificationChannel(CHANNEL_ID, "تحكم المكالمات (شريط الإشعارات)", NotificationManager.IMPORTANCE_LOW).apply {
+                description = "أزرار التحكم في المكالمة داخل قائمة الإشعارات المنسدلة فقط"
+                setSound(null, null)
+                enableVibration(false)
                 lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
             }
             nm.createNotificationChannel(channel)
@@ -129,7 +167,7 @@ class AlHatefInCallService : InCallService() {
     }
 
     companion object {
-        private const val CHANNEL_ID = "alhatef_calls_channel"
+        private const val CHANNEL_ID = "alhatef_calls_shade_v2"
         private const val NOTIFICATION_ID = 4401
     }
 }

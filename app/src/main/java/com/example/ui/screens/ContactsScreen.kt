@@ -43,8 +43,8 @@ import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.ViewList
 import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.CleaningServices
@@ -85,6 +85,7 @@ import com.example.data.model.AppSettings
 import com.example.data.model.ContactEntry
 import com.example.data.model.CrmStage
 import com.example.ui.components.ContactAvatar
+import com.example.ui.components.CopyableText
 import com.example.ui.components.EmptyCallsIllustration
 import com.example.ui.components.LtrPhoneText
 import com.example.ui.components.PermissionRequestBanner
@@ -95,6 +96,7 @@ import com.example.ui.theme.CallMissedRed
 import com.example.ui.theme.FavoriteGold
 import com.example.ui.theme.TelegramBlue
 import com.example.ui.theme.WhatsAppGreen
+import com.example.ui.viewmodel.contactCallCount
 import com.example.util.ArabicPhoneUtils
 import com.example.util.VcfCsvBackupUtils
 import kotlinx.coroutines.launch
@@ -102,6 +104,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun ContactsScreen(
     contacts: List<ContactEntry>,
+    callCounts: Map<String, Int> = emptyMap(),
     hasPermission: Boolean,
     query: String,
     selectedTag: String,
@@ -123,13 +126,19 @@ fun ContactsScreen(
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
 
-    val filtered = remember(contacts, query, selectedTag, showArchived) {
-        contacts.filter { c ->
+    val filtered = remember(contacts, callCounts, query, selectedTag, showArchived) {
+        val base = contacts.filter { c ->
             !c.isVaulted &&
                 (if (showArchived) c.isArchived else !c.isArchived) &&
                 (selectedTag.isBlank() || c.customTag == selectedTag) &&
                 ArabicPhoneUtils.matchesQuery(query, c.displayName, c.primaryNumber, "${c.notes} ${c.organization} ${c.jobTitle} ${c.customTag}")
         }
+        if (query.isNotBlank()) {
+            base.sortedWith(
+                compareByDescending<ContactEntry> { contactCallCount(it, callCounts) }
+                    .thenBy { it.displayName }
+            )
+        } else base
     }
 
     val letterIndexMap = remember(filtered) {
@@ -162,7 +171,7 @@ fun ContactsScreen(
                     Icon(Icons.Outlined.Archive, contentDescription = "الأرشيف", tint = if (showArchived) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 IconButton(onClick = onToggleGrid) {
-                    Icon(if (settings.showContactGrid) Icons.Default.ViewList else Icons.Default.GridView, contentDescription = "تغيير العرض")
+                    Icon(if (settings.showContactGrid) Icons.AutoMirrored.Filled.ViewList else Icons.Default.GridView, contentDescription = "تغيير العرض")
                 }
                 IconButton(onClick = { showAddSheet = true }) {
                     Icon(Icons.Default.Add, contentDescription = "إضافة جهة اتصال", tint = MaterialTheme.colorScheme.primary)
@@ -243,8 +252,10 @@ fun ContactsScreen(
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             ContactAvatar(contact.displayName, contact.photoUri, size = 62.dp, isStarred = contact.isStarred, tag = contact.customTag)
-                            Text(contact.displayName, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
-                            LtrPhoneText(contact.primaryNumber, style = MaterialTheme.typography.labelSmall)
+                            CopyableText(contact.displayName, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (settings.contactsShowNumber) {
+                                LtrPhoneText(contact.primaryNumber, style = MaterialTheme.typography.labelSmall)
+                            }
                         }
                     }
                 }
@@ -277,7 +288,7 @@ fun ContactsScreen(
                                 }
                                 Column(modifier = Modifier.weight(1f)) {
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        Text(
+                                        CopyableText(
                                             contact.displayName,
                                             style = MaterialTheme.typography.titleSmall,
                                             maxLines = 1,
@@ -289,7 +300,7 @@ fun ContactsScreen(
                                                 shape = RoundedCornerShape(6.dp),
                                                 color = tagColorFor(contact.customTag).copy(alpha = 0.16f),
                                             ) {
-                                                Text(
+                                                CopyableText(
                                                     contact.customTag,
                                                     style = MaterialTheme.typography.labelSmall,
                                                     color = tagColorFor(contact.customTag),
@@ -299,11 +310,11 @@ fun ContactsScreen(
                                             }
                                         }
                                     }
-                                    if (settings.showNumbersInList) {
+                                    if (settings.contactsShowNumber && settings.showNumbersInList) {
                                         LtrPhoneText(contact.primaryNumber, style = MaterialTheme.typography.bodySmall)
                                     }
                                     if (contact.organization.isNotBlank() || contact.jobTitle.isNotBlank()) {
-                                        Text(
+                                        CopyableText(
                                             listOf(contact.jobTitle, contact.organization).filter { it.isNotBlank() }.joinToString(" • "),
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,

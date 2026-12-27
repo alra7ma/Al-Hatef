@@ -34,6 +34,7 @@ class MainActivity : ComponentActivity() {
                 AlHatefRoot(
                     app = application as AlHatefApp,
                     viewModel = viewModel,
+                    onExitApp = { finish() },
                 )
             }
         }
@@ -47,6 +48,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         viewModel.checkClipboard()
+        viewModel.refreshSmsAndRoles()
     }
 
     private fun handleDialIntent(intent: Intent?) {
@@ -60,11 +62,18 @@ class MainActivity : ComponentActivity() {
             }
         }
         when (intent.action) {
-            Intent.ACTION_DIAL, Intent.ACTION_VIEW -> {
-                val number = intent.data?.schemeSpecificPart.orEmpty()
-                if (number.isNotBlank()) {
-                    viewModel.updateDialInput(number)
-                    viewModel.setTab(AppTab.KEYPAD)
+            Intent.ACTION_DIAL, Intent.ACTION_VIEW, Intent.ACTION_SENDTO, Intent.ACTION_SEND -> {
+                val scheme = intent.data?.scheme?.lowercase().orEmpty()
+                if (scheme in listOf("sms", "smsto", "mms", "mmsto")) {
+                    val addr = intent.data?.schemeSpecificPart?.substringBefore("?").orEmpty()
+                    viewModel.setTab(AppTab.MESSAGES)
+                    if (addr.isNotBlank()) viewModel.openSmsThread(addr)
+                } else {
+                    val number = intent.data?.schemeSpecificPart.orEmpty()
+                    if (number.isNotBlank()) {
+                        viewModel.updateDialInput(number)
+                        viewModel.setTab(AppTab.KEYPAD)
+                    }
                 }
             }
             Intent.ACTION_PROCESS_TEXT -> {

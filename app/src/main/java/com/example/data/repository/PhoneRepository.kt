@@ -134,6 +134,7 @@ class PhoneRepository(
                 ContactsContract.CommonDataKinds.Phone.NUMBER,
                 ContactsContract.CommonDataKinds.Phone.TYPE,
                 ContactsContract.CommonDataKinds.Phone.PHOTO_URI,
+                ContactsContract.CommonDataKinds.Phone.PHOTO_THUMBNAIL_URI,
                 ContactsContract.CommonDataKinds.Phone.STARRED,
             )
             context.contentResolver.query(
@@ -148,13 +149,15 @@ class PhoneRepository(
                 val numCol = cursor.getColumnIndexOrThrow(ContactsContract.CommonDataKinds.Phone.NUMBER)
                 val typeCol = cursor.getColumnIndexOrThrow(ContactsContract.CommonDataKinds.Phone.TYPE)
                 val photoCol = cursor.getColumnIndexOrThrow(ContactsContract.CommonDataKinds.Phone.PHOTO_URI)
+                val thumbCol = cursor.getColumnIndexOrThrow(ContactsContract.CommonDataKinds.Phone.PHOTO_THUMBNAIL_URI)
                 val starCol = cursor.getColumnIndexOrThrow(ContactsContract.CommonDataKinds.Phone.STARRED)
                 while (cursor.moveToNext()) {
                     val cid = cursor.getLong(idCol)
                     val name = cursor.getString(nameCol).orEmpty().ifBlank { "بدون اسم" }
                     val num = cursor.getString(numCol).orEmpty()
                     val typeInt = cursor.getInt(typeCol)
-                    val photo = cursor.getString(photoCol)
+                    val photo = cursor.getString(photoCol)?.takeIf { it.isNotBlank() }
+                        ?: cursor.getString(thumbCol)?.takeIf { it.isNotBlank() }
                     val starred = cursor.getInt(starCol) == 1
                     val typeLabel = when (typeInt) {
                         ContactsContract.CommonDataKinds.Phone.TYPE_HOME -> "منزل"
@@ -192,8 +195,10 @@ class PhoneRepository(
 
     suspend fun loadSystemCallLogs(): List<CallLogEntry> = withContext(Dispatchers.IO) {
         if (!telecomHelper.hasCallLogPermission()) return@withContext emptyList()
-        val result = mutableListOf<CallLogEntry>()
+        val result = ArrayList<CallLogEntry>(2048)
         val sims = telecomHelper.getSimCards()
+        val simSlotCache = HashMap<String, Int>(8)
+        val countryCache = HashMap<String, com.example.data.model.CountryCodeEntry?>(512)
         runCatching {
             val projection = arrayOf(
                 CallLog.Calls._ID,
@@ -219,7 +224,7 @@ class PhoneRepository(
                 val durCol = cursor.getColumnIndexOrThrow(CallLog.Calls.DURATION)
                 val accCol = cursor.getColumnIndexOrThrow(CallLog.Calls.PHONE_ACCOUNT_ID)
                 var count = 0
-                while (cursor.moveToNext() && count < 400) {
+                while (cursor.moveToNext() && count < MAX_CALL_LOG_ENTRIES) {
                     count++
                     val id = cursor.getLong(idCol)
                     val num = cursor.getString(numCol).orEmpty()
@@ -228,29 +233,41 @@ class PhoneRepository(
                     val date = cursor.getLong(dateCol)
                     val dur = cursor.getLong(durCol)
                     val accId = cursor.getString(accCol).orEmpty()
-                    val slot = sims.indexOfFirst {
-                        val subStr = it.subscriptionId.toString()
-                        accId == subStr || (subStr.length >= 2 && accId.contains(subStr))
-                    }.let { if (it >= 0) sims[it].slot else 0 }
+                    val slot = simSlotCache.getOrPut(accId) {
+                        sims.indexOfFirst {
+                            val subStr = it.subscriptionId.toString()
+                            accId == subStr || (subStr.length >= 2 && accId.contains(subStr))
+                        }.let { if (it >= 0) sims[it].slot else 0 }
+                    }
                     val direction = when (type) {
                         CallLog.Calls.INCOMING_TYPE -> CallDirection.INCOMING
                         CallLog.Calls.OUTGOING_TYPE -> CallDirection.OUTGOING
                         CallLog.Calls.MISSED_TYPE -> CallDirection.MISSED
                         CallLog.Calls.REJECTED_TYPE -> CallDirection.REJECTED
                         CallLog.Calls.BLOCKED_TYPE -> CallDirection.BLOCKED
+                        CallLog.Calls.VOICEMAIL_TYPE -> CallDirection.INCOMING
+                        CallLog.Calls.ANSWERED_EXTERNALLY_TYPE -> CallDirection.INCOMING
                         else -> CallDirection.INCOMING
                     }
-                    val country = ArabicPhoneUtils.detectCountry(num)
-                    result += CallLogEntry(
-                        id = id,
-                        number = num.ifBlank { "رقم مخفي" },
-                        cachedName = name?.takeIf { it.isNotBlank() },
-                        direction = direction,
-                        timestamp = date,
-                        durationSec = dur,
-                        simSlot = slot,
-                        countryName = country?.nameAr.orEmpty(),
-                        countryFlag = country?.flag.orEmpty(),
+                    val country = if (countryCache.containsKey(num)) {
+                        countryCache[num]
+                    } else {
+                        ArabicPhoneUtils.detectCountry(num).also {
+                            if (countryCache.size < 4096) countryCache[num] = it
+                        }
+                    }
+                    result.add(
+                        CallLogEntry(
+                            id = id,
+                            number = num.ifBlank { "رقم مخفي" },
+                            cachedName = name?.takeIf { it.isNotBlank() },
+                            direction = direction,
+                            timestamp = date,
+                            durationSec = dur,
+                            simSlot = slot,
+                            countryName = country?.nameAr.orEmpty(),
+                            countryFlag = country?.flag.orEmpty(),
+                        )
                     )
                 }
             }
@@ -324,21 +341,27 @@ class PhoneRepository(
         var prevMonthDur = 0L
         val weekly = IntArray(7)
         val hourly = IntArray(24)
-        val byContact = mutableMapOf<String, Pair<Int, Long>>()
+        val byContact = HashMap<String, ContactAcc>()
+        val intlCache = HashMap<String, Boolean>(512)
 
         val now = Calendar.getInstance()
         val curMonth = now.get(Calendar.MONTH)
         val curYear = now.get(Calendar.YEAR)
         val cal = Calendar.getInstance()
 
-        logs.forEach { entry ->
+        for (entry in logs) {
             when (entry.direction) {
                 CallDirection.INCOMING -> incoming++
                 CallDirection.OUTGOING -> outgoing++
                 CallDirection.MISSED -> missed++
                 CallDirection.REJECTED, CallDirection.BLOCKED -> blocked++
             }
-            if (ArabicPhoneUtils.isInternationalNumber(entry.number, homeCode)) intl++
+            val isIntl = intlCache.getOrElse(entry.number) {
+                ArabicPhoneUtils.isInternationalNumber(entry.number, homeCode).also {
+                    if (intlCache.size < 4096) intlCache[entry.number] = it
+                }
+            }
+            if (isIntl) intl++
             totalDur += entry.durationSec
             if (entry.simSlot == 1) sim1Dur += entry.durationSec
             if (entry.simSlot == 2) sim2Dur += entry.durationSec
@@ -355,14 +378,15 @@ class PhoneRepository(
             }
 
             val label = entry.cachedName?.takeIf { it.isNotBlank() } ?: entry.number
-            val prev = byContact[label] ?: (0 to 0L)
-            byContact[label] = (prev.first + 1) to (prev.second + entry.durationSec)
+            val acc = byContact.getOrPut(label) { ContactAcc() }
+            acc.count++
+            acc.duration += entry.durationSec
         }
 
         val top = byContact.entries
-            .sortedByDescending { it.value.first }
+            .sortedByDescending { it.value.count }
             .take(10)
-            .map { it.key to it.value }
+            .map { it.key to (it.value.count to it.value.duration) }
 
         val denom = (incoming + missed).coerceAtLeast(1)
         val answerRate = ((incoming * 100) / denom).coerceIn(0, 100)
@@ -448,6 +472,8 @@ class PhoneRepository(
         }.sortedBy { it.displayName }
     }
 
+    private class ContactAcc(var count: Int = 0, var duration: Long = 0L)
+
     private data class MutableContactBuilder(
         val id: Long,
         val displayName: String,
@@ -455,4 +481,8 @@ class PhoneRepository(
         val isStarred: Boolean,
         val numbers: MutableList<PhoneNumberItem> = mutableListOf(),
     )
+
+    companion object {
+        const val MAX_CALL_LOG_ENTRIES = 100_000
+    }
 }

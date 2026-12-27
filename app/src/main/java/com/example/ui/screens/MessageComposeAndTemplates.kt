@@ -127,33 +127,31 @@ internal fun MessageComposeSection(
                             }
                         )
                     }
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        IconButton(
                             onClick = { onOpenWhatsApp(draftNumber, draftBody, false) },
                             enabled = draftNumber.isNotBlank(),
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.size(48.dp),
                         ) {
-                            WhatsAppBrandIcon(size = 18.dp, contentDescription = null)
-                            Spacer(Modifier.width(4.dp))
-                            Text("واتساب", maxLines = 1)
+                            WhatsAppBrandIcon(size = 30.dp, contentDescription = "واتساب")
                         }
-                        OutlinedButton(
+                        IconButton(
                             onClick = { onOpenWhatsApp(draftNumber, draftBody, true) },
                             enabled = draftNumber.isNotBlank(),
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.size(48.dp),
                         ) {
-                            WhatsAppBusinessBrandIcon(size = 18.dp, contentDescription = null)
-                            Spacer(Modifier.width(4.dp))
-                            Text("أعمال", maxLines = 1)
+                            WhatsAppBusinessBrandIcon(size = 30.dp, contentDescription = "واتساب للأعمال")
                         }
-                        OutlinedButton(
+                        IconButton(
                             onClick = { onOpenTelegram(draftNumber) },
                             enabled = draftNumber.isNotBlank(),
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.size(48.dp),
                         ) {
-                            TelegramBrandIcon(size = 18.dp, contentDescription = null)
-                            Spacer(Modifier.width(4.dp))
-                            Text("تيليجرام", maxLines = 1)
+                            TelegramBrandIcon(size = 30.dp, contentDescription = "تيليجرام")
                         }
                     }
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -396,14 +394,19 @@ internal fun MessageRecipientCard(
                     Text(subtitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                 }
             }
-            IconButton(onClick = onSms) {
-                Icon(Icons.Outlined.Sms, contentDescription = "رسالة SMS", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(21.dp))
-            }
-            IconButton(onClick = onWhatsApp) {
-                WhatsAppBrandIcon(size = 22.dp)
-            }
-            IconButton(onClick = onTelegram) {
-                TelegramBrandIcon(size = 22.dp)
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(0.dp),
+            ) {
+                IconButton(onClick = onSms, modifier = Modifier.size(48.dp)) {
+                    Icon(Icons.Outlined.Sms, contentDescription = "رسالة SMS", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                }
+                IconButton(onClick = onWhatsApp, modifier = Modifier.size(48.dp)) {
+                    WhatsAppBrandIcon(size = 20.dp)
+                }
+                IconButton(onClick = onTelegram, modifier = Modifier.size(48.dp)) {
+                    TelegramBrandIcon(size = 20.dp)
+                }
             }
         }
     }

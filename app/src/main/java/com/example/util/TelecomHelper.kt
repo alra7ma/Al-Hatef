@@ -85,6 +85,31 @@ class TelecomHelper(private val context: Context) {
         } else null
     }
 
+    fun isDefaultSmsApp(): Boolean {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val rm = context.getSystemService(RoleManager::class.java)
+            rm?.isRoleHeld(RoleManager.ROLE_SMS) == true
+        } else {
+            android.provider.Telephony.Sms.getDefaultSmsPackage(context) == context.packageName
+        }
+    }
+
+    fun createRequestDefaultSmsIntent(): Intent? {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val rm = context.getSystemService(RoleManager::class.java)
+            if (rm != null && rm.isRoleAvailable(RoleManager.ROLE_SMS)) {
+                rm.createRequestRoleIntent(RoleManager.ROLE_SMS)
+            } else null
+        } else {
+            Intent(android.provider.Telephony.Sms.Intents.ACTION_CHANGE_DEFAULT).apply {
+                putExtra(android.provider.Telephony.Sms.Intents.EXTRA_PACKAGE_NAME, context.packageName)
+            }
+        }
+    }
+
+    fun hasSmsPermissions(): Boolean =
+        hasPermission(Manifest.permission.READ_SMS) && hasPermission(Manifest.permission.SEND_SMS)
+
     fun isIgnoringBatteryOptimizations(): Boolean {
         val pm = context.getSystemService(PowerManager::class.java) ?: return true
         return pm.isIgnoringBatteryOptimizations(context.packageName)
@@ -224,16 +249,25 @@ class TelecomHelper(private val context: Context) {
             Toast.makeText(context, "الرقم غير صالح لواتساب", Toast.LENGTH_SHORT).show()
             return
         }
-        val url = ArabicPhoneUtils.buildWhatsAppUrl(number, message)
+        val intl = ArabicPhoneUtils.buildWhatsAppUrl(number, message).substringAfter("https://wa.me/")
         val pkg = if (business) "com.whatsapp.w4b" else "com.whatsapp"
-        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+        val directUri = if (message.isNotBlank()) {
+            Uri.parse("whatsapp://send?phone=${intl.substringBefore("?")}&text=${Uri.encode(message)}")
+        } else {
+            Uri.parse("whatsapp://send?phone=${intl.substringBefore("?")}")
+        }
+        val direct = Intent(Intent.ACTION_VIEW, directUri).apply {
             setPackage(pkg)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        val started = runCatching { context.startActivity(intent) }.isSuccess
+        if (runCatching { context.startActivity(direct) }.isSuccess) return
+        val fallbackUrl = ArabicPhoneUtils.buildWhatsAppUrl(number, message)
+        val started = runCatching {
+            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(fallbackUrl)).setPackage(pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }.isSuccess
         if (!started) {
             runCatching {
-                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(fallbackUrl)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             }.onFailure {
                 Toast.makeText(context, "تطبيق واتساب غير مثبت", Toast.LENGTH_SHORT).show()
             }
@@ -242,6 +276,12 @@ class TelecomHelper(private val context: Context) {
 
     fun openTelegram(number: String) {
         val d = ArabicPhoneUtils.normalizeNumberForMatch(number)
+        val cleanPhone = d.removePrefix("+")
+        val direct = Intent(Intent.ACTION_VIEW, Uri.parse("tg://resolve?phone=$cleanPhone")).apply {
+            setPackage("org.telegram.messenger")
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        if (runCatching { context.startActivity(direct) }.isSuccess) return
         val url = "https://t.me/$d"
         runCatching {
             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

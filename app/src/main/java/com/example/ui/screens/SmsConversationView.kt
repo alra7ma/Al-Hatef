@@ -1,0 +1,213 @@
+package com.example.ui.screens
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.Call
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.example.data.model.ContactEntry
+import com.example.system.SmsMessageItem
+import com.example.system.SmsThreadSummary
+import com.example.ui.components.ContactAvatar
+import com.example.ui.components.CopyableText
+import com.example.ui.components.LtrPhoneText
+import com.example.util.ArabicPhoneUtils
+
+@Composable
+internal fun SmsInboxThreadsList(
+    modifier: Modifier,
+    threads: List<SmsThreadSummary>,
+    contacts: List<ContactEntry>,
+    showAvatars: Boolean,
+    avatarDp: Dp,
+    cardCorner: Dp,
+    onOpenThread: (String) -> Unit,
+) {
+    LazyColumn(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        contentPadding = PaddingValues(vertical = 4.dp),
+    ) {
+        items(threads, key = { "sms_${it.threadId}_${it.address}" }) { thread ->
+            val matched = remember(thread.address, contacts) {
+                contacts.firstOrNull { ArabicPhoneUtils.numbersMatch(it.primaryNumber, thread.address) }
+            }
+            val title = matched?.displayName ?: thread.address
+            Card(
+                onClick = { onOpenThread(thread.address) },
+                shape = RoundedCornerShape(cardCorner),
+                colors = CardDefaults.cardColors(
+                    containerColor = if (thread.unreadCount > 0) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+                    else MaterialTheme.colorScheme.surfaceContainerLow
+                ),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    if (showAvatars) ContactAvatar(title, matched?.photoUri, size = avatarDp)
+                    Column(modifier = Modifier.weight(1f)) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            CopyableText(
+                                title,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = if (thread.unreadCount > 0) FontWeight.Bold else FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text(
+                                ArabicPhoneUtils.formatRelativeTime(thread.lastDate),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        CopyableText(
+                            if (thread.isOutgoingLast) "أنت: ${thread.lastBody}" else thread.lastBody,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    if (thread.unreadCount > 0) {
+                        Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.primary) {
+                            Text(
+                                "${thread.unreadCount}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onPrimary,
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun SmsConversationThreadScreen(
+    address: String,
+    contactName: String?,
+    photoUri: String?,
+    messages: List<SmsMessageItem>,
+    simSlot: Int,
+    onBack: () -> Unit,
+    onCall: (String) -> Unit,
+    onSend: (address: String, body: String, simSlot: Int) -> Unit,
+) {
+    var draft by remember { mutableStateOf("") }
+    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 6.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "رجوع")
+            }
+            ContactAvatar(contactName ?: address, photoUri, size = 38.dp)
+            Column(modifier = Modifier.weight(1f)) {
+                CopyableText(contactName ?: address, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1)
+                if (contactName != null) LtrPhoneText(address, style = MaterialTheme.typography.labelSmall)
+            }
+            IconButton(onClick = { onCall(address) }) {
+                Icon(Icons.Default.Call, contentDescription = "اتصال", tint = MaterialTheme.colorScheme.primary)
+            }
+        }
+        LazyColumn(
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            contentPadding = PaddingValues(vertical = 6.dp),
+        ) {
+            items(messages, key = { it.id }) { msg ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = if (msg.isOutgoing) Arrangement.Start else Arrangement.End,
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = if (msg.isOutgoing) MaterialTheme.colorScheme.primaryContainer
+                        else MaterialTheme.colorScheme.surfaceContainerHigh,
+                    ) {
+                        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                            CopyableText(msg.body, style = MaterialTheme.typography.bodyMedium)
+                            Text(
+                                ArabicPhoneUtils.formatDateTime(msg.date),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            OutlinedTextField(
+                value = draft,
+                onValueChange = { draft = it },
+                placeholder = { Text("اكتب رسالتك...") },
+                maxLines = 4,
+                shape = RoundedCornerShape(22.dp),
+                modifier = Modifier.weight(1f),
+            )
+            Surface(
+                shape = RoundedCornerShape(50),
+                color = if (draft.isNotBlank()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
+                onClick = {
+                    if (draft.isNotBlank()) {
+                        onSend(address, draft, simSlot)
+                        draft = ""
+                    }
+                },
+                modifier = Modifier.size(48.dp),
+            ) {
+                Icon(
+                    Icons.AutoMirrored.Filled.Send,
+                    contentDescription = "إرسال",
+                    tint = if (draft.isNotBlank()) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(12.dp),
+                )
+            }
+            Spacer(Modifier.width(2.dp))
+        }
+    }
+}

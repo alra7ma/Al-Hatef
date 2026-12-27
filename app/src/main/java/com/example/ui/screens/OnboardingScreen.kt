@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -43,13 +44,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import coil.compose.AsyncImage
 import com.example.R
 
 private data class ProfilePreset(
@@ -72,8 +71,6 @@ fun OnboardingScreen(
             ProfilePreset("business", "أعمال ومبيعات", "متابعة العملاء، قائمة اتصال وملاحظات", Icons.Outlined.BusinessCenter),
         )
     }
-    val previewPainter = if (LocalInspectionMode.current) painterResource(R.drawable.img_onboarding_hero) else null
-
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -99,11 +96,9 @@ fun OnboardingScreen(
                     Text("تخطي")
                 }
             }
-            AsyncImage(
-                model = R.drawable.img_onboarding_hero,
+            Image(
+                painter = painterResource(R.drawable.img_onboarding_hero),
                 contentDescription = "تطبيق الهاتف",
-                placeholder = previewPainter,
-                error = previewPainter,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .fillMaxWidth()

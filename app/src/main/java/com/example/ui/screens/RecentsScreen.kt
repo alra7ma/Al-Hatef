@@ -61,8 +61,12 @@ import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.util.Calendar
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -76,6 +80,7 @@ import com.example.data.model.CallFilter
 import com.example.data.model.CallLogEntry
 import com.example.data.model.SwipeAction
 import com.example.ui.components.ContactAvatar
+import com.example.ui.components.DefaultDialerPromptBanner
 import com.example.ui.components.EmptyCallsIllustration
 import com.example.ui.components.LtrPhoneText
 import com.example.ui.components.PermissionRequestBanner
@@ -94,6 +99,8 @@ import com.example.util.ArabicPhoneUtils
 fun RecentsScreen(
     logs: List<CallLogEntry>,
     hasPermission: Boolean,
+    isDefaultDialer: Boolean = true,
+    onRequestDialerRole: () -> Unit = {},
     filter: CallFilter,
     query: String,
     settings: AppSettings,
@@ -119,36 +126,72 @@ fun RecentsScreen(
     var noteText by remember { mutableStateOf("") }
     var showClearConfirm by remember { mutableStateOf(false) }
 
-    val filtered = remember(logs, filter, query, settings.homeCountryCode, settings.groupCallLog) {
-        val base = logs.filter { log ->
-            val matchFilter = when (filter) {
-                CallFilter.ALL -> true
-                CallFilter.MISSED -> log.direction == CallDirection.MISSED
-                CallFilter.INCOMING -> log.direction == CallDirection.INCOMING
-                CallFilter.OUTGOING -> log.direction == CallDirection.OUTGOING
-                CallFilter.UNSAVED -> !log.isSaved
-                CallFilter.BLOCKED -> log.direction == CallDirection.BLOCKED || log.direction == CallDirection.REJECTED
-                CallFilter.INTERNATIONAL -> ArabicPhoneUtils.isInternationalNumber(log.number, settings.homeCountryCode)
-                CallFilter.PINNED -> log.isPinned
-                CallFilter.STARRED -> log.isStarred
+    val hasQuery = query.isNotBlank()
+    val groupedByDay by produceState(
+        initialValue = emptyMap<String, List<CallLogEntry>>(),
+        logs,
+        filter,
+        query,
+        settings.homeCountryCode,
+        settings.groupCallLog,
+    ) {
+        value = withContext(Dispatchers.Default) {
+            val cal = Calendar.getInstance()
+            val dayLabelCache = HashMap<Int, String>(128)
+            fun dayLabelFor(ts: Long): String {
+                cal.timeInMillis = ts
+                val bucket = cal.get(Calendar.YEAR) * 400 + cal.get(Calendar.DAY_OF_YEAR)
+                return dayLabelCache.getOrPut(bucket) { ArabicPhoneUtils.formatDayHeader(ts) }
             }
-            val matchQ = ArabicPhoneUtils.matchesQuery(query, log.cachedName.orEmpty(), log.number, log.note)
-            matchFilter && matchQ
-        }
-        val ordered = base.sortedWith(compareByDescending<CallLogEntry> { it.isPinned }.thenByDescending { it.timestamp })
-        if (!settings.groupCallLog) ordered else {
-            val groupedMap = LinkedHashMap<String, CallLogEntry>(ordered.size)
-            val counts = HashMap<String, Int>(ordered.size)
-            for (entry in ordered) {
-                val dayKey = "${ArabicPhoneUtils.formatDayHeader(entry.timestamp)}_${ArabicPhoneUtils.digitsOnly(entry.number).takeLast(9)}_${entry.direction}"
-                val prev = counts[dayKey] ?: 0
-                counts[dayKey] = prev + 1
-                if (prev == 0) groupedMap[dayKey] = entry
+
+            val base = ArrayList<CallLogEntry>(minOf(logs.size, 1024))
+            val intlCache = HashMap<String, Boolean>(512)
+            for (log in logs) {
+                val matchFilter = when (filter) {
+                    CallFilter.ALL -> true
+                    CallFilter.MISSED -> log.direction == CallDirection.MISSED
+                    CallFilter.INCOMING -> log.direction == CallDirection.INCOMING
+                    CallFilter.OUTGOING -> log.direction == CallDirection.OUTGOING
+                    CallFilter.UNSAVED -> !log.isSaved
+                    CallFilter.BLOCKED -> log.direction == CallDirection.BLOCKED || log.direction == CallDirection.REJECTED
+                    CallFilter.INTERNATIONAL -> intlCache[log.number]
+                        ?: ArabicPhoneUtils.isInternationalNumber(log.number, settings.homeCountryCode).also {
+                            if (intlCache.size < 4096) intlCache[log.number] = it
+                        }
+                    CallFilter.PINNED -> log.isPinned
+                    CallFilter.STARRED -> log.isStarred
+                }
+                if (!matchFilter) continue
+                if (hasQuery && !ArabicPhoneUtils.matchesQuery(query, log.cachedName.orEmpty(), log.number, log.note)) continue
+                base.add(log)
             }
-            groupedMap.entries.map { (key, entry) ->
-                val c = counts[key] ?: 1
-                if (c > 1) entry.copy(count = c) else entry
+            val ordered = base.sortedWith(compareByDescending<CallLogEntry> { it.isPinned }.thenByDescending { it.timestamp })
+            val finalEntries = if (!settings.groupCallLog) {
+                ordered
+            } else {
+                val groupedMap = LinkedHashMap<String, CallLogEntry>(minOf(ordered.size, 2048))
+                val counts = HashMap<String, Int>(minOf(ordered.size, 2048))
+                val suffixCache = HashMap<String, String>(512)
+                for (entry in ordered) {
+                    val dayLabel = dayLabelFor(entry.timestamp)
+                    val suffix = suffixCache[entry.number] ?: ArabicPhoneUtils.digitsOnly(entry.number).takeLast(9).also {
+                        if (suffixCache.size < 4096) suffixCache[entry.number] = it
+                    }
+                    val dayKey = "${dayLabel}_${suffix}_${entry.direction}"
+                    val prev = counts[dayKey] ?: 0
+                    counts[dayKey] = prev + 1
+                    if (prev == 0) groupedMap[dayKey] = entry
+                }
+                groupedMap.entries.map { (key, entry) ->
+                    val c = counts[key] ?: 1
+                    if (c > 1) entry.copy(count = c) else entry
+                }
             }
+            val byDay = LinkedHashMap<String, MutableList<CallLogEntry>>()
+            for (entry in finalEntries) {
+                byDay.getOrPut(dayLabelFor(entry.timestamp)) { mutableListOf() }.add(entry)
+            }
+            byDay
         }
     }
 
@@ -170,6 +213,13 @@ fun RecentsScreen(
                     }
                 }
             }
+        }
+
+        if (!isDefaultDialer) {
+            DefaultDialerPromptBanner(
+                onSetDefault = onRequestDialerRole,
+                modifier = Modifier.padding(vertical = 4.dp),
+            )
         }
 
         if (!hasPermission) {
@@ -214,7 +264,7 @@ fun RecentsScreen(
             }
         }
 
-        if (filtered.isEmpty()) {
+        if (groupedByDay.isEmpty()) {
             EmptyCallsIllustration(
                 title = if (!hasPermission) "بانتظار صلاحية السجل" else "لا توجد مكالمات مطابقة",
                 subtitle = if (!hasPermission) "بعد منح الصلاحية ستظهر مكالماتك هنا منظمة حسب اليوم والنوع."
@@ -224,7 +274,6 @@ fun RecentsScreen(
                 modifier = Modifier.weight(1f),
             )
         } else {
-            val groupedByDay = remember(filtered) { filtered.groupBy { ArabicPhoneUtils.formatDayHeader(it.timestamp) } }
             LazyColumn(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -240,7 +289,7 @@ fun RecentsScreen(
                             Text("${itemsOfDay.size} مكالمة", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
-                    items(itemsOfDay, key = { it.id }) { log ->
+                    items(itemsOfDay, key = { "log_${it.id}" }) { log ->
                         SwipeableCallLogRow(
                             log = log,
                             settings = settings,

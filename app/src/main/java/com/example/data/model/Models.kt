@@ -152,6 +152,7 @@ data class CallLogEntry(
     val note: String = "",
     val countryName: String = "",
     val countryFlag: String = "",
+    val photoUri: String? = null,
 )
 
 data class SimInfo(
@@ -287,6 +288,17 @@ data class AppSettings(
     val myCardOrg: String = "",
     val intlRatePerMin: Double = 5.0,
     val lastCallNumber: String = "",
+    val favoritePagesCount: Int = 2,
+    val favoritePageNamesCsv: String = "صفحة 1,صفحة 2",
+    val contactsShowNumber: Boolean = true,
+    val simButtonsSwapped: Boolean = false,
+    val simButtonsAlign: String = "CENTER", // RIGHT, CENTER, LEFT
+    val sim1ColorHex: String = "#1E88E5",
+    val sim2ColorHex: String = "#00897B",
+    val sim1IconName: String = "SIM",
+    val sim2IconName: String = "SIM",
+    val prayerModeOnHashLongPress: Boolean = true,
+    val prayerModeDurationMin: Int = 30, // 0 = ask every time
 ) {
     fun orderedTabs(): List<AppTab> {
         val parsed = tabOrderCsv
@@ -316,6 +328,14 @@ data class AppSettings(
         .map { it.trim() }
         .filter { it.isNotEmpty() }
         .distinct()
+
+    fun favoritePageNames(): List<String> {
+        val count = favoritePagesCount.coerceIn(1, 10)
+        val raw = favoritePageNamesCsv.split(",").map { it.trim() }
+        return (1..count).map { idx ->
+            raw.getOrNull(idx - 1)?.takeIf { it.isNotBlank() } ?: "صفحة $idx"
+        }
+    }
 
     companion object {
         const val DEFAULT_TAB_ORDER_CSV = "FAVORITES,RECENTS,CONTACTS,KEYPAD,MESSAGES,TOOLS,SETTINGS"

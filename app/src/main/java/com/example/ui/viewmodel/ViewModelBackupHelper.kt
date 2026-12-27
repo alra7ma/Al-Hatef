@@ -57,8 +57,12 @@ internal class ViewModelBackupHelper(
         }
     }
 
-    suspend fun buildJsonBackup(password: String): String {
-        val raw = VcfCsvBackupUtils.exportJsonBackup(dao)
+    suspend fun buildJsonBackup(
+        password: String,
+        contacts: List<ContactEntry> = emptyList(),
+        callLogs: List<CallLogEntry> = emptyList(),
+    ): String {
+        val raw = com.example.util.JsonBackupFullExtras.exportCompleteBackup(dao, prefs, contacts, callLogs)
         return if (password.isNotBlank()) BackupCryptoUtils.encrypt(raw, password) else raw
     }
 
@@ -69,9 +73,9 @@ internal class ViewModelBackupHelper(
                     require(password.isNotBlank()) { "هذا الملف مشفّر — أدخل كلمة المرور أولاً" }
                     BackupCryptoUtils.decrypt(rawContent, password)
                 } else rawContent
-                VcfCsvBackupUtils.importJsonBackup(dao, json)
+                com.example.util.JsonBackupFullExtras.importCompleteBackup(dao, prefs, json)
             }
-                .onSuccess { onMessage("تمت استعادة $it عنصر بنجاح") }
+                .onSuccess { onMessage("تمت استعادة النسخة الشاملة ($it عنصر وإعداد) بنجاح") }
                 .onFailure { onMessage(it.message ?: "فشل استعادة النسخة: تأكد من الملف وكلمة المرور") }
         }
     }

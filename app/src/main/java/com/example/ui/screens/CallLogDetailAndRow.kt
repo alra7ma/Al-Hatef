@@ -62,15 +62,16 @@ import com.example.data.model.CallLogEntry
 import com.example.data.model.SwipeAction
 import com.example.ui.components.CallReminderDialog
 import com.example.ui.components.ContactAvatar
+import com.example.ui.components.CopyableText
 import com.example.ui.components.LtrPhoneText
 import com.example.ui.components.WhatsAppBrandIcon
+import com.example.ui.components.simColorFor
+import com.example.ui.components.simIconFor
 import com.example.ui.theme.CallBlockedAmber
 import com.example.ui.theme.CallIncomingGreen
 import com.example.ui.theme.CallMissedRed
 import com.example.ui.theme.CallOutgoingBlue
 import com.example.ui.theme.FavoriteGold
-import com.example.ui.theme.SimOneColor
-import com.example.ui.theme.SimTwoColor
 import com.example.ui.theme.WhatsAppGreen
 import com.example.util.ArabicPhoneUtils
 
@@ -109,9 +110,9 @@ internal fun CallLogDetailSheet(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                ContactAvatar(log.cachedName ?: log.number, size = 54.dp, isStarred = log.isStarred)
+                ContactAvatar(log.cachedName ?: log.number, photoUri = log.photoUri, size = 54.dp, isStarred = log.isStarred)
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(log.cachedName ?: "رقم غير مسجل", style = MaterialTheme.typography.titleLarge)
+                    CopyableText(log.cachedName ?: "رقم غير مسجل", style = MaterialTheme.typography.titleLarge)
                     LtrPhoneText(log.number, style = MaterialTheme.typography.bodyMedium)
                     Text(
                         "${ArabicPhoneUtils.formatExactTime(log.timestamp)} • ${ArabicPhoneUtils.formatDuration(log.durationSec)}",
@@ -297,14 +298,14 @@ internal fun SwipeableCallLogRow(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     if (settings.showAvatars) {
-                        ContactAvatar(log.cachedName ?: log.number, size = avatarDp, isStarred = log.isStarred)
+                        ContactAvatar(log.cachedName ?: log.number, photoUri = log.photoUri, size = avatarDp, isStarred = log.isStarred)
                     }
                     Column(modifier = Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             if (log.isPinned) {
                                 Icon(Icons.Default.PushPin, contentDescription = "مثبت", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(14.dp))
                             }
-                            Text(
+                            CopyableText(
                                 text = (log.cachedName ?: log.number) + if (log.count > 1) " (${log.count})" else "",
                                 style = MaterialTheme.typography.titleSmall,
                                 color = if (log.direction == CallDirection.MISSED) CallMissedRed else MaterialTheme.colorScheme.onSurface,
@@ -326,21 +327,32 @@ internal fun SwipeableCallLogRow(
                                 Text(ArabicPhoneUtils.formatRelativeTime(log.timestamp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             if (log.simSlot in 1..2) {
+                                val simColor = simColorFor(
+                                    if (log.simSlot == 1) settings.sim1ColorHex else settings.sim2ColorHex,
+                                    log.simSlot,
+                                )
+                                val simIcon = simIconFor(if (log.simSlot == 1) settings.sim1IconName else settings.sim2IconName)
                                 Surface(
                                     shape = RoundedCornerShape(6.dp),
-                                    color = (if (log.simSlot == 1) SimOneColor else SimTwoColor).copy(alpha = 0.16f),
+                                    color = simColor.copy(alpha = 0.16f),
                                 ) {
-                                    Text(
-                                        text = "SIM ${log.simSlot}",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = if (log.simSlot == 1) SimOneColor else SimTwoColor,
+                                    Row(
                                         modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
-                                    )
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                    ) {
+                                        Icon(simIcon, contentDescription = null, tint = simColor, modifier = Modifier.size(11.dp))
+                                        Text(
+                                            text = if (log.simSlot == 1) settings.sim1Label.take(6) else settings.sim2Label.take(6),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = simColor,
+                                        )
+                                    }
                                 }
                             }
                         }
                         if (log.note.isNotBlank()) {
-                            Text(log.note, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            CopyableText(log.note, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                     Column(horizontalAlignment = Alignment.End) {

@@ -47,7 +47,7 @@ class AlHatefViewModel(application: Application) : AndroidViewModel(application)
     val settings: StateFlow<AppSettings> = prefs.settingsFlow
         .stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
 
-    private val _selectedTab = MutableStateFlow(AppTab.KEYPAD)
+    private val _selectedTab = MutableStateFlow(prefs.fastStartTab())
     val selectedTab: StateFlow<AppTab> = _selectedTab.asStateFlow()
 
     private val _toolsDest = MutableStateFlow(ToolsDestination.HUB)
@@ -139,6 +139,12 @@ class AlHatefViewModel(application: Application) : AndroidViewModel(application)
         onTagRenamed = { oldName, newName -> if (_selectedTag.value == oldName) _selectedTag.value = newName },
         onTagDeleted = { name -> if (_selectedTag.value == name) _selectedTag.value = "" },
     )
+    private val smsRolesHelper = ViewModelSmsAndRolesHelper(app, viewModelScope, telecom, ::showMessage)
+    val smsThreads = smsRolesHelper.smsThreads
+    val activeThreadMessages = smsRolesHelper.activeThreadMessages
+    val activeThreadAddress = smsRolesHelper.activeThreadAddress
+    val isDefaultSms = smsRolesHelper.isDefaultSms
+    val isDefaultDialer = smsRolesHelper.isDefaultDialer
 
     // Room Flows
     val blockedRules = dao.observeBlockedRules().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -181,8 +187,13 @@ class AlHatefViewModel(application: Application) : AndroidViewModel(application)
     }.flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    val keypadMatches: StateFlow<List<ContactEntry>> = combine(_dialInput, allContacts) { query, contacts ->
-        matchKeypadContacts(query, contacts)
+    val callCountsBySuffix: StateFlow<Map<String, Int>> = combine(allCallLogs) { arr ->
+        buildCallCountsBySuffix(arr[0])
+    }.flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
+
+    val keypadMatches: StateFlow<List<ContactEntry>> = combine(_dialInput, allContacts, callCountsBySuffix) { query, contacts, counts ->
+        matchKeypadContacts(query, contacts, counts)
     }.flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
@@ -193,7 +204,8 @@ class AlHatefViewModel(application: Application) : AndroidViewModel(application)
             if (!appliedInitialStartTab) {
                 appliedInitialStartTab = true
                 val visible = cur.visibleTabs()
-                _selectedTab.value = if (cur.startTab in visible) cur.startTab else visible.first()
+                val desired = if (cur.startTab in visible) cur.startTab else visible.first()
+                if (_selectedTab.value != desired) _selectedTab.value = desired
             }
             if (cur.pinEnabled && cur.appPinHash.isNotBlank() && !cur.lockRecentsOnly) {
                 _isLocked.value = true
@@ -210,6 +222,7 @@ class AlHatefViewModel(application: Application) : AndroidViewModel(application)
                 _hasContactsPerm.value = telecom.hasContactsPermission()
                 _hasCallLogPerm.value = telecom.hasCallLogPermission()
                 _sims.value = telecom.getSimCards()
+                smsRolesHelper.refreshRolesAndSms()
                 coroutineScope {
                     val contactsDeferred = async { repo.loadSystemContacts() }
                     val logsDeferred = async { repo.loadSystemCallLogs() }
@@ -457,13 +470,21 @@ class AlHatefViewModel(application: Application) : AndroidViewModel(application)
     // Delegated merge / backup / export / reset
     fun mergeDuplicateGroup(group: List<ContactEntry>) = backupHelper.mergeDuplicateGroup(group, localContacts.value)
     fun importContactsCsv(content: String) = backupHelper.importContactsCsv(content)
-    suspend fun buildJsonBackup(password: String = ""): String = backupHelper.buildJsonBackup(password)
+    suspend fun buildJsonBackup(password: String = ""): String =
+        backupHelper.buildJsonBackup(password, allContacts.value, allCallLogs.value)
     fun restoreJsonBackup(rawContent: String, password: String = "") = backupHelper.restoreJsonBackup(rawContent, password)
     fun buildVcfExport(): String = backupHelper.buildVcfExport(allContacts.value)
     fun importVcf(content: String) = backupHelper.importVcf(content)
     fun buildCsvExport(): String = backupHelper.buildCsvExport(allCallLogs.value)
     fun resetSettingsOnly() = backupHelper.resetSettingsOnly()
     fun clearLocalExtras() = backupHelper.clearLocalExtras()
+
+    // In-app SMS & Prayer Mode
+    fun refreshSmsAndRoles() = smsRolesHelper.refreshRolesAndSms()
+    fun openSmsThread(address: String?) = smsRolesHelper.openThread(address)
+    fun sendSms(address: String, body: String, simSlot: Int) = smsRolesHelper.sendSms(address, body, simSlot)
+    fun activatePrayerMode(durationMin: Int) = smsRolesHelper.activatePrayerMode(durationMin)
+    fun restorePrayerMode() = smsRolesHelper.restorePrayerMode()
 
     override fun onCleared() {
         super.onCleared()

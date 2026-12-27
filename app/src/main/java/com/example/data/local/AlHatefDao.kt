@@ -229,6 +229,9 @@ interface AlHatefDao {
     @Query("SELECT * FROM local_contacts") suspend fun dumpLocalContacts(): List<LocalContactEntity>
     @Query("SELECT * FROM custom_groups") suspend fun dumpCustomGroups(): List<CustomGroupEntity>
     @Query("SELECT * FROM call_scripts") suspend fun dumpCallScripts(): List<CallScriptEntity>
+    @Query("SELECT * FROM blocked_events ORDER BY timestamp DESC") suspend fun dumpBlockedEvents(): List<BlockedEventEntity>
+    @Query("SELECT * FROM call_log_flags") suspend fun dumpCallLogFlags(): List<CallLogFlagEntity>
+    @Query("SELECT * FROM emergency_card WHERE id = 1 LIMIT 1") suspend fun dumpEmergencyCard(): EmergencyCardEntity?
 
     @Query("DELETE FROM blocked_rules") suspend fun clearBlockedRules()
     @Query("DELETE FROM contact_meta") suspend fun clearContactMeta()

@@ -15,7 +15,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.SimCard
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -40,18 +39,30 @@ import com.example.data.local.QuickReplyEntity
 import com.example.data.model.AppSettings
 import com.example.data.model.CallLogEntry
 import com.example.data.model.ContactEntry
+import com.example.system.SmsMessageItem
+import com.example.system.SmsThreadSummary
+import com.example.ui.components.DefaultSmsPromptBanner
 import com.example.ui.components.EmptyCallsIllustration
-import com.example.ui.theme.SimOneColor
-import com.example.ui.theme.SimTwoColor
+import com.example.ui.components.simColorFor
+import com.example.ui.components.simIconFor
+import com.example.ui.viewmodel.contactCallCount
 import com.example.util.ArabicPhoneUtils
 
 @Composable
 fun MessagesScreen(
     contacts: List<ContactEntry>,
     recentLogs: List<CallLogEntry>,
+    callCounts: Map<String, Int> = emptyMap(),
     quickReplies: List<QuickReplyEntity>,
     customGroups: List<CustomGroupEntity>,
+    smsThreads: List<SmsThreadSummary> = emptyList(),
+    activeThreadAddress: String? = null,
+    activeThreadMessages: List<SmsMessageItem> = emptyList(),
+    isDefaultSmsApp: Boolean = false,
     settings: AppSettings,
+    onRequestDefaultSms: () -> Unit = {},
+    onOpenThread: (String?) -> Unit = {},
+    onCall: (String, Int) -> Unit = { _, _ -> },
     onUpdateSmsSim: (Int) -> Unit,
     onSendSms: (number: String, body: String, simSlot: Int) -> Unit,
     onSendGroupSms: (numbers: List<String>, body: String, simSlot: Int) -> Unit,
@@ -62,7 +73,24 @@ fun MessagesScreen(
     onCopy: (String) -> Unit,
     onShare: (String) -> Unit,
 ) {
-    var mode by remember { mutableIntStateOf(0) } // 0 = quick list, 1 = compose, 2 = templates & group
+    if (activeThreadAddress != null) {
+        val matched = remember(activeThreadAddress, contacts) {
+            contacts.firstOrNull { ArabicPhoneUtils.numbersMatch(it.primaryNumber, activeThreadAddress) }
+        }
+        SmsConversationThreadScreen(
+            address = activeThreadAddress,
+            contactName = matched?.displayName,
+            photoUri = matched?.photoUri,
+            messages = activeThreadMessages,
+            simSlot = settings.defaultSmsSim,
+            onBack = { onOpenThread(null) },
+            onCall = { onCall(it, settings.defaultSim) },
+            onSend = onSendSms,
+        )
+        return
+    }
+
+    var mode by remember { mutableIntStateOf(if (smsThreads.isNotEmpty()) 3 else 0) } // 3=inbox, 0=quick, 1=compose, 2=templates
     var query by remember { mutableStateOf("") }
     var draftNumber by remember { mutableStateOf("") }
     var draftBody by remember { mutableStateOf("") }
@@ -73,22 +101,28 @@ fun MessagesScreen(
     val rowVert = if (settings.compactDensity) (settings.listRowPaddingDp - 3).coerceAtLeast(5).dp else settings.listRowPaddingDp.coerceIn(6, 22).dp
     val avatarDp = settings.avatarSizeDp.coerceIn(32, 64).dp
 
-    val visibleContacts = remember(contacts, query) {
+    val visibleContacts = remember(contacts, query, callCounts) {
         contacts.filter { c ->
             !c.isVaulted && !c.isArchived &&
                 ArabicPhoneUtils.matchesQuery(query, c.displayName, c.primaryNumber, "${c.customTag} ${c.organization}")
+        }.let { list ->
+            if (query.isBlank()) list else list.sortedByDescending { contactCallCount(it, callCounts) }
         }
     }
 
-    val recentNumbers = remember(recentLogs, query) {
-        val seen = HashSet<String>()
-        recentLogs.mapNotNull { log ->
+    val recentNumbers = remember(recentLogs, contacts, query) {
+        val seen = HashSet<String>(32)
+        val out = ArrayList<Triple<String, String, Pair<Long, String?>>>(15)
+        val hasQ = query.isNotBlank()
+        for (log in recentLogs) {
             val key = ArabicPhoneUtils.digitsOnly(log.number).takeLast(9)
-            if (key.isEmpty() || !seen.add(key)) return@mapNotNull null
+            if (key.isEmpty() || !seen.add(key)) continue
             val name = log.cachedName.orEmpty().ifBlank { log.number }
-            if (!ArabicPhoneUtils.matchesQuery(query, name, log.number, "")) return@mapNotNull null
-            Triple(name, log.number, log.timestamp)
-        }.take(15)
+            if (hasQ && !ArabicPhoneUtils.matchesQuery(query, name, log.number, "")) continue
+            out.add(Triple(name, log.number, Pair(log.timestamp, log.photoUri)))
+            if (out.size >= 15) break
+        }
+        out
     }
 
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp)) {
@@ -104,15 +138,19 @@ fun MessagesScreen(
                 modifier = Modifier.weight(1f),
             )
             val simColor = when (settings.defaultSmsSim) {
-                1 -> SimOneColor
-                2 -> SimTwoColor
+                1 -> simColorFor(settings.sim1ColorHex, 1)
+                2 -> simColorFor(settings.sim2ColorHex, 2)
                 else -> MaterialTheme.colorScheme.onSurfaceVariant
+            }
+            val simIcon = when (settings.defaultSmsSim) {
+                1 -> simIconFor(settings.sim1IconName)
+                2 -> simIconFor(settings.sim2IconName)
+                else -> simIconFor("SIM")
             }
             Surface(
                 shape = RoundedCornerShape(50),
                 color = when (settings.defaultSmsSim) {
-                    1 -> SimOneColor.copy(alpha = 0.16f)
-                    2 -> SimTwoColor.copy(alpha = 0.16f)
+                    1, 2 -> simColor.copy(alpha = 0.16f)
                     else -> MaterialTheme.colorScheme.surfaceContainerHigh
                 },
                 onClick = { onUpdateSmsSim((settings.defaultSmsSim + 1) % 3) },
@@ -123,12 +161,7 @@ fun MessagesScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    Icon(
-                        Icons.Default.SimCard,
-                        contentDescription = "شريحة الرسائل",
-                        modifier = Modifier.size(15.dp),
-                        tint = simColor,
-                    )
+                    Icon(simIcon, contentDescription = "شريحة الرسائل", modifier = Modifier.size(15.dp), tint = simColor)
                     Text(
                         text = when (settings.defaultSmsSim) {
                             1 -> settings.sim1Label.take(10)
@@ -143,7 +176,24 @@ fun MessagesScreen(
             }
         }
 
+        if (!isDefaultSmsApp) {
+            DefaultSmsPromptBanner(
+                onSetDefault = onRequestDefaultSms,
+                modifier = Modifier.padding(bottom = 8.dp),
+            )
+        }
+
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 6.dp)) {
+            if (isDefaultSmsApp || smsThreads.isNotEmpty()) {
+                item {
+                    FilterChip(
+                        selected = mode == 3,
+                        onClick = { mode = 3 },
+                        label = { Text("صندوق الوارد (${smsThreads.size})") },
+                        modifier = Modifier.testTag("messages_tab_inbox"),
+                    )
+                }
+            }
             item {
                 FilterChip(
                     selected = mode == 0,
@@ -171,6 +221,28 @@ fun MessagesScreen(
         }
 
         when (mode) {
+            3 -> {
+                if (smsThreads.isEmpty()) {
+                    EmptyCallsIllustration(
+                        title = "لا توجد رسائل نصية بعد",
+                        subtitle = if (isDefaultSmsApp) "ستظهر رسائلك الواردة والصادرة هنا مباشرة." else "فعّل تطبيق الهاتف كتطبيق الرسائل الافتراضي لقراءة الرسائل هنا.",
+                        actionLabel = "إنشاء رسالة جديدة",
+                        onAction = { mode = 1 },
+                        modifier = Modifier.weight(1f),
+                    )
+                } else {
+                    SmsInboxThreadsList(
+                        modifier = Modifier.weight(1f),
+                        threads = smsThreads,
+                        contacts = contacts,
+                        showAvatars = settings.showAvatars,
+                        avatarDp = avatarDp,
+                        cardCorner = cardCorner,
+                        onOpenThread = { onOpenThread(it) },
+                    )
+                }
+            }
+
             0 -> {
                 OutlinedTextField(
                     value = query,
@@ -212,23 +284,26 @@ fun MessagesScreen(
                                     modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
                                 )
                             }
-                            items(recentNumbers, key = { "rec_${it.second}" }) { (name, num, ts) ->
+                            items(recentNumbers, key = { "rec_${it.second}" }) { (name, num, meta) ->
                                 MessageRecipientCard(
                                     displayName = name,
                                     number = num,
-                                    subtitle = ArabicPhoneUtils.formatRelativeTime(ts),
-                                    photoUri = null,
+                                    subtitle = ArabicPhoneUtils.formatRelativeTime(meta.first),
+                                    photoUri = meta.second,
                                     showAvatars = settings.showAvatars,
                                     showNumber = settings.showNumbersInList || name == num,
                                     avatarSizeDp = avatarDp,
                                     rowVertDp = rowVert,
                                     cardCornerDp = cardCorner,
-                                    onSms = { onSendSms(num, draftBody, settings.defaultSmsSim) },
+                                    onSms = {
+                                        if (isDefaultSmsApp) onOpenThread(num)
+                                        else onSendSms(num, draftBody, settings.defaultSmsSim)
+                                    },
                                     onWhatsApp = { onOpenWhatsApp(num, draftBody, false) },
                                     onTelegram = { onOpenTelegram(num) },
                                     onSelectForCompose = {
-                                        draftNumber = num
-                                        mode = 1
+                                        if (isDefaultSmsApp) onOpenThread(num)
+                                        else { draftNumber = num; mode = 1 }
                                     },
                                 )
                             }
@@ -254,12 +329,15 @@ fun MessagesScreen(
                                     avatarSizeDp = avatarDp,
                                     rowVertDp = rowVert,
                                     cardCornerDp = cardCorner,
-                                    onSms = { onSendSms(contact.primaryNumber, draftBody, settings.defaultSmsSim) },
+                                    onSms = {
+                                        if (isDefaultSmsApp) onOpenThread(contact.primaryNumber)
+                                        else onSendSms(contact.primaryNumber, draftBody, settings.defaultSmsSim)
+                                    },
                                     onWhatsApp = { onOpenWhatsApp(contact.primaryNumber, draftBody, false) },
                                     onTelegram = { onOpenTelegram(contact.primaryNumber) },
                                     onSelectForCompose = {
-                                        draftNumber = contact.primaryNumber
-                                        mode = 1
+                                        if (isDefaultSmsApp) onOpenThread(contact.primaryNumber)
+                                        else { draftNumber = contact.primaryNumber; mode = 1 }
                                     },
                                 )
                             }

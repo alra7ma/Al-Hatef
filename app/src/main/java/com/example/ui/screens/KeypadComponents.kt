@@ -4,6 +4,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,7 +23,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.ContentPaste
-import androidx.compose.material.icons.filled.SimCard
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -34,11 +34,15 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -51,10 +55,12 @@ import com.example.data.model.KeypadLettersMode
 import com.example.data.model.KeypadStyle
 import com.example.data.model.SimInfo
 import com.example.ui.components.LtrPhoneText
+import com.example.ui.components.simColorFor
+import com.example.ui.components.simIconFor
 import com.example.ui.theme.SalmonDeep
 import com.example.ui.theme.SalmonPrimary
-import com.example.ui.theme.SimOneColor
-import com.example.ui.theme.SimTwoColor
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 internal data class KeypadKey(
     val digit: Char,
@@ -62,21 +68,22 @@ internal data class KeypadKey(
     val lettersAr: String,
 )
 
+// Exact classic Nokia 1110 / Nokia 1280 Arabic keypad mapping
 internal val KEYPAD_ROWS = listOf(
     listOf(
         KeypadKey('1', "بريد", "بريد"),
-        KeypadKey('2', "ABC", "أ ب ت ث ة"),
-        KeypadKey('3', "DEF", "ج ح خ د ذ"),
+        KeypadKey('2', "ABC", "أ ب ت ث"),
+        KeypadKey('3', "DEF", "ج ح خ"),
     ),
     listOf(
-        KeypadKey('4', "GHI", "ر ز س ش"),
-        KeypadKey('5', "JKL", "ص ض ط ظ"),
-        KeypadKey('6', "MNO", "ع غ ف ق"),
+        KeypadKey('4', "GHI", "د ذ ر ز"),
+        KeypadKey('5', "JKL", "س ش ص"),
+        KeypadKey('6', "MNO", "ض ط ظ"),
     ),
     listOf(
-        KeypadKey('7', "PQRS", "ك ل م ن"),
-        KeypadKey('8', "TUV", "ه و ؤ"),
-        KeypadKey('9', "WXYZ", "ي ى ئ"),
+        KeypadKey('7', "PQRS", "ع غ ف"),
+        KeypadKey('8', "TUV", "ق ك ل"),
+        KeypadKey('9', "WXYZ", "م ن ه و ي"),
     ),
     listOf(
         KeypadKey('*', "", ""),
@@ -100,37 +107,132 @@ internal fun KeypadClipboardBanner(
             onDismiss()
         },
     ) {
-        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Icon(Icons.Default.ContentPaste, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(Icons.Default.ContentPaste, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        if (allClips.size > 1) "${allClips.size} أرقام منسوخة في الحافظة" else "رقم منسوخ في الحافظة",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold,
+                        if (allClips.size > 1) "تم اكتشاف ${allClips.size} أرقام في الحافظة" else "لصق الرقم من الحافظة",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
                     )
-                    if (allClips.size == 1) {
-                        LtrPhoneText(allClips[0], color = MaterialTheme.colorScheme.onPrimaryContainer)
-                    }
+                    if (allClips.size == 1) LtrPhoneText(allClips.first(), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
                 }
                 IconButton(onClick = onDismiss) {
                     Icon(Icons.Outlined.Close, contentDescription = "إغلاق", modifier = Modifier.size(18.dp))
                 }
             }
             if (allClips.size > 1) {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    items(allClips, key = { it }) { clipNum ->
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 6.dp)) {
+                    items(allClips) { num ->
                         FilterChip(
                             selected = false,
-                            onClick = {
-                                onSelect(clipNum)
-                                onDismiss()
-                            },
-                            label = { LtrPhoneText(clipNum) },
+                            onClick = { onSelect(num); onDismiss() },
+                            label = { LtrPhoneText(num, style = MaterialTheme.typography.labelSmall) },
                         )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun KeypadSimSelectorRow(
+    sims: List<SimInfo>,
+    activeSim: Int,
+    settings: AppSettings,
+    onSelect: (Int) -> Unit,
+) {
+    if (sims.size < 2 && settings.defaultSim == 0) return
+    val sim1Color = simColorFor(settings.sim1ColorHex, 1)
+    val sim2Color = simColorFor(settings.sim2ColorHex, 2)
+    val sim1Icon = simIconFor(settings.sim1IconName)
+    val sim2Icon = simIconFor(settings.sim2IconName)
+
+    val alignment = when (settings.simButtonsAlign) {
+        "RIGHT" -> Arrangement.Start
+        "LEFT" -> Arrangement.End
+        else -> Arrangement.Center
+    }
+    val orderedSlots = if (settings.simButtonsSwapped) listOf(2, 1) else listOf(1, 2)
+
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+        horizontalArrangement = alignment,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        orderedSlots.forEachIndexed { idx, slot ->
+            if (idx > 0) Spacer(Modifier.width(10.dp))
+            val color = if (slot == 1) sim1Color else sim2Color
+            val icon = if (slot == 1) sim1Icon else sim2Icon
+            val label = if (slot == 1) settings.sim1Label else settings.sim2Label
+            FilterChip(
+                selected = activeSim == slot,
+                onClick = { onSelect(slot) },
+                leadingIcon = { Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp), tint = color) },
+                label = { Text(label, color = if (activeSim == slot) color else MaterialTheme.colorScheme.onSurface) },
+                modifier = Modifier.testTag("sim_btn_$slot"),
+            )
+        }
+    }
+}
+
+@Composable
+internal fun KeypadGridSection(
+    settings: AppSettings,
+    speedDial: List<SpeedDialEntity>,
+    onAppend: (Char) -> Unit,
+    onReplaceInput: (String) -> Unit,
+    onCall: (String) -> Unit,
+    onHashTwoSecLongPress: () -> Unit = {},
+) {
+    val speedPage1 = speedDial.filter { it.page == 1 }.associateBy { it.slot }
+    val widthModifier = if (settings.oneHandedMode) Modifier.fillMaxWidth(0.84f) else Modifier.fillMaxWidth()
+    val horizontalAlign = when {
+        settings.oneHandedMode && settings.oneHandedRight -> Alignment.End
+        settings.oneHandedMode && !settings.oneHandedRight -> Alignment.Start
+        else -> Alignment.CenterHorizontally
+    }
+    val keyHeight = when {
+        settings.elderlyMode -> (settings.keypadButtonHeightDp + 10).coerceIn(48, 100).dp
+        settings.driverMode -> (settings.keypadButtonHeightDp + 14).coerceIn(48, 104).dp
+        else -> settings.keypadButtonHeightDp.coerceIn(44, 96).dp
+    }
+    val rowGap = settings.keypadRowSpacingDp.coerceIn(4, 24).dp
+
+    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = if (horizontalAlign == Alignment.End) Alignment.CenterEnd else if (horizontalAlign == Alignment.Start) Alignment.CenterStart else Alignment.Center) {
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+            Column(
+                modifier = widthModifier.widthIn(max = 420.dp),
+                verticalArrangement = Arrangement.spacedBy(rowGap),
+            ) {
+                KEYPAD_ROWS.forEach { row ->
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        row.forEach { key ->
+                            val sdSlot = if (key.digit in '1'..'9') speedPage1[key.digit - '0'] else null
+                            DialKeyButton(
+                                key = key,
+                                style = settings.keypadStyle,
+                                lettersMode = settings.keypadLettersMode,
+                                digitSizeSp = if (settings.elderlyMode) settings.keypadDigitSizeSp + 4 else settings.keypadDigitSizeSp,
+                                letterSizeSp = settings.keypadLetterSizeSp,
+                                cornerRadiusDp = settings.keypadCornerRadiusDp,
+                                hasSpeedDial = sdSlot != null,
+                                speedLabel = sdSlot?.label.orEmpty(),
+                                modifier = Modifier.weight(1f).height(keyHeight),
+                                onClick = { onAppend(key.digit) },
+                                onLongClick = {
+                                    when {
+                                        key.digit == '0' -> onAppend('+')
+                                        key.digit == '*' -> onAppend(',')
+                                        sdSlot != null -> onCall(sdSlot.phoneNumber)
+                                        key.digit == '1' && settings.voicemailSim1.isNotBlank() -> onCall(settings.voicemailSim1)
+                                    }
+                                },
+                                onTwoSecHold = if (key.digit == '#' && settings.prayerModeOnHashLongPress) onHashTwoSecLongPress else null,
+                            )
+                        }
                     }
                 }
             }
@@ -140,197 +242,141 @@ internal fun KeypadClipboardBanner(
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun KeypadDigitsGrid(
-    keypadWidthModifier: Modifier,
-    speedMap: Map<Int, SpeedDialEntity>,
-    settings: AppSettings,
-    onAppend: (Char) -> Unit,
-    onCall: (String, Int) -> Unit,
+internal fun DialKeyButton(
+    key: KeypadKey,
+    style: KeypadStyle,
+    lettersMode: KeypadLettersMode,
+    digitSizeSp: Int,
+    letterSizeSp: Int,
+    cornerRadiusDp: Int,
+    hasSpeedDial: Boolean,
+    speedLabel: String,
+    modifier: Modifier,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    onTwoSecHold: (() -> Unit)? = null,
 ) {
-    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-        Column(
-            modifier = keypadWidthModifier.widthIn(max = 420.dp),
-            verticalArrangement = Arrangement.spacedBy(
-                if (settings.compactDensity) (settings.keypadRowSpacingDp - 4).coerceAtLeast(4).dp else settings.keypadRowSpacingDp.dp
-            ),
-        ) {
-            KEYPAD_ROWS.forEach { row ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                ) {
-                    row.forEach { key ->
-                        val sd = if (key.digit in '1'..'9') speedMap[key.digit.digitToInt()] else null
-                        val keyShape = when (settings.keypadStyle) {
-                            KeypadStyle.CIRCLE -> CircleShape
-                            KeypadStyle.ROUNDED -> RoundedCornerShape(settings.keypadCornerRadiusDp.coerceIn(6, 48).dp)
-                            KeypadStyle.MINIMAL -> RoundedCornerShape(12.dp)
+    val shape = when (style) {
+        KeypadStyle.CIRCLE -> RoundedCornerShape(cornerRadiusDp.coerceIn(10, 50).dp)
+        KeypadStyle.ROUNDED -> RoundedCornerShape(cornerRadiusDp.coerceIn(8, 28).dp)
+        KeypadStyle.MINIMAL -> RoundedCornerShape(14.dp)
+    }
+    val bgColor = when (style) {
+        KeypadStyle.MINIMAL -> Color.Transparent
+        else -> MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.78f)
+    }
+    val scope = rememberCoroutineScope()
+    val haptic = LocalHapticFeedback.current
+
+    val subText = when {
+        hasSpeedDial -> speedLabel.take(6)
+        key.digit == '0' -> "+"
+        key.digit == '1' && lettersMode != KeypadLettersMode.NONE -> key.lettersAr
+        lettersMode == KeypadLettersMode.NONE -> ""
+        lettersMode == KeypadLettersMode.ARABIC -> key.lettersAr
+        lettersMode == KeypadLettersMode.ENGLISH -> key.lettersEn
+        lettersMode == KeypadLettersMode.BOTH -> when {
+            key.lettersAr.isBlank() -> key.lettersEn
+            key.lettersEn.isBlank() -> key.lettersAr
+            else -> "${key.lettersEn} • ${key.lettersAr}"
+        }
+        else -> key.lettersAr
+    }
+
+    val gestureMod = if (onTwoSecHold != null) {
+        modifier
+            .clip(shape)
+            .background(bgColor)
+            .pointerInput(Unit) {
+                detectTapGestures(
+                    onTap = { onClick() },
+                    onPress = {
+                        val holdJob = scope.launch {
+                            delay(2000L)
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            onTwoSecHold()
                         }
-                        val bg = when (settings.keypadStyle) {
-                            KeypadStyle.MINIMAL -> Color.Transparent
-                            else -> MaterialTheme.colorScheme.surfaceContainerLow
-                        }
-                        val baseH = settings.keypadButtonHeightDp.coerceIn(48, 96)
-                        val btnH = when {
-                            settings.elderlyMode -> (baseH + 8).coerceAtMost(96).dp
-                            settings.compactDensity -> (baseH - 8).coerceAtLeast(48).dp
-                            else -> baseH.dp
-                        }
-                        val digitSp = if (settings.elderlyMode) (settings.keypadDigitSizeSp + 4).coerceAtMost(40).sp else settings.keypadDigitSizeSp.coerceIn(18, 38).sp
-                        val letterSp = settings.keypadLetterSizeSp.coerceIn(8, 16).sp
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .padding(horizontal = 6.dp)
-                                .height(btnH)
-                                .clip(keyShape)
-                                .background(bg)
-                                .combinedClickable(
-                                    onClick = { onAppend(key.digit) },
-                                    onLongClick = {
-                                        when {
-                                            key.digit == '0' -> onAppend('+')
-                                            key.digit == '1' && settings.voicemailSim1.isNotBlank() -> onCall(settings.voicemailSim1, 1)
-                                            sd != null -> onCall(sd.phoneNumber, settings.defaultSim)
-                                        }
-                                    },
-                                )
-                                .testTag("keypad_btn_${key.digit}"),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(
-                                    text = key.digit.toString(),
-                                    fontSize = digitSp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    lineHeight = digitSp,
-                                )
-                                if (sd != null) {
-                                    Text(
-                                        text = sd.label.take(7),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.primary,
-                                        fontSize = letterSp,
-                                        maxLines = 1,
-                                    )
-                                } else if (key.digit == '0') {
-                                    if (settings.keypadLettersMode != KeypadLettersMode.NONE) {
-                                        Text(
-                                            text = "+",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            fontSize = letterSp,
-                                        )
-                                    }
-                                } else if (key.digit == '1') {
-                                    if (settings.keypadLettersMode != KeypadLettersMode.NONE) {
-                                        Text(
-                                            text = "بريد",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            fontSize = letterSp,
-                                            maxLines = 1,
-                                        )
-                                    }
-                                } else if (key.lettersAr.isNotEmpty() || key.lettersEn.isNotEmpty()) {
-                                    when (settings.keypadLettersMode) {
-                                        KeypadLettersMode.ARABIC -> Text(
-                                            text = key.lettersAr,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            fontSize = (letterSp.value - 0.5f).coerceAtLeast(8f).sp,
-                                            maxLines = 1,
-                                        )
-                                        KeypadLettersMode.ENGLISH -> Text(
-                                            text = key.lettersEn,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            fontSize = letterSp,
-                                            maxLines = 1,
-                                        )
-                                        KeypadLettersMode.BOTH -> {
-                                            Text(
-                                                text = key.lettersEn,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                fontSize = (letterSp.value - 1f).coerceAtLeast(7.5f).sp,
-                                                lineHeight = (letterSp.value + 1f).sp,
-                                                maxLines = 1,
-                                            )
-                                            Text(
-                                                text = key.lettersAr,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.85f),
-                                                fontSize = (letterSp.value - 1.5f).coerceAtLeast(7f).sp,
-                                                lineHeight = (letterSp.value + 1f).sp,
-                                                maxLines = 1,
-                                            )
-                                        }
-                                        KeypadLettersMode.NONE -> Unit
-                                    }
-                                }
-                            }
+                        try {
+                            awaitRelease()
+                        } finally {
+                            holdJob.cancel()
                         }
                     }
-                }
+                )
+            }
+    } else {
+        modifier
+            .clip(shape)
+            .background(bgColor)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+    }
+
+    Box(
+        modifier = gestureMod.testTag("key_${key.digit}"),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                text = key.digit.toString(),
+                fontSize = digitSizeSp.coerceIn(18, 42).sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            if (subText.isNotEmpty()) {
+                Text(
+                    text = subText,
+                    fontSize = (if (lettersMode == KeypadLettersMode.BOTH) (letterSizeSp - 1).coerceAtLeast(7) else letterSizeSp).coerceIn(7, 15).sp,
+                    maxLines = 1,
+                    color = if (hasSpeedDial) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
     }
 }
 
 @Composable
-internal fun KeypadCallActionRow(
-    keypadWidthModifier: Modifier,
-    input: String,
-    sims: List<SimInfo>,
-    settings: AppSettings,
-    onCall: (String, Int) -> Unit,
+internal fun KeypadCallActionButton(
+    hasInput: Boolean,
+    lastCallNumber: String,
+    heightDp: Int = 60,
+    widthPercent: Float = 0.50f,
+    activeSim: Int = 0,
+    settings: AppSettings = AppSettings(),
+    onClick: () -> Unit,
 ) {
-    val callHeight = settings.callButtonHeightDp.coerceIn(48, 84).dp
-    val callWidthFrac = settings.callButtonWidthPercent.coerceIn(0.32f, 0.92f)
-    Row(
-        modifier = keypadWidthModifier.widthIn(max = 420.dp).padding(bottom = 6.dp),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (sims.size >= 2) {
-            Button(
-                onClick = { onCall(input, 1) },
-                modifier = Modifier.weight(1f).height(callHeight).padding(horizontal = 4.dp).testTag("call_sim1_button"),
-                shape = RoundedCornerShape(30.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = SimOneColor),
-            ) {
-                Icon(Icons.Default.SimCard, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(settings.sim1Label.take(10), fontWeight = FontWeight.Bold)
-            }
-            Button(
-                onClick = { onCall(input, 2) },
-                modifier = Modifier.weight(1f).height(callHeight).padding(horizontal = 4.dp).testTag("call_sim2_button"),
-                shape = RoundedCornerShape(30.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = SimTwoColor),
-            ) {
-                Icon(Icons.Default.SimCard, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(settings.sim2Label.take(10), fontWeight = FontWeight.Bold)
-            }
-        } else {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth(callWidthFrac)
-                    .height(callHeight)
-                    .clip(RoundedCornerShape(32.dp))
-                    .background(Brush.linearGradient(listOf(SalmonPrimary, SalmonDeep)))
-                    .clickable { onCall(input, 1) }
-                    .testTag("call_primary_button"),
-                contentAlignment = Alignment.Center,
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(Icons.Default.Call, contentDescription = "اتصال", tint = Color.White, modifier = Modifier.size(26.dp))
-                    Text("اتصال", color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                }
-            }
+    val btnBrush = when (activeSim) {
+        1 -> {
+            val c = simColorFor(settings.sim1ColorHex, 1)
+            Brush.horizontalGradient(listOf(c, c.copy(alpha = 0.85f)))
         }
+        2 -> {
+            val c = simColorFor(settings.sim2ColorHex, 2)
+            Brush.horizontalGradient(listOf(c, c.copy(alpha = 0.85f)))
+        }
+        else -> Brush.horizontalGradient(listOf(SalmonPrimary, SalmonDeep))
+    }
+    val btnIcon = when (activeSim) {
+        1 -> simIconFor(settings.sim1IconName)
+        2 -> simIconFor(settings.sim2IconName)
+        else -> Icons.Default.Call
+    }
+    Button(
+        onClick = onClick,
+        shape = CircleShape,
+        colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
+        modifier = Modifier
+            .fillMaxWidth(widthPercent.coerceIn(0.32f, 0.90f))
+            .height(heightDp.coerceIn(48, 84).dp)
+            .background(btnBrush, CircleShape)
+            .testTag("dial_call_button"),
+    ) {
+        Icon(btnIcon, contentDescription = "اتصال", tint = Color.White, modifier = Modifier.size(26.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text = if (hasInput || lastCallNumber.isBlank()) "اتصال" else "آخر رقم",
+            color = Color.White,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+        )
     }
 }

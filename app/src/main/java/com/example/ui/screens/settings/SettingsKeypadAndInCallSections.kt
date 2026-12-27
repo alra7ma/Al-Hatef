@@ -34,9 +34,11 @@ internal fun SettingsKeypadCustomizerCard(
 ) {
     SettingsSectionCard(
         title = "تخصيص لوحة الأرقام والبحث T9",
-        subtitle = "تحكم في لغة الحروف تحت الأرقام، أحجام الأزرار والخطوط، والأيقونات الظاهرة.",
+        subtitle = "حروف نوكيا 1110/1280 العربية الدقيقة، تحكم كامل مع معاينة حية داخل إطار الهاتف.",
         cornerDp = cornerDp,
     ) {
+        LiveKeypadPreview(settings)
+        LiveT9SearchPreview(settings)
         Text("الحروف تحت الأرقام:", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             items(KeypadLettersMode.entries) { mode ->
@@ -139,6 +141,7 @@ internal fun SettingsInCallCustomizerCard(
         subtitle = "تحكم في شكل وأحجام كل عنصر داخل صفحة المكالمة وعاينها مباشرة.",
         cornerDp = cornerDp,
     ) {
+        LiveInCallPreview(settings)
         Text("نمط خلفية المكالمة:", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             items(bgOptions) { (key, label) ->

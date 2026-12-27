@@ -26,9 +26,8 @@ import androidx.compose.material.icons.automirrored.filled.Backspace
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.PersonAdd
-import androidx.compose.material.icons.filled.SimCard
 import androidx.compose.material.icons.filled.SwapHoriz
-import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material.icons.outlined.Sms
 import androidx.compose.material.icons.outlined.Tag
 import androidx.compose.material3.AlertDialog
@@ -46,14 +45,14 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -65,17 +64,13 @@ import androidx.compose.ui.unit.sp
 import com.example.data.local.SpeedDialEntity
 import com.example.data.model.AppSettings
 import com.example.data.model.ContactEntry
-import com.example.data.model.KeypadStyle
 import com.example.data.model.SimInfo
+import com.example.system.PrayerModeHelper
 import com.example.ui.components.ContactAvatar
+import com.example.ui.components.CopyableText
+import com.example.ui.components.DefaultDialerPromptBanner
 import com.example.ui.components.LtrPhoneText
 import com.example.ui.components.WhatsAppBrandIcon
-import com.example.ui.theme.CallIncomingGreen
-import com.example.ui.theme.SalmonDeep
-import com.example.ui.theme.SalmonPrimary
-import com.example.ui.theme.SimOneColor
-import com.example.ui.theme.SimTwoColor
-import com.example.ui.theme.WhatsAppGreen
 import com.example.util.ArabicPhoneUtils
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -88,6 +83,10 @@ fun KeypadScreen(
     speedDial: List<SpeedDialEntity>,
     sims: List<SimInfo>,
     settings: AppSettings,
+    isDefaultDialer: Boolean = true,
+    onRequestDialerRole: () -> Unit = {},
+    onActivatePrayerMode: (Int) -> Unit = {},
+    onRestorePrayerMode: () -> Unit = {},
     onAppend: (Char) -> Unit,
     onDelete: () -> Unit,
     onClear: () -> Unit,
@@ -102,13 +101,17 @@ fun KeypadScreen(
     onCopy: (String) -> Unit,
     onOpenUssd: () -> Unit,
 ) {
+    val context = LocalContext.current
     var showAddDialog by remember { mutableStateOf(false) }
+    var showPrayerDialog by remember { mutableStateOf(false) }
+    var prayerBannerTick by remember { mutableIntStateOf(0) }
     var newName by remember { mutableStateOf("") }
+    var activeSim by remember(settings.defaultSim) { mutableIntStateOf(settings.defaultSim) }
     val country = remember(input) { ArabicPhoneUtils.detectCountry(input) }
     val carrier = remember(input) { ArabicPhoneUtils.detectCarrierHint(input) }
-    val speedMap = remember(speedDial) { speedDial.filter { it.page == 1 }.associateBy { it.slot } }
+    val prayerActive = remember(prayerBannerTick) { PrayerModeHelper.isActive(context) }
+    val prayerRemMin = remember(prayerBannerTick, prayerActive) { PrayerModeHelper.remainingMinutes(context) }
 
-    val keypadWidthModifier = if (settings.oneHandedMode) Modifier.fillMaxWidth(0.84f) else Modifier.fillMaxWidth()
     val horizontalAlign = when {
         settings.oneHandedMode && settings.oneHandedRight -> Alignment.End
         settings.oneHandedMode && !settings.oneHandedRight -> Alignment.Start
@@ -130,6 +133,48 @@ fun KeypadScreen(
             ) {
                 IconButton(onClick = onOpenUssd, modifier = Modifier.testTag("open_ussd_button")) {
                     Icon(Icons.Outlined.Tag, contentDescription = "رموز USSD", tint = MaterialTheme.colorScheme.primary)
+                }
+            }
+        }
+
+        if (!isDefaultDialer && input.isEmpty()) {
+            DefaultDialerPromptBanner(
+                onSetDefault = onRequestDialerRole,
+                modifier = Modifier.padding(bottom = 4.dp),
+            )
+        }
+
+        AnimatedVisibility(visible = prayerActive) {
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.tertiaryContainer,
+                modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(
+                        Icons.Outlined.NotificationsOff,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Text(
+                        "وضع الصلاة مفعّل • متبقي $prayerRemMin د",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onTertiaryContainer,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(
+                        onClick = {
+                            onRestorePrayerMode()
+                            prayerBannerTick++
+                        },
+                    ) {
+                        Text("إلغاء وإعادة الصوت", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                    }
                 }
             }
         }
@@ -165,12 +210,12 @@ fun KeypadScreen(
                             ) {
                                 ContactAvatar(contact.displayName, contact.photoUri, size = 40.dp, isStarred = contact.isStarred, tag = contact.customTag)
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(contact.displayName, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    CopyableText(contact.displayName, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     val hint = contact.organization.ifBlank { contact.customTag }
                                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                                         LtrPhoneText(contact.primaryNumber, style = MaterialTheme.typography.bodySmall)
                                         if (hint.isNotBlank()) {
-                                            Text("• $hint", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            CopyableText("• $hint", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         }
                                     }
                                 }
@@ -315,22 +360,81 @@ fun KeypadScreen(
             }
         }
 
-        KeypadDigitsGrid(
-            keypadWidthModifier = keypadWidthModifier,
-            speedMap = speedMap,
+        KeypadSimSelectorRow(
+            sims = sims,
+            activeSim = activeSim,
             settings = settings,
-            onAppend = onAppend,
-            onCall = onCall,
+            onSelect = { activeSim = it },
         )
 
-        Spacer(Modifier.height(14.dp))
-
-        KeypadCallActionRow(
-            keypadWidthModifier = keypadWidthModifier,
-            input = input,
-            sims = sims,
+        KeypadGridSection(
             settings = settings,
-            onCall = onCall,
+            speedDial = speedDial,
+            onAppend = onAppend,
+            onReplaceInput = onReplaceInput,
+            onCall = { num -> onCall(num, activeSim) },
+            onHashTwoSecLongPress = {
+                if (prayerActive) {
+                    onRestorePrayerMode()
+                    prayerBannerTick++
+                } else if (settings.prayerModeDurationMin <= 0) {
+                    showPrayerDialog = true
+                } else {
+                    onActivatePrayerMode(settings.prayerModeDurationMin)
+                    prayerBannerTick++
+                }
+            },
+        )
+
+        Spacer(Modifier.height(12.dp))
+
+        KeypadCallActionButton(
+            hasInput = input.isNotBlank(),
+            lastCallNumber = settings.lastCallNumber,
+            heightDp = settings.callButtonHeightDp,
+            widthPercent = settings.callButtonWidthPercent,
+            activeSim = activeSim,
+            settings = settings,
+            onClick = {
+                val target = input.ifBlank { settings.lastCallNumber }
+                if (target.isNotBlank()) {
+                    if (input.isBlank()) onReplaceInput(target)
+                    else onCall(target, activeSim)
+                }
+            },
+        )
+    }
+
+    if (showPrayerDialog) {
+        val durations = listOf(15, 20, 30, 45, 60, 90)
+        AlertDialog(
+            onDismissRequest = { showPrayerDialog = false },
+            title = { Text("تفعيل وضع الصلاة (صامت مؤقت)") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("اختر مدة كتم الصوت قبل إعادته تلقائياً:", style = MaterialTheme.typography.bodySmall)
+                    durations.chunked(3).forEach { rowItems ->
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            rowItems.forEach { mins ->
+                                OutlinedButton(
+                                    onClick = {
+                                        onActivatePrayerMode(mins)
+                                        prayerBannerTick++
+                                        showPrayerDialog = false
+                                    },
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    Text("$mins د", maxLines = 1)
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = { showPrayerDialog = false }) { Text("إلغاء") }
+            },
         )
     }
 

@@ -1,5 +1,6 @@
 package com.example.system
 
+import android.annotation.SuppressLint
 import android.app.AlarmManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -45,7 +46,10 @@ object CallReminderScheduler {
         } else true
         runCatching {
             if (canExact) {
-                alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pendingIntent)
+                // Guarded above by AlarmManager.canScheduleExactAlarms() on API 31+.
+                @SuppressLint("MissingPermission")
+                fun scheduleExact() = alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pendingIntent)
+                scheduleExact()
             } else {
                 alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pendingIntent)
             }

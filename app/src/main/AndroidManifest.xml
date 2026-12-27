@@ -12,6 +12,11 @@
     <uses-permission android:name="android.permission.WRITE_CALL_LOG" />
     <uses-permission android:name="android.permission.READ_CONTACTS" />
     <uses-permission android:name="android.permission.WRITE_CONTACTS" />
+    <!-- Default SMS Role Permissions (only active when user enables default SMS app) -->
+    <uses-permission android:name="android.permission.READ_SMS" />
+    <uses-permission android:name="android.permission.SEND_SMS" />
+    <uses-permission android:name="android.permission.RECEIVE_SMS" />
+    <uses-permission android:name="android.permission.RECEIVE_MMS" />
 
     <!-- Hardware & Utilities -->
     <uses-permission android:name="android.permission.VIBRATE" />
@@ -60,7 +65,6 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
-            android:label="@string/app_name"
             android:launchMode="singleTop"
             android:windowSoftInputMode="adjustResize"
             android:theme="@style/Theme.MyApplication">
@@ -90,6 +94,17 @@
                 <action android:name="android.intent.action.PROCESS_TEXT" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />
+            </intent-filter>
+            <!-- Required for Default SMS Role -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SENDTO" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="sms" />
+                <data android:scheme="smsto" />
+                <data android:scheme="mms" />
+                <data android:scheme="mmsto" />
             </intent-filter>
         </activity>
 
@@ -156,6 +171,61 @@
                 <action android:name="com.example.ACTION_FIRE_CALL_REMINDER" />
             </intent-filter>
         </receiver>
+
+        <!-- Prayer Mode (Temporary Silent) Auto-Restore Receiver -->
+        <receiver
+            android:name=".system.PrayerModeRestoreReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.example.ACTION_RESTORE_PRAYER_MODE" />
+            </intent-filter>
+        </receiver>
+
+        <!-- In-Call Shade Notification Action Receiver -->
+        <receiver
+            android:name=".call.CallNotificationActionReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.example.ACTION_CALL_ANSWER" />
+                <action android:name="com.example.ACTION_CALL_HANGUP" />
+                <action android:name="com.example.ACTION_CALL_MUTE" />
+                <action android:name="com.example.ACTION_CALL_SPEAKER" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Default SMS Role Required Components -->
+        <receiver
+            android:name=".system.SmsDeliverReceiver"
+            android:exported="true"
+            android:permission="android.permission.BROADCAST_SMS">
+            <intent-filter>
+                <action android:name="android.provider.Telephony.SMS_DELIVER" />
+            </intent-filter>
+        </receiver>
+
+        <receiver
+            android:name=".system.WapPushDeliverReceiver"
+            android:exported="true"
+            android:permission="android.permission.BROADCAST_WAP_PUSH">
+            <intent-filter>
+                <action android:name="android.provider.Telephony.WAP_PUSH_DELIVER" />
+                <data android:mimeType="application/vnd.wap.mms-message" />
+            </intent-filter>
+        </receiver>
+
+        <service
+            android:name=".system.HeadlessSmsSendService"
+            android:exported="true"
+            android:permission="android.permission.SEND_RESPOND_VIA_MESSAGE">
+            <intent-filter>
+                <action android:name="android.intent.action.RESPOND_VIA_MESSAGE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="sms" />
+                <data android:scheme="smsto" />
+                <data android:scheme="mms" />
+                <data android:scheme="mmsto" />
+            </intent-filter>
+        </service>
 
     </application>
 

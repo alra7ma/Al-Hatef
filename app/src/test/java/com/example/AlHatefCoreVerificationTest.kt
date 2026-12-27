@@ -260,15 +260,85 @@ class AlHatefCoreVerificationTest {
     }
 
     @Test
-    fun `arabic and english T9 handle hamza, word initials, and spaced digits`() {
-        assertEquals("4242", ArabicPhoneUtils.toT9("سارة"))
+    fun `arabic and english T9 follow exact Nokia 1110 and 1280 layout`() {
+        // Nokia 1110 / 1280 Arabic mapping:
+        // 2: أ ب ت ث | 3: ج ح خ | 4: د ذ ر ز | 5: س ش ص | 6: ض ط ظ | 7: ع غ ف | 8: ق ك ل | 9: م ن ه و ي
+        assertEquals("5242", ArabicPhoneUtils.toT9("سارة"))
         assertEquals("2", ArabicPhoneUtils.toT9("ء"))
-        assertTrue(ArabicPhoneUtils.matchesQuery("4248", "سارة محمود", "01012345678"))
-        assertTrue(ArabicPhoneUtils.matchesQuery("26", "أحمد علي", "01012345678"))
+        assertEquals("2222", ArabicPhoneUtils.toT9("أبتث"))
+        assertEquals("333", ArabicPhoneUtils.toT9("جحخ"))
+        assertEquals("4444", ArabicPhoneUtils.toT9("دذرز"))
+        assertEquals("555", ArabicPhoneUtils.toT9("سشص"))
+        assertEquals("666", ArabicPhoneUtils.toT9("ضطظ"))
+        assertEquals("777", ArabicPhoneUtils.toT9("عغف"))
+        assertEquals("888", ArabicPhoneUtils.toT9("قكل"))
+        assertEquals("99999", ArabicPhoneUtils.toT9("منهوي"))
+
+        assertTrue(ArabicPhoneUtils.matchesQuery("5249", "سارة محمود", "01012345678"))
+        assertTrue(ArabicPhoneUtils.matchesQuery("27", "أحمد علي", "01012345678"))
         assertTrue(ArabicPhoneUtils.matchesQuery("254", "Ali Hassan", "01012345678"))
         assertTrue(ArabicPhoneUtils.matchesQuery("6662", "Mona", "01012345678"))
-        assertTrue(ArabicPhoneUtils.matchesQuery("42-42", "سارة محمود", "01012345678"))
-        assertTrue(ArabicPhoneUtils.matchesQuery("23 4", "بدر سعيد", "01012345678"))
+        assertTrue(ArabicPhoneUtils.matchesQuery("52-42", "سارة محمود", "01012345678"))
+        assertTrue(ArabicPhoneUtils.matchesQuery("24 4", "بدر سعيد", "01012345678"))
+    }
+
+    @Test
+    fun `T9 search ranks contact with highest call count first`() {
+        val infrequent = ContactEntry(id = 1L, displayName = "سارة أحمد", primaryNumber = "01011111111", isStarred = true)
+        val frequent = ContactEntry(id = 2L, displayName = "سارة محمود", primaryNumber = "01022222222", isStarred = false)
+        val logs = List(15) {
+            CallLogEntry(id = it.toLong(), number = "01022222222", cachedName = null, direction = CallDirection.INCOMING, timestamp = 1700000000000L + it, durationSec = 30L, simSlot = 1)
+        } + listOf(
+            CallLogEntry(id = 99L, number = "01011111111", cachedName = null, direction = CallDirection.INCOMING, timestamp = 1700000000000L, durationSec = 30L, simSlot = 1)
+        )
+        val counts = com.example.ui.viewmodel.buildCallCountsBySuffix(logs)
+        val ranked = com.example.ui.viewmodel.matchKeypadContacts("5242", listOf(infrequent, frequent), counts)
+        assertEquals(2L, ranked.first().id)
+        assertEquals(1L, ranked[1].id)
+    }
+
+    @Test
+    fun `favorites pages default to 2 and support up to 10 renamed pages`() {
+        val defaults = AppSettings()
+        assertEquals(listOf("صفحة 1", "صفحة 2"), defaults.favoritePageNames())
+
+        val expanded = defaults.copy(
+            favoritePagesCount = 12,
+            favoritePageNamesCsv = "العائلة,العمل,العملاء,الطوارئ",
+        )
+        assertEquals(10, expanded.favoritePageNames().size)
+        assertEquals("العائلة", expanded.favoritePageNames()[0])
+        assertEquals("الطوارئ", expanded.favoritePageNames()[3])
+        assertEquals("صفحة 10", expanded.favoritePageNames()[9])
+    }
+
+    @Test
+    fun `settings JSON codec round-trips all key customizations`() {
+        val custom = AppSettings(
+            favoritePagesCount = 5,
+            favoritePageNamesCsv = "العائلة,العمل,أصدقاء,توصيل,طوارئ",
+            contactsShowNumber = false,
+            simButtonsSwapped = true,
+            simButtonsAlign = "LEFT",
+            sim1ColorHex = "#E53935",
+            sim2ColorHex = "#8E24AA",
+            sim1IconName = "WORK",
+            sim2IconName = "HOME",
+            prayerModeOnHashLongPress = true,
+            prayerModeDurationMin = 0,
+        )
+        val json = com.example.util.SettingsJsonCodec.encode(custom)
+        val decoded = com.example.util.SettingsJsonCodec.decode(json, AppSettings())
+        assertEquals(5, decoded.favoritePagesCount)
+        assertEquals("العائلة,العمل,أصدقاء,توصيل,طوارئ", decoded.favoritePageNamesCsv)
+        assertFalse(decoded.contactsShowNumber)
+        assertTrue(decoded.simButtonsSwapped)
+        assertEquals("LEFT", decoded.simButtonsAlign)
+        assertEquals("#E53935", decoded.sim1ColorHex)
+        assertEquals("#8E24AA", decoded.sim2ColorHex)
+        assertEquals("WORK", decoded.sim1IconName)
+        assertEquals("HOME", decoded.sim2IconName)
+        assertEquals(0, decoded.prayerModeDurationMin)
     }
 
     @Test
@@ -289,5 +359,49 @@ class AlHatefCoreVerificationTest {
 
         assertTrue(defaults.customTags().isNotEmpty())
         assertFalse(CallFilter.entries.any { it.name == "NEEDS_CALLBACK" })
+    }
+
+    @Test
+    fun `call log cap is 100000 and enrichment handles hidden and large logs cleanly`() {
+        assertEquals(100_000, com.example.data.repository.PhoneRepository.MAX_CALL_LOG_ENTRIES)
+
+        val contacts = listOf(
+            ContactEntry(id = 1L, displayName = "أحمد علي", primaryNumber = "01012345678"),
+            ContactEntry(id = 2L, displayName = "الطوارئ", primaryNumber = "122"),
+        )
+        val logs = List(10_000) { idx ->
+            CallLogEntry(
+                id = idx.toLong(),
+                number = when {
+                    idx % 5 == 0 -> "رقم مخفي"
+                    idx % 7 == 0 -> "122"
+                    else -> "+201012345678"
+                },
+                cachedName = null,
+                direction = if (idx % 3 == 0) CallDirection.MISSED else CallDirection.INCOMING,
+                timestamp = 1700000000000L + idx * 1000L,
+                durationSec = 45L,
+                simSlot = if (idx % 2 == 0) 1 else 2,
+            )
+        }
+        val enriched = com.example.ui.viewmodel.enrichCallLogs(logs, contacts, emptyList(), emptyList(), isDecoy = false)
+        assertEquals(10_000, enriched.size)
+        assertFalse(enriched[0].isSaved) // hidden number
+        assertTrue(enriched[1].isSaved)  // +201012345678 matched
+        assertEquals("أحمد علي", enriched[1].cachedName)
+        assertEquals("الطوارئ", enriched[7].cachedName)
+
+        val counts = com.example.ui.viewmodel.buildCallCountsBySuffix(enriched)
+        assertTrue((counts["1012345678".takeLast(9)] ?: 0) > 6000)
+
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val repo = com.example.data.repository.PhoneRepository(
+            context = context,
+            dao = Room.inMemoryDatabaseBuilder(context, AlHatefDatabase::class.java).build().also { it.close() }.dao(),
+            telecomHelper = com.example.util.TelecomHelper(context),
+        )
+        val stats = repo.computeStats(enriched, "+20")
+        assertEquals(10_000, stats.totalCalls)
+        assertEquals(450_000L, stats.totalDurationSec)
     }
 }
