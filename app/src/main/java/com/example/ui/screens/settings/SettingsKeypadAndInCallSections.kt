@@ -29,7 +29,7 @@ import com.example.data.model.KeypadStyle
 import kotlin.math.roundToInt
 
 @Composable
-private fun FloatingPreviewControlBar(
+internal fun FloatingPreviewControlBar(
     hasOverlayPerm: Boolean,
     isFloatingShowing: Boolean,
     onShowFloating: () -> Unit,
@@ -53,7 +53,7 @@ private fun FloatingPreviewControlBar(
         }
         if (isFloatingShowing) {
             Text(
-                text = "اسحب المعاينة يميناً ويساراً واستخدم +/- أو التكبير بالإصبع. تُغلق تلقائياً عند طي الإعدادات.",
+                text = "اسحب المعاينة بالإصبع وكبّرها أو صغّرها بالقرص بإصبعين. تُغلق تلقائياً عند طي الإعدادات.",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -90,7 +90,6 @@ internal fun SettingsKeypadCustomizerCard(
         )
         if (!isFloatingShowing) {
             LiveKeypadPreview(settings)
-            LiveT9SearchPreview(settings)
         }
         Text("الحروف تحت الأرقام:", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

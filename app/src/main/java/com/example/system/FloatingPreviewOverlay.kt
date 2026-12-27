@@ -12,45 +12,30 @@ import android.provider.Settings
 import android.view.Gravity
 import android.view.WindowManager
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentSize
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.DragIndicator
-import androidx.compose.material.icons.filled.Remove
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.ViewModelStore
@@ -62,9 +47,9 @@ import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.example.data.model.AppSettings
+import com.example.ui.screens.settings.LiveContactsPreview
 import com.example.ui.screens.settings.LiveInCallPreview
 import com.example.ui.screens.settings.LiveKeypadPreview
-import com.example.ui.screens.settings.LiveT9SearchPreview
 import com.example.ui.theme.AlHatefTheme
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -73,14 +58,13 @@ import kotlin.math.roundToInt
 
 enum class FloatingPreviewMode(val labelAr: String) {
     KEYPAD("أرقام"),
-    T9("T9"),
     INCALL("مكالمة"),
+    CONTACTS("أسماء"),
 }
 
 internal const val MIN_PREVIEW_SCALE = 0.55f
 internal const val MAX_PREVIEW_SCALE = 1.55f
 private const val DEFAULT_PREVIEW_SCALE = 0.92f
-private const val SCALE_STEP = 0.14f
 
 internal fun clampPreviewScale(scale: Float): Float =
     scale.coerceIn(MIN_PREVIEW_SCALE, MAX_PREVIEW_SCALE)
@@ -114,7 +98,6 @@ object FloatingPreviewOverlay {
     private val _activeMode = MutableStateFlow(FloatingPreviewMode.KEYPAD)
     val activeMode: StateFlow<FloatingPreviewMode> = _activeMode.asStateFlow()
 
-    private val availableModesFlow = MutableStateFlow<List<FloatingPreviewMode>>(FloatingPreviewMode.entries)
     private val settingsFlow = MutableStateFlow(AppSettings())
     private val scaleFlow = MutableStateFlow(DEFAULT_PREVIEW_SCALE)
 
@@ -137,14 +120,12 @@ object FloatingPreviewOverlay {
         context: Context,
         mode: FloatingPreviewMode,
         settings: AppSettings,
-        availableModes: List<FloatingPreviewMode> = listOf(mode),
         onClose: () -> Unit = {},
     ): Boolean {
         val appCtx = context.applicationContext
         if (!canDrawOverlays(appCtx)) return false
         runOnMain {
             _activeMode.value = mode
-            availableModesFlow.value = availableModes.ifEmpty { listOf(mode) }
             settingsFlow.value = settings
             onCloseCallback = onClose
             if (overlayView != null) {
@@ -158,17 +139,6 @@ object FloatingPreviewOverlay {
 
     fun updateSettings(settings: AppSettings) {
         settingsFlow.value = settings
-    }
-
-    fun updateMode(mode: FloatingPreviewMode) {
-        _activeMode.value = mode
-    }
-
-    fun adjustScale(delta: Float) {
-        scaleFlow.value = clampPreviewScale(scaleFlow.value + delta)
-        overlayView?.let { view ->
-            clampAndUpdateLayout(view.context)
-        }
     }
 
     fun hide() {
@@ -190,8 +160,7 @@ object FloatingPreviewOverlay {
     @SuppressLint("RtlHardcoded")
     private fun attachOverlay(appCtx: Context) {
         val wm = appCtx.getSystemService(Context.WINDOW_SERVICE) as? WindowManager ?: return
-        val metrics = appCtx.resources.displayMetrics
-        val density = metrics.density
+        val density = appCtx.resources.displayMetrics.density
         val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
         } else {
@@ -208,7 +177,7 @@ object FloatingPreviewOverlay {
         ).apply {
             // Use physical LEFT gravity so dragging right (+dx) and left (-dx) always matches finger motion even in RTL.
             gravity = Gravity.TOP or Gravity.LEFT
-            x = (16f * density).roundToInt()
+            x = (24f * density).roundToInt()
             y = (84f * density).roundToInt()
         }
 
@@ -220,7 +189,6 @@ object FloatingPreviewOverlay {
             setContent {
                 val settings by settingsFlow.collectAsState()
                 val mode by _activeMode.collectAsState()
-                val modes by availableModesFlow.collectAsState()
                 val scale by scaleFlow.collectAsState()
                 AlHatefTheme(
                     themeMode = settings.themeMode,
@@ -229,17 +197,14 @@ object FloatingPreviewOverlay {
                     elderlyMode = settings.elderlyMode,
                 ) {
                     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                        FloatingPreviewCard(
+                        FloatingPhonePreview(
                             settings = settings,
                             mode = mode,
-                            availableModes = modes,
                             scale = scale,
-                            onSelectMode = { _activeMode.value = it },
                             onZoomBy = { factor ->
                                 scaleFlow.value = clampPreviewScale(scaleFlow.value * factor)
                                 clampAndUpdateLayout(appCtx)
                             },
-                            onAdjustScale = { delta -> adjustScale(delta) },
                             onDragBy = { dx, dy -> moveBy(appCtx, dx, dy) },
                             onClose = { dismissByUser() },
                         )
@@ -286,7 +251,7 @@ object FloatingPreviewOverlay {
         val view = overlayView ?: return
         val wm = windowManager ?: return
         val dm = context.resources.displayMetrics
-        val viewW = view.width.takeIf { it > 0 } ?: (250f * dm.density).roundToInt()
+        val viewW = view.width.takeIf { it > 0 } ?: (240f * dm.density).roundToInt()
         val viewH = view.height.takeIf { it > 0 } ?: (340f * dm.density).roundToInt()
         val maxX = (dm.widthPixels - (viewW * 0.25f).roundToInt()).coerceAtLeast(0)
         val minX = -(viewW * 0.75f).roundToInt()
@@ -302,18 +267,17 @@ object FloatingPreviewOverlay {
 }
 
 @Composable
-private fun FloatingPreviewCard(
+private fun FloatingPhonePreview(
     settings: AppSettings,
     mode: FloatingPreviewMode,
-    availableModes: List<FloatingPreviewMode>,
     scale: Float,
-    onSelectMode: (FloatingPreviewMode) -> Unit,
     onZoomBy: (Float) -> Unit,
-    onAdjustScale: (Float) -> Unit,
     onDragBy: (Float, Float) -> Unit,
     onClose: () -> Unit,
 ) {
-    Surface(
+    // Only the realistic phone mockup + a single floating close (X) button.
+    // Dragging and pinch-to-zoom work directly with fingers on the phone frame.
+    Box(
         modifier = Modifier
             .wrapContentSize()
             .pointerInput(Unit) {
@@ -321,89 +285,41 @@ private fun FloatingPreviewCard(
                     if (pan.x != 0f || pan.y != 0f) onDragBy(pan.x, pan.y)
                     if (zoom != 1f) onZoomBy(zoom)
                 }
-            },
-        shape = RoundedCornerShape(22.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.96f),
-        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
-        shadowElevation = 12.dp,
-    ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
-                modifier = Modifier
-                    .pointerInput(Unit) {
-                        detectDragGestures { change, dragAmount ->
-                            change.consume()
-                            onDragBy(dragAmount.x, dragAmount.y)
-                        }
-                    }
-                    .semantics { contentDescription = "شريط سحب المعاينة العائمة" },
-            ) {
-                Icon(
-                    imageVector = Icons.Default.DragIndicator,
-                    contentDescription = "سحب المعاينة يميناً ويساراً",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(18.dp),
-                )
-                IconButton(
-                    onClick = { onAdjustScale(-SCALE_STEP) },
-                    enabled = scale > MIN_PREVIEW_SCALE + 0.01f,
-                    modifier = Modifier.minimumInteractiveComponentSize(),
-                ) {
-                    Icon(Icons.Default.Remove, contentDescription = "تصغير المعاينة", modifier = Modifier.size(18.dp))
-                }
-                Text(
-                    text = "${(scale * 100).roundToInt()}%",
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-                IconButton(
-                    onClick = { onAdjustScale(SCALE_STEP) },
-                    enabled = scale < MAX_PREVIEW_SCALE - 0.01f,
-                    modifier = Modifier.minimumInteractiveComponentSize(),
-                ) {
-                    Icon(Icons.Default.Add, contentDescription = "تكبير المعاينة", modifier = Modifier.size(18.dp))
-                }
-                Spacer(Modifier.width(2.dp))
-                IconButton(
-                    onClick = onClose,
-                    modifier = Modifier.minimumInteractiveComponentSize(),
-                ) {
-                    Icon(
-                        Icons.Default.Close,
-                        contentDescription = "إغلاق المعاينة العائمة",
-                        tint = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
             }
-
-            if (availableModes.size > 1) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+            .semantics { contentDescription = "معاينة الهاتف العائمة — اسحب للتحريك واقرص بإصبعين للتكبير والتصغير" },
+    ) {
+        Box(modifier = Modifier.padding(top = 12.dp, end = 12.dp, start = 4.dp, bottom = 6.dp)) {
+            when (mode) {
+                FloatingPreviewMode.KEYPAD -> LiveKeypadPreview(settings = settings, scale = scale, showLabel = false)
+                FloatingPreviewMode.INCALL -> LiveInCallPreview(settings = settings, scale = scale, showLabel = false)
+                FloatingPreviewMode.CONTACTS -> LiveContactsPreview(settings = settings, scale = scale, showLabel = false)
+            }
+        }
+        Surface(
+            onClick = onClose,
+            shape = CircleShape,
+            color = Color.Transparent,
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .size(48.dp)
+                .semantics { contentDescription = "إغلاق المعاينة" },
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Surface(
+                    shape = CircleShape,
+                    color = Color(0xE61F1F23),
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.28f)),
+                    shadowElevation = 6.dp,
+                    modifier = Modifier.size(28.dp),
                 ) {
-                    availableModes.forEach { m ->
-                        FilterChip(
-                            selected = mode == m,
-                            onClick = { onSelectMode(m) },
-                            label = { Text(m.labelAr, fontSize = 11.sp) },
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = "إغلاق المعاينة",
+                            tint = Color.White,
+                            modifier = Modifier.size(16.dp),
                         )
                     }
-                }
-            }
-
-            Box(modifier = Modifier.padding(bottom = 4.dp)) {
-                when (mode) {
-                    FloatingPreviewMode.KEYPAD -> LiveKeypadPreview(settings = settings, scale = scale, showLabel = false)
-                    FloatingPreviewMode.T9 -> LiveT9SearchPreview(settings = settings, scale = scale, showLabel = false)
-                    FloatingPreviewMode.INCALL -> LiveInCallPreview(settings = settings, scale = scale, showLabel = false)
                 }
             }
         }

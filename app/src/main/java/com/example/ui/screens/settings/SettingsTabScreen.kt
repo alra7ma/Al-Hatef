@@ -118,17 +118,11 @@ fun SettingsTabScreen(
 
     fun openFloatingFor(section: FloatingPreviewMode) {
         openPreviewSection = section
-        val modes = if (section == FloatingPreviewMode.INCALL) {
-            listOf(FloatingPreviewMode.INCALL)
-        } else {
-            listOf(FloatingPreviewMode.KEYPAD, FloatingPreviewMode.T9)
-        }
         if (hasOverlayPerm) {
             FloatingPreviewOverlay.show(
                 context = context,
                 mode = section,
                 settings = settings,
-                availableModes = modes,
                 onClose = { openPreviewSection = null },
             )
         }
@@ -140,6 +134,7 @@ fun SettingsTabScreen(
             when (id) {
                 SettingsSectionId.KEYPAD_CFG -> openFloatingFor(FloatingPreviewMode.KEYPAD)
                 SettingsSectionId.INCALL_CFG -> openFloatingFor(FloatingPreviewMode.INCALL)
+                SettingsSectionId.APPEARANCE_CFG -> openFloatingFor(FloatingPreviewMode.CONTACTS)
                 else -> {
                     openPreviewSection = null
                     FloatingPreviewOverlay.hide()
@@ -147,7 +142,10 @@ fun SettingsTabScreen(
             }
         } else if (expandedSection == id) {
             expandedSection = null
-            if (id == SettingsSectionId.KEYPAD_CFG || id == SettingsSectionId.INCALL_CFG) {
+            if (id == SettingsSectionId.KEYPAD_CFG ||
+                id == SettingsSectionId.INCALL_CFG ||
+                id == SettingsSectionId.APPEARANCE_CFG
+            ) {
                 openPreviewSection = null
                 FloatingPreviewOverlay.hide()
             }
@@ -172,16 +170,10 @@ fun SettingsTabScreen(
     LaunchedEffect(hasOverlayPerm, openPreviewSection) {
         val target = openPreviewSection
         if (hasOverlayPerm && target != null && !isFloatingShowing) {
-            val modes = if (target == FloatingPreviewMode.INCALL) {
-                listOf(FloatingPreviewMode.INCALL)
-            } else {
-                listOf(FloatingPreviewMode.KEYPAD, FloatingPreviewMode.T9)
-            }
             FloatingPreviewOverlay.show(
                 context = context,
                 mode = target,
                 settings = settings,
-                availableModes = modes,
                 onClose = { openPreviewSection = null },
             )
         }
@@ -263,7 +255,7 @@ fun SettingsTabScreen(
                         expanded = expandedSection == SettingsSectionId.KEYPAD_CFG,
                         onExpandedChange = { onSectionToggled(SettingsSectionId.KEYPAD_CFG, it) },
                         hasOverlayPerm = hasOverlayPerm,
-                        isFloatingShowing = isFloatingShowing && openPreviewSection != FloatingPreviewMode.INCALL,
+                        isFloatingShowing = isFloatingShowing && openPreviewSection == FloatingPreviewMode.KEYPAD,
                         onShowFloating = { openFloatingFor(FloatingPreviewMode.KEYPAD) },
                         onHideFloating = {
                             openPreviewSection = null
@@ -297,6 +289,14 @@ fun SettingsTabScreen(
                         cornerDp = cardCorner,
                         expanded = expandedSection == SettingsSectionId.APPEARANCE_CFG,
                         onExpandedChange = { onSectionToggled(SettingsSectionId.APPEARANCE_CFG, it) },
+                        hasOverlayPerm = hasOverlayPerm,
+                        isFloatingShowing = isFloatingShowing && openPreviewSection == FloatingPreviewMode.CONTACTS,
+                        onShowFloating = { openFloatingFor(FloatingPreviewMode.CONTACTS) },
+                        onHideFloating = {
+                            openPreviewSection = null
+                            FloatingPreviewOverlay.hide()
+                        },
+                        onRequestOverlayPerm = onRequestOverlayPerm,
                         onUpdateSettings = onUpdateSettings,
                     )
                 }

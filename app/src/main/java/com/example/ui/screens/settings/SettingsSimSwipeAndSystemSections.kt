@@ -287,16 +287,31 @@ internal fun SettingsAppearanceCard(
     cornerDp: Dp,
     expanded: Boolean? = null,
     onExpandedChange: ((Boolean) -> Unit)? = null,
+    hasOverlayPerm: Boolean = false,
+    isFloatingShowing: Boolean = false,
+    onShowFloating: () -> Unit = {},
+    onHideFloating: () -> Unit = {},
+    onRequestOverlayPerm: () -> Unit = {},
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
 ) {
     SettingsSectionCard(
         title = "المظهر العام وأحجام التطبيق",
-        subtitle = "عدّل الألوان والخطوط وما يظهر في تبويب الأسماء والمسافات والزوايا.",
+        subtitle = "افتح القسم لإظهار معاينة تبويب الأسماء العائمة فوق التطبيقات وتكبيرها أو سحبها.",
         cornerDp = cornerDp,
         icon = Icons.Default.Palette,
         expanded = expanded,
         onExpandedChange = onExpandedChange,
     ) {
+        FloatingPreviewControlBar(
+            hasOverlayPerm = hasOverlayPerm,
+            isFloatingShowing = isFloatingShowing,
+            onShowFloating = onShowFloating,
+            onHideFloating = onHideFloating,
+            onRequestOverlayPerm = onRequestOverlayPerm,
+        )
+        if (!isFloatingShowing) {
+            LiveContactsPreview(settings)
+        }
         Text("العرض في تبويب الأسماء:", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(
