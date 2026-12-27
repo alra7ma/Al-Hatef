@@ -23,6 +23,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -90,7 +91,11 @@ fun MessagesScreen(
         return
     }
 
+    var userPickedMode by remember { mutableStateOf(false) }
     var mode by remember { mutableIntStateOf(if (smsThreads.isNotEmpty()) 3 else 0) } // 3=inbox, 0=quick, 1=compose, 2=templates
+    LaunchedEffect(smsThreads.isNotEmpty()) {
+        if (smsThreads.isNotEmpty() && !userPickedMode) mode = 3
+    }
     var query by remember { mutableStateOf("") }
     var draftNumber by remember { mutableStateOf("") }
     var draftBody by remember { mutableStateOf("") }
@@ -188,7 +193,7 @@ fun MessagesScreen(
                 item {
                     FilterChip(
                         selected = mode == 3,
-                        onClick = { mode = 3 },
+                        onClick = { userPickedMode = true; mode = 3 },
                         label = { Text("صندوق الوارد (${smsThreads.size})") },
                         modifier = Modifier.testTag("messages_tab_inbox"),
                     )
@@ -197,7 +202,7 @@ fun MessagesScreen(
             item {
                 FilterChip(
                     selected = mode == 0,
-                    onClick = { mode = 0 },
+                    onClick = { userPickedMode = true; mode = 0 },
                     label = { Text("مراسلة سريعة") },
                     modifier = Modifier.testTag("messages_tab_quick"),
                 )
@@ -205,7 +210,7 @@ fun MessagesScreen(
             item {
                 FilterChip(
                     selected = mode == 1,
-                    onClick = { mode = 1 },
+                    onClick = { userPickedMode = true; mode = 1 },
                     label = { Text("إنشاء رسالة") },
                     modifier = Modifier.testTag("messages_tab_compose"),
                 )
@@ -213,7 +218,7 @@ fun MessagesScreen(
             item {
                 FilterChip(
                     selected = mode == 2,
-                    onClick = { mode = 2 },
+                    onClick = { userPickedMode = true; mode = 2 },
                     label = { Text("القوالب والجماعي (${quickReplies.size})") },
                     modifier = Modifier.testTag("messages_tab_templates"),
                 )

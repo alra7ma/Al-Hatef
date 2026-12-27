@@ -19,9 +19,12 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.example.MainActivity
 import com.example.R
+import com.example.util.ArabicPhoneUtils
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 data class SmsThreadSummary(
@@ -63,21 +66,29 @@ class SmsDeliverReceiver : BroadcastReceiver() {
             grouped.getOrPut(addr) { StringBuilder() }.append(msg.displayMessageBody.orEmpty())
             if (msg.timestampMillis > 0) timestamp = msg.timestampMillis
         }
-        grouped.forEach { (address, bodyBuilder) ->
-            val body = bodyBuilder.toString()
-            runCatching {
-                val values = ContentValues().apply {
-                    put(Telephony.Sms.ADDRESS, address)
-                    put(Telephony.Sms.BODY, body)
-                    put(Telephony.Sms.DATE, timestamp)
-                    put(Telephony.Sms.READ, 0)
-                    put(Telephony.Sms.TYPE, Telephony.Sms.MESSAGE_TYPE_INBOX)
+        val pendingResult = goAsync()
+        val appContext = context.applicationContext
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                grouped.forEach { (address, bodyBuilder) ->
+                    val body = bodyBuilder.toString()
+                    runCatching {
+                        val values = ContentValues().apply {
+                            put(Telephony.Sms.ADDRESS, address)
+                            put(Telephony.Sms.BODY, body)
+                            put(Telephony.Sms.DATE, timestamp)
+                            put(Telephony.Sms.READ, 0)
+                            put(Telephony.Sms.TYPE, Telephony.Sms.MESSAGE_TYPE_INBOX)
+                        }
+                        appContext.contentResolver.insert(Telephony.Sms.Inbox.CONTENT_URI, values)
+                    }
+                    showIncomingSmsNotification(appContext, address, body)
                 }
-                context.contentResolver.insert(Telephony.Sms.Inbox.CONTENT_URI, values)
+                SmsEvents.notifyChanged()
+            } finally {
+                pendingResult.finish()
             }
-            showIncomingSmsNotification(context, address, body)
         }
-        SmsEvents.notifyChanged()
     }
 
     private fun showIncomingSmsNotification(context: Context, address: String, body: String) {
@@ -131,11 +142,19 @@ class HeadlessSmsSendService : Service() {
         val body = intent?.getStringExtra(Intent.EXTRA_TEXT).orEmpty()
         if (decoded.isNotBlank() && body.isNotBlank()) {
             val recipients = decoded.split(';', ',').map { it.trim() }.filter { it.isNotBlank() }
-            recipients.forEach { recipient ->
-                SmsRepository.sendSmsDirect(applicationContext, recipient, body, simSlot = 0)
+            val appCtx = applicationContext
+            CoroutineScope(Dispatchers.IO).launch {
+                try {
+                    recipients.forEach { recipient ->
+                        SmsRepository.sendSmsDirect(appCtx, recipient, body, simSlot = 0)
+                    }
+                } finally {
+                    stopSelf(startId)
+                }
             }
+        } else {
+            stopSelf(startId)
         }
-        stopSelf(startId)
         return START_NOT_STICKY
     }
 }
@@ -180,7 +199,7 @@ object SmsRepository {
                     count++
                     val addr = cursor.getString(addrCol).orEmpty().trim()
                     if (addr.isBlank()) continue
-                    val normKey = addr.filter { it.isDigit() }.takeLast(9).ifBlank { addr }
+                    val normKey = ArabicPhoneUtils.digitsOnly(addr).takeLast(9).ifBlank { addr }
                     val item = SmsMessageItem(
                         id = cursor.getLong(idCol),
                         address = addr,
@@ -211,8 +230,9 @@ object SmsRepository {
     suspend fun loadMessagesForAddress(context: Context, address: String): List<SmsMessageItem> =
         withContext(Dispatchers.IO) {
             if (!hasReadSms(context)) return@withContext emptyList()
-            val targetKey = address.filter { it.isDigit() }.takeLast(9).ifBlank { address.trim() }
+            val targetKey = ArabicPhoneUtils.digitsOnly(address).takeLast(9).ifBlank { address.trim() }
             val result = mutableListOf<SmsMessageItem>()
+            val unreadIds = mutableListOf<String>()
             runCatching {
                 val projection = arrayOf(
                     Telephony.Sms._ID,
@@ -237,29 +257,38 @@ object SmsRepository {
                     val readCol = cursor.getColumnIndexOrThrow(Telephony.Sms.READ)
                     while (cursor.moveToNext()) {
                         val rowAddr = cursor.getString(addrCol).orEmpty().trim()
-                        val rowKey = rowAddr.filter { it.isDigit() }.takeLast(9).ifBlank { rowAddr }
+                        val rowKey = ArabicPhoneUtils.digitsOnly(rowAddr).takeLast(9).ifBlank { rowAddr }
                         if (rowKey == targetKey) {
+                            val id = cursor.getLong(idCol)
+                            val isOutgoing = cursor.getInt(typeCol) != Telephony.Sms.MESSAGE_TYPE_INBOX
+                            val isRead = cursor.getInt(readCol) == 1
+                            if (!isOutgoing && !isRead) unreadIds.add(id.toString())
                             result += SmsMessageItem(
-                                id = cursor.getLong(idCol),
+                                id = id,
                                 address = rowAddr,
                                 body = cursor.getString(bodyCol).orEmpty(),
                                 date = cursor.getLong(dateCol),
-                                isOutgoing = cursor.getInt(typeCol) != Telephony.Sms.MESSAGE_TYPE_INBOX,
-                                read = cursor.getInt(readCol) == 1,
+                                isOutgoing = isOutgoing,
+                                read = isRead,
                             )
                         }
                     }
                 }
             }
-            // Mark unread incoming messages read when opened by default SMS handler
-            runCatching {
-                val cv = ContentValues().apply { put(Telephony.Sms.READ, 1) }
-                context.contentResolver.update(
-                    Telephony.Sms.Inbox.CONTENT_URI,
-                    cv,
-                    "${Telephony.Sms.ADDRESS} = ? AND ${Telephony.Sms.READ} = 0",
-                    arrayOf(address),
-                )
+            // Mark matched unread incoming messages read accurately across number formats
+            if (unreadIds.isNotEmpty()) {
+                runCatching {
+                    val cv = ContentValues().apply { put(Telephony.Sms.READ, 1) }
+                    unreadIds.chunked(100).forEach { batch ->
+                        val placeholders = batch.joinToString(",") { "?" }
+                        context.contentResolver.update(
+                            Telephony.Sms.Inbox.CONTENT_URI,
+                            cv,
+                            "${Telephony.Sms._ID} IN ($placeholders)",
+                            batch.toTypedArray(),
+                        )
+                    }
+                }
             }
             result
         }

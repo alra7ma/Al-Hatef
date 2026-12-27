@@ -38,6 +38,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -85,8 +86,33 @@ fun FavoritesScreen(
     val pageNames = remember(settings.favoritePagesCount, settings.favoritePageNamesCsv) { settings.favoritePageNames() }
     val maxPages = pageNames.size
     var speedPage by remember { mutableIntStateOf(1) }
-    if (speedPage > maxPages) speedPage = maxPages
+    LaunchedEffect(maxPages) {
+        if (speedPage > maxPages) speedPage = maxPages
+    }
     val speedMap = remember(speedDial, speedPage) { speedDial.filter { it.page == speedPage }.associateBy { it.slot } }
+    val contactsByName = remember(contacts) { contacts.associateBy { it.displayName } }
+    val contactsBySuffix = remember(contacts) {
+        val m = HashMap<String, ContactEntry>(contacts.size * 2)
+        for (c in contacts) {
+            val k = ArabicPhoneUtils.digitsOnly(c.primaryNumber).takeLast(9)
+            if (k.length >= 7) m.putIfAbsent(k, c)
+        }
+        m
+    }
+    val topNumbersByLabel = remember(stats.topContacts, callLogs) {
+        val needed = stats.topContacts.take(6).mapTo(HashSet()) { it.first }
+        val out = HashMap<String, String>(needed.size)
+        if (needed.isNotEmpty()) {
+            for (log in callLogs) {
+                val n = log.cachedName
+                if (n != null && n in needed && n !in out) {
+                    out[n] = log.number
+                    if (out.size == needed.size) break
+                }
+            }
+        }
+        out
+    }
 
     var editingSlot by remember { mutableIntStateOf(-1) }
     var sdLabel by remember { mutableStateOf("") }
@@ -230,18 +256,13 @@ fun FavoritesScreen(
             item {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     items(stats.topContacts.take(6), key = { it.first }) { (label, pair) ->
-                        val matchedContact = remember(label, contacts, callLogs) {
-                            contacts.firstOrNull { it.displayName == label }
-                                ?: callLogs.firstOrNull { it.cachedName == label }?.number?.let { num ->
-                                    contacts.firstOrNull { ArabicPhoneUtils.numbersMatch(it.primaryNumber, num) }
-                                }
+                        val matchedContact = contactsByName[label] ?: topNumbersByLabel[label]?.let { num ->
+                            val k = ArabicPhoneUtils.digitsOnly(num).takeLast(9)
+                            if (k.length >= 7) contactsBySuffix[k] else null
                         }
-                        val resolvedNumber = remember(label, matchedContact, callLogs) {
-                            matchedContact?.primaryNumber
-                                ?: callLogs.firstOrNull { it.cachedName == label }?.number
-                                ?: ArabicPhoneUtils.looksLikePhoneNumber(label)
-                                ?: label
-                        }
+                        val resolvedNumber = matchedContact?.primaryNumber
+                            ?: topNumbersByLabel[label]
+                            ?: remember(label) { ArabicPhoneUtils.looksLikePhoneNumber(label) ?: label }
                         val resolvedSim = matchedContact?.preferredSim ?: settings.defaultSim
                         Card(
                             onClick = { onCall(resolvedNumber, resolvedSim) },
@@ -343,7 +364,8 @@ fun FavoritesScreen(
                         row.forEach { slot ->
                             val sd = speedMap[slot]
                             val sdContact = sd?.let { s ->
-                                contacts.firstOrNull { ArabicPhoneUtils.numbersMatch(it.primaryNumber, s.phoneNumber) }
+                                val k = ArabicPhoneUtils.digitsOnly(s.phoneNumber).takeLast(9)
+                                if (k.length >= 7) contactsBySuffix[k] else null
                             }
                             Card(
                                 onClick = {

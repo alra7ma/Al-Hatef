@@ -404,4 +404,33 @@ class AlHatefCoreVerificationTest {
         assertEquals(10_000, stats.totalCalls)
         assertEquals(450_000L, stats.totalDurationSec)
     }
+
+    @Test
+    fun `optimized ArabicPhoneUtils single-pass helpers preserve exact behavior`() {
+        assertEquals("01022360003", ArabicPhoneUtils.digitsOnly("01022360003"))
+        assertEquals("01022360003", ArabicPhoneUtils.digitsOnly("٠١٠-٢٢٣٦ ٠٠٠٣"))
+        assertEquals("+201022360003", ArabicPhoneUtils.normalizeNumberForMatch("0020 102-236-0003"))
+        assertEquals("*868*1#", ArabicPhoneUtils.cleanDialInput("*٨٦٨*١#"))
+        assertEquals("احمد علي", ArabicPhoneUtils.normalizeArabicText("  أَحْمَدُـ عَلِيّ  "))
+        assertTrue(ArabicPhoneUtils.numbersMatch("+201022360003", "01022360003"))
+        assertFalse(ArabicPhoneUtils.numbersMatch("122", "123"))
+        assertEquals("2394", ArabicPhoneUtils.toT9("أحمد"))
+        assertEquals("27", ArabicPhoneUtils.wordInitialsT9("أحمد علي"))
+        assertTrue(ArabicPhoneUtils.matchesQuery("2394", "أَحْمَدُ قُطب", "01022360003"))
+        assertTrue(ArabicPhoneUtils.matchesQuery("احمد قطب", "أَحْمَدُ قُطب", "01022360003"))
+        assertEquals(
+            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            ArabicPhoneUtils.sha256(""),
+        )
+        assertEquals("اليوم", ArabicPhoneUtils.formatDayHeader(System.currentTimeMillis()))
+        val ranked = com.example.ui.viewmodel.matchKeypadContacts(
+            query = "2394",
+            contacts = listOf(
+                ContactEntry(id = 1L, displayName = "أحمد قليل", primaryNumber = "01011111111"),
+                ContactEntry(id = 2L, displayName = "أحمد كثير", primaryNumber = "01022222222"),
+            ),
+            callCounts = mapOf("011111111" to 2, "022222222" to 25),
+        )
+        assertEquals(2L, ranked.first().id)
+    }
 }

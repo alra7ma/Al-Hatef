@@ -11,31 +11,18 @@ import kotlin.math.abs
 
 object ArabicPhoneUtils {
 
-    private val TASHKEEL_REGEX = Regex("[\u064B-\u065F\u0670\u0640]")
     private val WHITESPACE_REGEX = Regex("\\s+")
     private val PHONE_REGEX = Regex("(\\+?[0-9٠-٩][0-9٠-٩\\s\\-()]{5,18}[0-9٠-٩])")
 
-    private val DATE_FORMAT_SHORT = object : ThreadLocal<SimpleDateFormat>() {
-        override fun initialValue() = SimpleDateFormat("dd/MM/yyyy", Locale.US)
-    }
-    private val DATE_FORMAT_DAY_HEADER = object : ThreadLocal<SimpleDateFormat>() {
-        override fun initialValue() = SimpleDateFormat("EEEE dd/MM/yyyy", Locale.forLanguageTag("ar"))
-    }
-    private val DATE_FORMAT_TIME = object : ThreadLocal<SimpleDateFormat>() {
-        override fun initialValue() = SimpleDateFormat("hh:mm a", Locale.US)
-    }
+    private fun fmtLocal(pattern: String, locale: Locale): ThreadLocal<SimpleDateFormat> =
+        object : ThreadLocal<SimpleDateFormat>() { override fun initialValue() = SimpleDateFormat(pattern, locale) }
+    private val DATE_FORMAT_SHORT = fmtLocal("dd/MM/yyyy", Locale.US)
+    private val DATE_FORMAT_DAY_HEADER = fmtLocal("EEEE dd/MM/yyyy", Locale.forLanguageTag("ar"))
+    private val DATE_FORMAT_TIME = fmtLocal("hh:mm a", Locale.US)
 
     private fun mapEasternDigit(ch: Char): Char = when (ch) {
-        '٠', '۰' -> '0'
-        '١', '۱' -> '1'
-        '٢', '۲' -> '2'
-        '٣', '۳' -> '3'
-        '٤', '۴' -> '4'
-        '٥', '۵' -> '5'
-        '٦', '۶' -> '6'
-        '٧', '۷' -> '7'
-        '٨', '۸' -> '8'
-        '٩', '۹' -> '9'
+        in '٠'..'٩' -> ('0' + (ch - '٠'))
+        in '۰'..'۹' -> ('0' + (ch - '۰'))
         else -> ch
     }
 
@@ -53,17 +40,60 @@ object ArabicPhoneUtils {
         }
     }
 
+    private fun isTashkeelOrTatweel(ch: Char): Boolean =
+        ch in '\u064B'..'\u065F' || ch == '\u0670' || ch == '\u0640'
+
+    private fun isDialChar(ch: Char): Boolean =
+        ch in '0'..'9' || ch == '+' || ch == '*' || ch == '#' || ch == ',' || ch == ';'
+
     fun cleanDialInput(raw: String, convertEastern: Boolean = true): String {
-        val converted = if (convertEastern) convertEasternDigits(raw) else raw
-        return converted.filter { it.isDigit() || it in charArrayOf('+', '*', '#', ',', ';') }
+        if (raw.isEmpty()) return raw
+        var clean = true
+        for (i in raw.indices) {
+            val mapped = if (convertEastern) mapEasternDigit(raw[i]) else raw[i]
+            if (mapped != raw[i] || !isDialChar(mapped)) {
+                clean = false
+                break
+            }
+        }
+        if (clean) return raw
+        return buildString(raw.length) {
+            for (i in raw.indices) {
+                val mapped = if (convertEastern) mapEasternDigit(raw[i]) else raw[i]
+                if (isDialChar(mapped)) append(mapped)
+            }
+        }
     }
 
     fun normalizeNumberForMatch(raw: String): String {
-        val cleaned = convertEasternDigits(raw).filter { it.isDigit() || it == '+' }
-        return if (cleaned.startsWith("00")) "+${cleaned.drop(2)}" else cleaned
+        if (raw.isEmpty()) return raw
+        val cleaned = buildString(raw.length) {
+            for (i in raw.indices) {
+                val ch = mapEasternDigit(raw[i])
+                if (ch in '0'..'9' || ch == '+') append(ch)
+            }
+        }
+        return if (cleaned.startsWith("00")) "+${cleaned.substring(2)}" else cleaned
     }
 
-    fun digitsOnly(raw: String): String = convertEasternDigits(raw).filter { it.isDigit() }
+    fun digitsOnly(raw: String): String {
+        if (raw.isEmpty()) return raw
+        var allAsciiDigits = true
+        for (i in raw.indices) {
+            val ch = raw[i]
+            if (ch !in '0'..'9') {
+                allAsciiDigits = false
+                break
+            }
+        }
+        if (allAsciiDigits) return raw
+        return buildString(raw.length) {
+            for (i in raw.indices) {
+                val ch = mapEasternDigit(raw[i])
+                if (ch in '0'..'9') append(ch)
+            }
+        }
+    }
 
     fun numbersMatch(a: String, b: String): Boolean {
         val na = digitsOnly(a)
@@ -71,23 +101,34 @@ object ArabicPhoneUtils {
         if (na.isEmpty() || nb.isEmpty()) return false
         if (na == nb) return true
         val minSuffix = minOf(na.length, nb.length, 9)
-        return minSuffix >= 7 && na.endsWith(nb.takeLast(minSuffix)) && nb.endsWith(na.takeLast(minSuffix))
+        return minSuffix >= 7 && na.regionMatches(na.length - minSuffix, nb, nb.length - minSuffix, minSuffix)
     }
 
     fun formatLtr(text: String): String = "\u2066$text\u2069"
 
-    fun normalizeArabicText(text: String): String = text
-        .lowercase(Locale.ROOT)
-        .replace('أ', 'ا')
-        .replace('إ', 'ا')
-        .replace('آ', 'ا')
-        .replace('ٱ', 'ا')
-        .replace('ة', 'ه')
-        .replace('ى', 'ي')
-        .replace('ئ', 'ي')
-        .replace('ؤ', 'و')
-        .replace(TASHKEEL_REGEX, "") // strip tashkeel & tatweel
-        .trim()
+    private fun normalizeArabicChar(ch: Char): Char = when (ch) {
+        'أ', 'إ', 'آ', 'ٱ' -> 'ا'
+        'ة' -> 'ه'
+        'ى', 'ئ' -> 'ي'
+        'ؤ' -> 'و'
+        in 'A'..'Z' -> ch + 32
+        else -> if (ch.isUpperCase()) ch.lowercaseChar() else ch
+    }
+
+    fun normalizeArabicText(text: String): String {
+        if (text.isEmpty()) return text
+        var start = 0
+        var end = text.length
+        while (start < end && text[start].isWhitespace()) start++
+        while (end > start && text[end - 1].isWhitespace()) end--
+        if (start == end) return ""
+        return buildString(end - start) {
+            for (i in start until end) {
+                val ch = text[i]
+                if (!isTashkeelOrTatweel(ch)) append(normalizeArabicChar(ch))
+            }
+        }
+    }
 
     fun charToT9Digit(ch: Char): Char? {
         // Exact classic Nokia 1110 / 1280 Arabic keypad layout
@@ -105,10 +146,31 @@ object ArabicPhoneUtils {
         }
     }
 
-    fun toT9(text: String): String = buildString {
-        val cleaned = text.lowercase(Locale.ROOT).replace(TASHKEEL_REGEX, "")
-        for (ch in cleaned) {
-            charToT9Digit(ch)?.let { append(it) }
+    fun toT9(text: String): String {
+        if (text.isEmpty()) return text
+        return buildString(text.length) {
+            for (i in text.indices) {
+                val ch = text[i]
+                if (!isTashkeelOrTatweel(ch)) {
+                    charToT9Digit(ch)?.let { append(it) }
+                }
+            }
+        }
+    }
+
+    fun wordInitialsT9(text: String): String {
+        if (text.isEmpty()) return ""
+        return buildString(8) {
+            var inWord = false
+            for (i in text.indices) {
+                val ch = text[i]
+                if (ch.isWhitespace()) {
+                    inWord = false
+                } else if (!inWord && !isTashkeelOrTatweel(ch)) {
+                    inWord = true
+                    charToT9Digit(ch)?.let { append(it) }
+                }
+            }
         }
     }
 
@@ -127,31 +189,43 @@ object ArabicPhoneUtils {
         val westernQ = convertEasternDigits(cleanQ)
         val normQ = normalizeArabicText(westernQ)
         val normName = normalizeArabicText(name)
-        val normExtra = normalizeArabicText(extraText)
-        val qDigits = digitsOnly(westernQ)
-
         if (normName.contains(normQ)) return true
-        if (normExtra.contains(normQ)) return true
+
+        val normExtra = if (extraText.isNotBlank()) normalizeArabicText(extraText) else ""
+        if (normExtra.isNotEmpty() && normExtra.contains(normQ)) return true
+
+        val qDigits = digitsOnly(westernQ)
         if (qDigits.isNotEmpty() && digitsOnly(number).contains(qDigits)) return true
 
-        // Match initials (e.g. "ا ع" for "أحمد علي")
-        val initials = normName.split(WHITESPACE_REGEX).filter { it.isNotEmpty() }.joinToString("") { it.take(1) }
-        val qNoSpaces = normQ.replace(" ", "")
-        if (qNoSpaces.length in 2..4 && initials.contains(qNoSpaces)) return true
+        // Match initials (e.g. "ا ع" for "أحمد علي") without regex split allocation
+        val qNoSpaces = if (normQ.indexOf(' ') >= 0) normQ.replace(" ", "") else normQ
+        if (qNoSpaces.length in 2..4) {
+            val initials = buildString(8) {
+                var inWord = false
+                for (i in normName.indices) {
+                    val ch = normName[i]
+                    if (ch.isWhitespace()) inWord = false
+                    else if (!inWord) { inWord = true; append(ch) }
+                }
+            }
+            if (initials.contains(qNoSpaces)) return true
+        }
 
         // Arabic + English T9 matching (allows spaces/dashes/parens in typed digits)
-        val isT9DigitQuery = qDigits.isNotEmpty() && westernQ.all { it.isDigit() || it.isWhitespace() || it in "-()." }
+        val isT9DigitQuery = qDigits.isNotEmpty() && westernQ.all { it in '0'..'9' || it.isWhitespace() || it in "-()." }
         if (isT9DigitQuery) {
-            if (toT9(name).contains(qDigits) || toT9(normName).contains(qDigits)) return true
-            if (extraText.isNotBlank() && (toT9(extraText).contains(qDigits) || toT9(normExtra).contains(qDigits))) return true
-            val nameWordInitialsT9 = normName.split(WHITESPACE_REGEX)
-                .filter { it.isNotEmpty() }
-                .mapNotNull { charToT9Digit(it.first()) }
-                .joinToString("")
-            if (qDigits.length in 2..6 && nameWordInitialsT9.contains(qDigits)) return true
+            // Check raw T9 first so ta marbuta ('ة' -> '2') matches exact Nokia 1110/1280 key,
+            // and fall back to normalized T9 ('ة' -> 'ه' -> '9') only if 'ة' is present.
+            if (toT9(name).contains(qDigits)) return true
+            if (name.indexOf('ة') >= 0 && toT9(normName).contains(qDigits)) return true
+            if (extraText.isNotBlank()) {
+                if (toT9(extraText).contains(qDigits)) return true
+                if (extraText.indexOf('ة') >= 0 && toT9(normExtra).contains(qDigits)) return true
+            }
+            if (qDigits.length in 2..6 && wordInitialsT9(normName).contains(qDigits)) return true
         }
-        // Fuzzy match for minor Arabic/English spelling typos
-        if (qNoSpaces.length >= 3 && fuzzyMatches(cleanQ, name)) return true
+        // Fuzzy match for minor Arabic/English spelling typos (reusing already normalized strings)
+        if (qNoSpaces.length >= 3 && fuzzyMatchesNormalized(normQ, normName)) return true
         return false
     }
 
@@ -194,9 +268,7 @@ object ArabicPhoneUtils {
         }
     }
 
-    fun fuzzyMatches(query: String, target: String): Boolean {
-        val q = normalizeArabicText(query)
-        val t = normalizeArabicText(target)
+    private fun fuzzyMatchesNormalized(q: String, t: String): Boolean {
         if (q.length < 3 || t.isEmpty()) return false
         var qi = 0
         var ti = 0
@@ -213,6 +285,9 @@ object ArabicPhoneUtils {
         }
         return qi >= q.length - 1
     }
+
+    fun fuzzyMatches(query: String, target: String): Boolean =
+        fuzzyMatchesNormalized(normalizeArabicText(query), normalizeArabicText(target))
 
     fun isValidTimeRange(range: String): Boolean {
         val parts = convertEasternDigits(range).trim().split("-")
@@ -361,13 +436,15 @@ object ArabicPhoneUtils {
     }
 
     fun formatDayHeader(timestamp: Long): String {
-        val today = Calendar.getInstance()
-        val target = Calendar.getInstance().apply { timeInMillis = timestamp }
+        val cal = Calendar.getInstance()
+        val todayYear = cal.get(Calendar.YEAR)
+        val todayDay = cal.get(Calendar.DAY_OF_YEAR)
+        cal.timeInMillis = timestamp
+        val targetYear = cal.get(Calendar.YEAR)
+        val targetDay = cal.get(Calendar.DAY_OF_YEAR)
         return when {
-            today.get(Calendar.YEAR) == target.get(Calendar.YEAR) &&
-                today.get(Calendar.DAY_OF_YEAR) == target.get(Calendar.DAY_OF_YEAR) -> "اليوم"
-            today.get(Calendar.YEAR) == target.get(Calendar.YEAR) &&
-                today.get(Calendar.DAY_OF_YEAR) - 1 == target.get(Calendar.DAY_OF_YEAR) -> "أمس"
+            todayYear == targetYear && todayDay == targetDay -> "اليوم"
+            todayYear == targetYear && todayDay - 1 == targetDay -> "أمس"
             else -> DATE_FORMAT_DAY_HEADER.get()?.format(Date(timestamp)).orEmpty()
         }
     }
@@ -384,9 +461,17 @@ object ArabicPhoneUtils {
 
     fun greetingByHour(): String = ""
 
+    private val HEX_CHARS = "0123456789abcdef".toCharArray()
+
     fun sha256(input: String): String {
-        val bytes = MessageDigest.getInstance("SHA-256").digest(input.toByteArray())
-        return bytes.joinToString("") { "%02x".format(it) }
+        val bytes = MessageDigest.getInstance("SHA-256").digest(input.toByteArray(Charsets.UTF_8))
+        val out = CharArray(bytes.size * 2)
+        for (i in bytes.indices) {
+            val v = bytes[i].toInt() and 0xFF
+            out[i * 2] = HEX_CHARS[v ushr 4]
+            out[i * 2 + 1] = HEX_CHARS[v and 0x0F]
+        }
+        return String(out)
     }
 
     fun normalizeSortLetter(name: String): String {
@@ -404,56 +489,7 @@ object ArabicPhoneUtils {
         "ص", "ض", "ط", "ظ", "ع", "غ", "ف", "ق", "ك", "ل", "م", "ن", "ه", "و", "ي", "#"
     )
 
-    val WORLD_COUNTRIES: List<CountryCodeEntry> = listOf(
-        CountryCodeEntry("+20", "مصر", "🇪🇬", 2.0, "123 / 122 / 180", "فودافون • أورنج • إي آند • WE"),
-        CountryCodeEntry("+966", "السعودية", "🇸🇦", 3.0, "997 / 999 / 998", "STC • موبايلي • زين"),
-        CountryCodeEntry("+971", "الإمارات", "🇦🇪", 4.0, "998 / 999 / 997", "e& • du"),
-        CountryCodeEntry("+965", "الكويت", "🇰🇼", 3.0, "112", "Zain • Ooredoo • stc"),
-        CountryCodeEntry("+974", "قطر", "🇶🇦", 3.0, "999", "Ooredoo • Vodafone"),
-        CountryCodeEntry("+973", "البحرين", "🇧🇭", 3.0, "999", "Batelco • Zain • stc"),
-        CountryCodeEntry("+968", "عُمان", "🇴🇲", 4.0, "9999", "Omantel • Ooredoo"),
-        CountryCodeEntry("+962", "الأردن", "🇯🇴", 3.0, "911", "Zain • Orange • Umniah"),
-        CountryCodeEntry("+961", "لبنان", "🇱🇧", 2.0, "112 / 140", "Alfa • touch"),
-        CountryCodeEntry("+964", "العراق", "🇮🇶", 3.0, "104 / 122", "Zain • Asiacell • Korek"),
-        CountryCodeEntry("+963", "سوريا", "🇸🇾", 3.0, "112 / 110", "Syriatel • MTN"),
-        CountryCodeEntry("+970", "فلسطين", "🇵🇸", 2.0, "100 / 101", "Jawwal • Ooredoo"),
-        CountryCodeEntry("+967", "اليمن", "🇾🇪", 3.0, "199", "Yemen Mobile • YOU"),
-        CountryCodeEntry("+212", "المغرب", "🇲🇦", 1.0, "19 / 15", "Maroc Telecom • Orange • inwi"),
-        CountryCodeEntry("+213", "الجزائر", "🇩🇿", 1.0, "17 / 14", "Mobilis • Djezzy • Ooredoo"),
-        CountryCodeEntry("+216", "تونس", "🇹🇳", 1.0, "197 / 190", "Ooredoo • Orange • Tunisie Telecom"),
-        CountryCodeEntry("+218", "ليبيا", "🇱🇾", 2.0, "191", "Libyana • Almadar"),
-        CountryCodeEntry("+249", "السودان", "🇸🇩", 2.0, "999", "Zain • Sudani • MTN"),
-        CountryCodeEntry("+222", "موريتانيا", "🇲🇷", 0.0, "117", "Mauritel • Chinguitel"),
-        CountryCodeEntry("+252", "الصومال", "🇸🇴", 3.0, "888", "Hormuud"),
-        CountryCodeEntry("+253", "جيبوتي", "🇩🇯", 3.0, "17", "Djibouti Telecom"),
-        CountryCodeEntry("+269", "جزر القمر", "🇰🇲", 3.0, "17", "Comores Telecom"),
-        CountryCodeEntry("+90", "تركيا", "🇹🇷", 3.0, "112", "Turkcell • Vodafone • TT"),
-        CountryCodeEntry("+44", "بريطانيا", "🇬🇧", 0.0, "999 / 112", "EE • Vodafone • O2"),
-        CountryCodeEntry("+1", "أمريكا / كندا", "🇺🇸", -5.0, "911", "AT&T • Verizon • T-Mobile"),
-        CountryCodeEntry("+49", "ألمانيا", "🇩🇪", 1.0, "112", "Telekom • Vodafone • O2"),
-        CountryCodeEntry("+33", "فرنسا", "🇫🇷", 1.0, "112 / 15", "Orange • SFR • Free"),
-        CountryCodeEntry("+39", "إيطاليا", "🇮🇹", 1.0, "112", "TIM • Vodafone • WindTre"),
-        CountryCodeEntry("+34", "إسبانيا", "🇪🇸", 1.0, "112", "Movistar • Orange • Vodafone"),
-        CountryCodeEntry("+31", "هولندا", "🇳🇱", 1.0, "112", "KPN • Vodafone"),
-        CountryCodeEntry("+41", "سويسرا", "🇨🇭", 1.0, "112 / 144", "Swisscom • Sunrise"),
-        CountryCodeEntry("+46", "السويد", "🇸🇪", 1.0, "112", "Telia • Tele2"),
-        CountryCodeEntry("+7", "روسيا", "🇷🇺", 3.0, "112", "MTS • MegaFon"),
-        CountryCodeEntry("+91", "الهند", "🇮🇳", 5.5, "112", "Jio • Airtel"),
-        CountryCodeEntry("+92", "باكستان", "🇵🇰", 5.0, "15 / 1122", "Jazz • Telenor"),
-        CountryCodeEntry("+60", "ماليزيا", "🇲🇾", 8.0, "999", "Maxis • CelcomDigi"),
-        CountryCodeEntry("+62", "إندونيسيا", "🇮🇩", 7.0, "112", "Telkomsel • Indosat"),
-        CountryCodeEntry("+86", "الصين", "🇨🇳", 8.0, "110 / 120", "China Mobile • Unicom"),
-        CountryCodeEntry("+81", "اليابان", "🇯🇵", 9.0, "110 / 119", "NTT Docomo • SoftBank"),
-        CountryCodeEntry("+82", "كوريا الجنوبية", "🇰🇷", 9.0, "112 / 119", "SKT • KT"),
-        CountryCodeEntry("+61", "أستراليا", "🇦🇺", 10.0, "000", "Telstra • Optus"),
-        CountryCodeEntry("+27", "جنوب أفريقيا", "🇿🇦", 2.0, "10111", "Vodacom • MTN"),
-        CountryCodeEntry("+234", "نيجيريا", "🇳🇬", 1.0, "112", "MTN • Airtel"),
-        CountryCodeEntry("+55", "البرازيل", "🇧🇷", -3.0, "190 / 192", "Vivo • Claro"),
-    )
-
-    private val WORLD_COUNTRIES_BY_PREFIX_DESC: List<CountryCodeEntry> by lazy {
-        WORLD_COUNTRIES.sortedByDescending { it.code.length }
-    }
-
+    val WORLD_COUNTRIES: List<CountryCodeEntry> = WORLD_COUNTRIES_DATA
+    private val WORLD_COUNTRIES_BY_PREFIX_DESC: List<CountryCodeEntry> get() = WORLD_COUNTRIES_BY_PREFIX_DESC_DATA
     val PRESET_TAGS = listOf("عائلة", "عمل", "أصدقاء", "توصيل", "بنك", "خدمة", "عميل", "مورد", "طوارئ")
 }

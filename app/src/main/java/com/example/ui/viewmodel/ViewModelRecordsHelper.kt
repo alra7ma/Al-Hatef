@@ -118,9 +118,20 @@ internal class ViewModelRecordsHelper(
         }
         scope.launch {
             val cleanPhone = ArabicPhoneUtils.cleanDialInput(phone)
-            if (saveToSystem && telecom.hasPermission(Manifest.permission.WRITE_CONTACTS)) {
-                repo.insertSystemContact(name.trim(), cleanPhone, email.trim(), org.trim())
-            } else {
+            val savedToSystem = if (saveToSystem && photoUri.isNullOrBlank() && secondary.isBlank() &&
+                telecom.hasPermission(Manifest.permission.WRITE_CONTACTS)
+            ) {
+                repo.insertSystemContact(
+                    name = name.trim(),
+                    phone = cleanPhone,
+                    email = email.trim(),
+                    org = org.trim(),
+                    jobTitle = jobTitle.trim(),
+                    address = address.trim(),
+                    birthday = birthday.trim(),
+                )
+            } else false
+            if (!savedToSystem) {
                 val exp = if (expiresInHours > 0) System.currentTimeMillis() + expiresInHours * 3_600_000L else 0L
                 dao.upsertLocalContact(
                     LocalContactEntity(
@@ -237,11 +248,14 @@ internal class ViewModelRecordsHelper(
 
     fun markAllMissedDone(currentLogs: List<CallLogEntry>) {
         scope.launch {
-            currentLogs.filter { it.direction == CallDirection.MISSED && !it.callbackDone }.forEach { log ->
+            val seenKeys = HashSet<String>()
+            val now = System.currentTimeMillis()
+            for (log in currentLogs) {
+                if (log.direction != CallDirection.MISSED || log.callbackDone) continue
                 val key = ArabicPhoneUtils.digitsOnly(log.number).takeLast(9)
-                if (key.isNotEmpty()) {
+                if (key.isNotEmpty() && seenKeys.add(key)) {
                     val cur = dao.getCallLogFlag(key) ?: CallLogFlagEntity(key)
-                    dao.upsertCallLogFlag(cur.copy(callbackDone = true, updatedAt = System.currentTimeMillis()))
+                    dao.upsertCallLogFlag(cur.copy(callbackDone = true, updatedAt = now))
                 }
             }
             onMessage("تم تحديد كل المكالمات الفائتة كمقروءة")

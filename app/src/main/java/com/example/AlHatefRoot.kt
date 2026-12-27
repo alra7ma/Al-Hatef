@@ -69,7 +69,9 @@ import com.example.ui.screens.OnboardingScreen
 import com.example.ui.screens.RecentsScreen
 import com.example.ui.screens.settings.SettingsTabScreen
 import com.example.ui.viewmodel.AlHatefViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 internal fun AlHatefRoot(
@@ -139,21 +141,14 @@ internal fun AlHatefRoot(
     }
 
     val corePermissions = remember {
-        buildList {
-            add(Manifest.permission.READ_CONTACTS)
-            add(Manifest.permission.WRITE_CONTACTS)
-            add(Manifest.permission.READ_CALL_LOG)
-            add(Manifest.permission.WRITE_CALL_LOG)
-            add(Manifest.permission.CALL_PHONE)
-            add(Manifest.permission.READ_PHONE_STATE)
-            add(Manifest.permission.READ_SMS)
-            add(Manifest.permission.SEND_SMS)
-            add(Manifest.permission.RECEIVE_SMS)
-            add(Manifest.permission.CAMERA)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                add(Manifest.permission.POST_NOTIFICATIONS)
-            }
-        }.toTypedArray()
+        val base = listOf(
+            Manifest.permission.READ_CONTACTS, Manifest.permission.WRITE_CONTACTS,
+            Manifest.permission.READ_CALL_LOG, Manifest.permission.WRITE_CALL_LOG,
+            Manifest.permission.CALL_PHONE, Manifest.permission.READ_PHONE_STATE,
+            Manifest.permission.READ_SMS, Manifest.permission.SEND_SMS,
+            Manifest.permission.RECEIVE_SMS, Manifest.permission.CAMERA,
+        )
+        (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) base + Manifest.permission.POST_NOTIFICATIONS else base).toTypedArray()
     }
     val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         viewModel.refreshSystemData()
@@ -179,31 +174,43 @@ internal fun AlHatefRoot(
 
     var pendingExportContent by remember { mutableStateOf("") }
     val createDocLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("*/*")) { uri ->
-        if (uri != null && pendingExportContent.isNotBlank()) {
-            runCatching {
-                app.contentResolver.openOutputStream(uri)?.use { out ->
-                    out.write(pendingExportContent.toByteArray(Charsets.UTF_8))
+        val contentToWrite = pendingExportContent
+        pendingExportContent = ""
+        if (uri != null && contentToWrite.isNotBlank()) {
+            scope.launch {
+                val ok = withContext(Dispatchers.IO) {
+                    runCatching {
+                        app.contentResolver.openOutputStream(uri)?.use { out ->
+                            out.write(contentToWrite.toByteArray(Charsets.UTF_8))
+                        } ?: error("null output stream")
+                    }.isSuccess
                 }
-            }.onSuccess { viewModel.showMessage("تم حفظ الملف بنجاح") }
-                .onFailure { viewModel.showMessage("تعذر حفظ الملف") }
-            pendingExportContent = ""
+                viewModel.showMessage(if (ok) "تم حفظ الملف بنجاح" else "تعذر حفظ الملف")
+            }
         }
     }
 
     var importMode by remember { mutableStateOf("json") }
     var pendingBackupPassword by remember { mutableStateOf("") }
     val openDocLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        val mode = importMode
+        val password = pendingBackupPassword
+        pendingBackupPassword = ""
         if (uri != null) {
-            runCatching {
-                app.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
-            }.onSuccess { content ->
-                when (importMode) {
-                    "vcf" -> viewModel.importVcf(content)
-                    "csv" -> viewModel.importContactsCsv(content)
-                    else -> viewModel.restoreJsonBackup(content, pendingBackupPassword)
+            scope.launch {
+                val result = withContext(Dispatchers.IO) {
+                    runCatching {
+                        app.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+                    }
                 }
-            }.onFailure { viewModel.showMessage("تعذر قراءة الملف") }
-            pendingBackupPassword = ""
+                result.onSuccess { content ->
+                    when (mode) {
+                        "vcf" -> viewModel.importVcf(content)
+                        "csv" -> viewModel.importContactsCsv(content)
+                        else -> viewModel.restoreJsonBackup(content, password)
+                    }
+                }.onFailure { viewModel.showMessage("تعذر قراءة الملف") }
+            }
         }
     }
 
@@ -260,19 +267,21 @@ internal fun AlHatefRoot(
             Triple(tab, pair.first, pair.second)
         }
     }
-    val moveTab: (AppTab, Int) -> Unit = { tab, delta ->
-        val ordered = settings.orderedTabs().toMutableList()
-        val visible = settings.visibleTabs()
-        val visIdx = visible.indexOf(tab)
-        val targetVisIdx = visIdx + delta
-        if (visIdx >= 0 && targetVisIdx in visible.indices) {
-            val swapTab = visible[targetVisIdx]
-            val a = ordered.indexOf(tab)
-            val b = ordered.indexOf(swapTab)
-            if (a >= 0 && b >= 0) {
-                ordered[a] = swapTab
-                ordered[b] = tab
-                viewModel.updateSettings { it.copy(tabOrderCsv = ordered.joinToString(",") { t -> t.name }) }
+    val moveTab: (AppTab, Int) -> Unit = remember(settings.tabOrderCsv, settings.hiddenTabsCsv) {
+        { tab, delta ->
+            val ordered = settings.orderedTabs().toMutableList()
+            val visible = settings.visibleTabs()
+            val visIdx = visible.indexOf(tab)
+            val targetVisIdx = visIdx + delta
+            if (visIdx >= 0 && targetVisIdx in visible.indices) {
+                val swapTab = visible[targetVisIdx]
+                val a = ordered.indexOf(tab)
+                val b = ordered.indexOf(swapTab)
+                if (a >= 0 && b >= 0) {
+                    ordered[a] = swapTab
+                    ordered[b] = tab
+                    viewModel.updateSettings { it.copy(tabOrderCsv = ordered.joinToString(",") { t -> t.name }) }
+                }
             }
         }
     }
@@ -415,11 +424,13 @@ internal fun AlHatefRoot(
                                     onCopy = { viewModel.telecom.copyToClipboard("message", it); viewModel.showMessage("تم نسخ النص") },
                                     onShare = { viewModel.telecom.shareText("رسالة", it) },
                                 )
-                                AppTab.SETTINGS -> SettingsTabScreen(
-                                    settings = settings, hasContactsPerm = hasContactsPerm, hasCallLogPerm = hasCallLogPerm,
-                                    hasCallPhonePerm = viewModel.telecom.hasCallPhonePermission(),
-                                    isDefaultDialer = isDefaultDialer, isDefaultSms = isDefaultSms,
-                                    isScreeningHolder = viewModel.telecom.isCallScreeningHolder(),
+                                AppTab.SETTINGS -> {
+                                    val hasCallPhonePerm = remember(hasContactsPerm, hasCallLogPerm, isDefaultDialer) { viewModel.telecom.hasCallPhonePermission() }
+                                    val isScreeningHolder = remember(hasContactsPerm, isDefaultDialer, isDefaultSms) { viewModel.telecom.isCallScreeningHolder() }
+                                    SettingsTabScreen(
+                                        settings = settings, hasContactsPerm = hasContactsPerm, hasCallLogPerm = hasCallLogPerm,
+                                        hasCallPhonePerm = hasCallPhonePerm, isDefaultDialer = isDefaultDialer, isDefaultSms = isDefaultSms,
+                                        isScreeningHolder = isScreeningHolder,
                                     onUpdateSettings = { viewModel.updateSettings(it) },
                                     onPinTab = { viewModel.pinTabToHome(it) },
                                     onAddTag = { viewModel.addCustomTag(it) },
@@ -446,8 +457,9 @@ internal fun AlHatefRoot(
                                         openDocLauncher.launch(arrayOf("application/json", "*/*"))
                                     },
                                     onExportVcf = { pendingExportContent = viewModel.buildVcfExport(); createDocLauncher.launch("alhatef_contacts.vcf") },
-                                    onResetSettings = { viewModel.resetSettingsOnly() },
-                                )
+                                        onResetSettings = { viewModel.resetSettingsOnly() },
+                                    )
+                                }
                                 AppTab.TOOLS -> ToolsDestinationRouter(
                                     dest = dest, viewModel = viewModel, scope = scope, settings = settings,
                                     allContacts = allContacts, stats = stats, duplicates = duplicates,

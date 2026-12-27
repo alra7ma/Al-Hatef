@@ -138,9 +138,12 @@ fun RecentsScreen(
         value = withContext(Dispatchers.Default) {
             val cal = Calendar.getInstance()
             val dayLabelCache = HashMap<Int, String>(128)
-            fun dayLabelFor(ts: Long): String {
+            fun dayBucketFor(ts: Long): Int {
                 cal.timeInMillis = ts
-                val bucket = cal.get(Calendar.YEAR) * 400 + cal.get(Calendar.DAY_OF_YEAR)
+                return cal.get(Calendar.YEAR) * 400 + cal.get(Calendar.DAY_OF_YEAR)
+            }
+            fun dayLabelFor(ts: Long): String {
+                val bucket = dayBucketFor(ts)
                 return dayLabelCache.getOrPut(bucket) { ArabicPhoneUtils.formatDayHeader(ts) }
             }
 
@@ -173,11 +176,11 @@ fun RecentsScreen(
                 val counts = HashMap<String, Int>(minOf(ordered.size, 2048))
                 val suffixCache = HashMap<String, String>(512)
                 for (entry in ordered) {
-                    val dayLabel = dayLabelFor(entry.timestamp)
+                    val bucket = dayBucketFor(entry.timestamp)
                     val suffix = suffixCache[entry.number] ?: ArabicPhoneUtils.digitsOnly(entry.number).takeLast(9).also {
                         if (suffixCache.size < 4096) suffixCache[entry.number] = it
                     }
-                    val dayKey = "${dayLabel}_${suffix}_${entry.direction}"
+                    val dayKey = "${bucket}_${suffix}_${entry.direction.ordinal}"
                     val prev = counts[dayKey] ?: 0
                     counts[dayKey] = prev + 1
                     if (prev == 0) groupedMap[dayKey] = entry

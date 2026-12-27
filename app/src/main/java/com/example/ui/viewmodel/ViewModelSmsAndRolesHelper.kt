@@ -8,10 +8,12 @@ import com.example.system.SmsRepository
 import com.example.system.SmsThreadSummary
 import com.example.util.TelecomHelper
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 internal class ViewModelSmsAndRolesHelper(
     private val app: Application,
@@ -73,13 +75,17 @@ internal class ViewModelSmsAndRolesHelper(
             return
         }
         if (SmsRepository.hasSendSms(app) && telecom.isDefaultSmsApp()) {
-            val ok = SmsRepository.sendSmsDirect(app, address, body, simSlot)
-            if (ok) {
-                onMessage("تم إرسال الرسالة النصية")
-                openThread(address)
-            } else {
-                onMessage("تعذر الإرسال المباشر — جارٍ الفتح عبر تطبيق الرسائل")
-                telecom.openSms(address, body, simSlot)
+            scope.launch {
+                val ok = withContext(Dispatchers.IO) {
+                    SmsRepository.sendSmsDirect(app, address, body, simSlot)
+                }
+                if (ok) {
+                    onMessage("تم إرسال الرسالة النصية")
+                    openThread(address)
+                } else {
+                    onMessage("تعذر الإرسال المباشر — جارٍ الفتح عبر تطبيق الرسائل")
+                    telecom.openSms(address, body, simSlot)
+                }
             }
         } else {
             telecom.openSms(address, body, simSlot)

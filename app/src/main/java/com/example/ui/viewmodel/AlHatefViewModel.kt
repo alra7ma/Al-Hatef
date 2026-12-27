@@ -226,8 +226,10 @@ class AlHatefViewModel(application: Application) : AndroidViewModel(application)
                 coroutineScope {
                     val contactsDeferred = async { repo.loadSystemContacts() }
                     val logsDeferred = async { repo.loadSystemCallLogs() }
-                    _rawSystemContacts.value = contactsDeferred.await()
-                    _rawCallLogs.value = logsDeferred.await()
+                    val newContacts = contactsDeferred.await()
+                    val newLogs = logsDeferred.await()
+                    _rawSystemContacts.value = newContacts
+                    _rawCallLogs.value = newLogs
                 }
                 checkClipboard()
             } finally {

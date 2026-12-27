@@ -108,32 +108,27 @@ internal fun matchKeypadContacts(
     if (query.isBlank()) return emptyList()
     val cleanQ = ArabicPhoneUtils.convertEasternDigits(query.trim())
     val qDigits = ArabicPhoneUtils.digitsOnly(cleanQ)
-    return contacts.asSequence()
-        .filter { c ->
-            !c.isArchived && !c.isVaulted &&
-                ArabicPhoneUtils.matchesQuery(query, c.displayName, c.primaryNumber, "${c.notes} ${c.organization} ${c.jobTitle} ${c.customTag}")
-        }
-        .map { c ->
-            val calls = contactCallCount(c, callCounts)
-            val numDigits = ArabicPhoneUtils.digitsOnly(c.primaryNumber)
-            val normName = ArabicPhoneUtils.normalizeArabicText(c.displayName)
-            val wordInitialsT9 = normName.split(Regex("\\s+"))
-                .filter { it.isNotEmpty() }
-                .mapNotNull { ArabicPhoneUtils.charToT9Digit(it.first()) }
-                .joinToString("")
-            val relevance = when {
-                qDigits.isNotEmpty() && numDigits.startsWith(qDigits) -> 100
-                qDigits.isNotEmpty() && ArabicPhoneUtils.toT9(c.displayName).startsWith(qDigits) -> 92
-                qDigits.length in 2..6 && wordInitialsT9.startsWith(qDigits) -> 88
-                qDigits.isNotEmpty() && ArabicPhoneUtils.toT9(c.displayName).contains(qDigits) -> 80
-                qDigits.isNotEmpty() && numDigits.contains(qDigits) -> 70
-                else -> 50
-            } + (if (c.isStarred) 15 else 0) + (if (c.preferredSim in 1..2) 3 else 0)
-            Triple(c, calls, relevance)
-        }
-        // Rank primarily by call count in call log descending, then by match relevance!
-        .sortedWith(compareByDescending<Triple<ContactEntry, Int, Int>> { it.second }.thenByDescending { it.third })
-        .take(10)
-        .map { it.first }
-        .toList()
+    val scored = ArrayList<Triple<ContactEntry, Int, Int>>(32)
+    for (c in contacts) {
+        if (c.isArchived || c.isVaulted) continue
+        val extra = if (c.notes.isBlank() && c.organization.isBlank() && c.jobTitle.isBlank() && c.customTag.isBlank()) ""
+        else "${c.notes} ${c.organization} ${c.jobTitle} ${c.customTag}"
+        if (!ArabicPhoneUtils.matchesQuery(cleanQ, c.displayName, c.primaryNumber, extra)) continue
+
+        val calls = contactCallCount(c, callCounts)
+        val numDigits = if (qDigits.isNotEmpty()) ArabicPhoneUtils.digitsOnly(c.primaryNumber) else ""
+        val nameT9 = if (qDigits.isNotEmpty()) ArabicPhoneUtils.toT9(c.displayName) else ""
+        val wordInitT9 = if (qDigits.length in 2..6) ArabicPhoneUtils.wordInitialsT9(c.displayName) else ""
+        val relevance = when {
+            qDigits.isNotEmpty() && numDigits.startsWith(qDigits) -> 100
+            qDigits.isNotEmpty() && nameT9.startsWith(qDigits) -> 92
+            qDigits.length in 2..6 && wordInitT9.startsWith(qDigits) -> 88
+            qDigits.isNotEmpty() && nameT9.contains(qDigits) -> 80
+            qDigits.isNotEmpty() && numDigits.contains(qDigits) -> 70
+            else -> 50
+        } + (if (c.isStarred) 15 else 0) + (if (c.preferredSim in 1..2) 3 else 0)
+        scored.add(Triple(c, calls, relevance))
+    }
+    scored.sortWith(compareByDescending<Triple<ContactEntry, Int, Int>> { it.second }.thenByDescending { it.third })
+    return if (scored.size <= 10) scored.map { it.first } else scored.subList(0, 10).map { it.first }
 }

@@ -68,46 +68,11 @@ class PhoneRepository(
         if (dao.countAutomationRules() == 0) {
             dao.insertAutomationRules(
                 listOf(
-                    AutomationRuleEntity(
-                        title = "هدوء وقت النوم للعائلة فقط",
-                        triggerType = "TIME_WINDOW",
-                        triggerValue = "23:00-07:00",
-                        actionType = "SILENCE_EXCEPT_FAMILY",
-                        actionValue = "كتم غير العائلة والمفضلة",
-                        isEnabled = false,
-                    ),
-                    AutomationRuleEntity(
-                        title = "ساعات العمل على الشريحة 2",
-                        triggerType = "GROUP",
-                        triggerValue = "عمل",
-                        actionType = "USE_SIM2",
-                        actionValue = "استخدام SIM 2 تلقائياً",
-                        isEnabled = false,
-                    ),
-                    AutomationRuleEntity(
-                        title = "فلاش الكاميرا للمفضلة فقط",
-                        triggerType = "GROUP",
-                        triggerValue = "المفضلة",
-                        actionType = "FLASH_VIP",
-                        actionValue = "تشغيل التنبيه الضوئي",
-                        isEnabled = false,
-                    ),
-                    AutomationRuleEntity(
-                        title = "نطق اسم المتصل عند السماعة",
-                        triggerType = "BLUETOOTH",
-                        triggerValue = "متصل",
-                        actionType = "ANNOUNCE",
-                        actionValue = "قراءة اسم المتصل صوتياً",
-                        isEnabled = false,
-                    ),
-                    AutomationRuleEntity(
-                        title = "تذكير بمتابعة مكالمات العمل الفائتة",
-                        triggerType = "MISSED_REPEAT",
-                        triggerValue = "عمل",
-                        actionType = "REMIND",
-                        actionValue = "إضافة لمهام المعاودة",
-                        isEnabled = true,
-                    ),
+                    AutomationRuleEntity(title = "هدوء وقت النوم للعائلة فقط", triggerType = "TIME_WINDOW", triggerValue = "23:00-07:00", actionType = "SILENCE_EXCEPT_FAMILY", actionValue = "كتم غير العائلة والمفضلة", isEnabled = false),
+                    AutomationRuleEntity(title = "ساعات العمل على الشريحة 2", triggerType = "GROUP", triggerValue = "عمل", actionType = "USE_SIM2", actionValue = "استخدام SIM 2 تلقائياً", isEnabled = false),
+                    AutomationRuleEntity(title = "فلاش الكاميرا للمفضلة فقط", triggerType = "GROUP", triggerValue = "المفضلة", actionType = "FLASH_VIP", actionValue = "تشغيل التنبيه الضوئي", isEnabled = false),
+                    AutomationRuleEntity(title = "نطق اسم المتصل عند السماعة", triggerType = "BLUETOOTH", triggerValue = "متصل", actionType = "ANNOUNCE", actionValue = "قراءة اسم المتصل صوتياً", isEnabled = false),
+                    AutomationRuleEntity(title = "تذكير بمتابعة مكالمات العمل الفائتة", triggerType = "MISSED_REPEAT", triggerValue = "عمل", actionType = "REMIND", actionValue = "إضافة لمهام المعاودة", isEnabled = true),
                 )
             )
         }
@@ -289,7 +254,10 @@ class PhoneRepository(
         }.getOrDefault(false)
     }
 
-    suspend fun insertSystemContact(name: String, phone: String, email: String = "", org: String = ""): Boolean =
+    suspend fun insertSystemContact(
+        name: String, phone: String, email: String = "", org: String = "",
+        jobTitle: String = "", address: String = "", birthday: String = "",
+    ): Boolean =
         withContext(Dispatchers.IO) {
             if (!telecomHelper.hasPermission(android.Manifest.permission.WRITE_CONTACTS)) return@withContext false
             runCatching {
@@ -316,11 +284,27 @@ class PhoneRepository(
                         .withValue(ContactsContract.CommonDataKinds.Email.ADDRESS, email)
                         .build()
                 }
-                if (org.isNotBlank()) {
+                if (org.isNotBlank() || jobTitle.isNotBlank()) {
                     ops += ContentProviderOperation.newInsert(ContactsContract.Data.CONTENT_URI)
                         .withValueBackReference(ContactsContract.Data.RAW_CONTACT_ID, 0)
                         .withValue(ContactsContract.Data.MIMETYPE, ContactsContract.CommonDataKinds.Organization.CONTENT_ITEM_TYPE)
                         .withValue(ContactsContract.CommonDataKinds.Organization.COMPANY, org)
+                        .withValue(ContactsContract.CommonDataKinds.Organization.TITLE, jobTitle)
+                        .build()
+                }
+                if (address.isNotBlank()) {
+                    ops += ContentProviderOperation.newInsert(ContactsContract.Data.CONTENT_URI)
+                        .withValueBackReference(ContactsContract.Data.RAW_CONTACT_ID, 0)
+                        .withValue(ContactsContract.Data.MIMETYPE, ContactsContract.CommonDataKinds.StructuredPostal.CONTENT_ITEM_TYPE)
+                        .withValue(ContactsContract.CommonDataKinds.StructuredPostal.FORMATTED_ADDRESS, address)
+                        .build()
+                }
+                if (birthday.isNotBlank()) {
+                    ops += ContentProviderOperation.newInsert(ContactsContract.Data.CONTENT_URI)
+                        .withValueBackReference(ContactsContract.Data.RAW_CONTACT_ID, 0)
+                        .withValue(ContactsContract.Data.MIMETYPE, ContactsContract.CommonDataKinds.Event.CONTENT_ITEM_TYPE)
+                        .withValue(ContactsContract.CommonDataKinds.Event.START_DATE, birthday)
+                        .withValue(ContactsContract.CommonDataKinds.Event.TYPE, ContactsContract.CommonDataKinds.Event.TYPE_BIRTHDAY)
                         .build()
                 }
                 context.contentResolver.applyBatch(ContactsContract.AUTHORITY, ops)
