@@ -55,6 +55,8 @@ internal fun SettingsSimAndCallsCard(
     cornerDp: Dp,
     isDefaultDialer: Boolean = false,
     isDefaultSms: Boolean = false,
+    expanded: Boolean? = null,
+    onExpandedChange: ((Boolean) -> Unit)? = null,
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
     onRequestDialerRole: () -> Unit = {},
     onRequestSmsRole: () -> Unit = {},
@@ -64,13 +66,21 @@ internal fun SettingsSimAndCallsCard(
         subtitle = "تعيين التطبيق الافتراضي، الشريحة المفضلة، ومكان ولون وأيقونة كل شريحة.",
         cornerDp = cornerDp,
         icon = Icons.Default.SimCard,
+        expanded = expanded,
+        onExpandedChange = onExpandedChange,
     ) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = onRequestDialerRole, modifier = Modifier.weight(1f)) {
-                Text(if (isDefaultDialer) "الهاتف الافتراضي ✓" else "تفعيل الهاتف الافتراضي", maxLines = 1)
-            }
-            OutlinedButton(onClick = onRequestSmsRole, modifier = Modifier.weight(1f)) {
-                Text(if (isDefaultSms) "الرسائل الافتراضي ✓" else "تفعيل الرسائل الافتراضي", maxLines = 1)
+        if (!isDefaultDialer || !isDefaultSms) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (!isDefaultDialer) {
+                    OutlinedButton(onClick = onRequestDialerRole, modifier = Modifier.weight(1f)) {
+                        Text("تفعيل الهاتف الافتراضي", maxLines = 1)
+                    }
+                }
+                if (!isDefaultSms) {
+                    OutlinedButton(onClick = onRequestSmsRole, modifier = Modifier.weight(1f)) {
+                        Text("تفعيل الرسائل الافتراضي", maxLines = 1)
+                    }
+                }
             }
         }
 
@@ -208,6 +218,8 @@ private fun SimStylePicker(
 internal fun SettingsSwipeCard(
     settings: AppSettings,
     cornerDp: Dp,
+    expanded: Boolean? = null,
+    onExpandedChange: ((Boolean) -> Unit)? = null,
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
 ) {
     SettingsSectionCard(
@@ -215,6 +227,8 @@ internal fun SettingsSwipeCard(
         subtitle = "تحكم في سحب المكالمات يميناً ويساراً وتفعيل الصامت المؤقت عند الضغط المطول على #.",
         cornerDp = cornerDp,
         icon = Icons.Default.Swipe,
+        expanded = expanded,
+        onExpandedChange = onExpandedChange,
     ) {
         Text("عند السحب لليمين (بداية السطر):", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -271,6 +285,8 @@ internal fun SettingsSwipeCard(
 internal fun SettingsAppearanceCard(
     settings: AppSettings,
     cornerDp: Dp,
+    expanded: Boolean? = null,
+    onExpandedChange: ((Boolean) -> Unit)? = null,
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
 ) {
     SettingsSectionCard(
@@ -278,6 +294,8 @@ internal fun SettingsAppearanceCard(
         subtitle = "عدّل الألوان والخطوط وما يظهر في تبويب الأسماء والمسافات والزوايا.",
         cornerDp = cornerDp,
         icon = Icons.Default.Palette,
+        expanded = expanded,
+        onExpandedChange = onExpandedChange,
     ) {
         Text("العرض في تبويب الأسماء:", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -354,9 +372,13 @@ internal fun SettingsSoundSecurityBackupCard(
     isDefaultDialer: Boolean,
     isDefaultSms: Boolean = false,
     isScreeningHolder: Boolean,
+    hasOverlayPerm: Boolean = false,
+    expanded: Boolean? = null,
+    onExpandedChange: ((Boolean) -> Unit)? = null,
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
     onOpenPrivacyVault: () -> Unit,
     onRequestPerms: () -> Unit,
+    onRequestOverlayPerm: () -> Unit = {},
     onRequestDialerRole: () -> Unit,
     onRequestSmsRole: () -> Unit = {},
     onRequestScreeningRole: () -> Unit,
@@ -374,6 +396,8 @@ internal fun SettingsSoundSecurityBackupCard(
         subtitle = "نسخة احتياطية واحدة تحفظ حرفياً كل شيء: الأسماء والسجل والإعدادات والملاحظات.",
         cornerDp = cornerDp,
         icon = Icons.Default.Security,
+        expanded = expanded,
+        onExpandedChange = onExpandedChange,
     ) {
         SettingsSwitchRow("نغمة ضغط الأزرار (DTMF)", settings.keypadSound) { v ->
             onUpdateSettings { it.copy(keypadSound = v) }
@@ -405,6 +429,7 @@ internal fun SettingsSoundSecurityBackupCard(
             append(" • الهاتف الافتراضي: ").append(if (isDefaultDialer) "✓" else "✗")
             append(" • الرسائل الافتراضي: ").append(if (isDefaultSms) "✓" else "✗")
             append(" • الفحص: ").append(if (isScreeningHolder) "✓" else "✗")
+            append(" • فوق التطبيقات: ").append(if (hasOverlayPerm) "✓" else "✗")
         }
         Text(permsSummary, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
@@ -415,6 +440,9 @@ internal fun SettingsSoundSecurityBackupCard(
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = onRequestSmsRole, modifier = Modifier.weight(1f)) { Text("الرسائل الافتراضي") }
             OutlinedButton(onClick = onRequestScreeningRole, modifier = Modifier.weight(1f)) { Text("حماية المكالمات") }
+        }
+        OutlinedButton(onClick = onRequestOverlayPerm, modifier = Modifier.fillMaxWidth()) {
+            Text(if (hasOverlayPerm) "إذن الظهور فوق التطبيقات مفعل ✓" else "تفعيل إذن الظهور فوق التطبيقات")
         }
         OutlinedButton(onClick = onOpenPrivacyVault, modifier = Modifier.fillMaxWidth()) { Text("القفل والخزينة السرية") }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

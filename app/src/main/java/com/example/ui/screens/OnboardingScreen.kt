@@ -175,8 +175,15 @@ fun OnboardingScreen(
                     .testTag("onboarding_start_button"),
                 shape = RoundedCornerShape(18.dp),
             ) {
-                Text("ابدأ ومنح الصلاحيات الأساسية", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                Text("ابدأ ومنح الصلاحيات الأساسية والظهور فوق التطبيقات", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
             }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = "سيُطلب منك أيضاً إذن الظهور فوق التطبيقات لإظهار المعاينات الحية أثناء تعديل الإعدادات.",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
             Spacer(Modifier.height(8.dp))
             TextButton(onClick = { onFinish(selected, false) }) {
                 Text("المتابعة الآن بدون صلاحيات")

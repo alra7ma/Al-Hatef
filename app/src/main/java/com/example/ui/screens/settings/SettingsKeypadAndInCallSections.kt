@@ -9,11 +9,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PictureInPictureAlt
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,18 +29,69 @@ import com.example.data.model.KeypadStyle
 import kotlin.math.roundToInt
 
 @Composable
+private fun FloatingPreviewControlBar(
+    hasOverlayPerm: Boolean,
+    isFloatingShowing: Boolean,
+    onShowFloating: () -> Unit,
+    onHideFloating: () -> Unit,
+    onRequestOverlayPerm: () -> Unit,
+) {
+    if (!hasOverlayPerm) {
+        OutlinedButton(onClick = onRequestOverlayPerm, modifier = Modifier.fillMaxWidth()) {
+            Icon(Icons.Default.PictureInPictureAlt, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(6.dp))
+            Text("تفعيل المعاينة العائمة فوق التطبيقات")
+        }
+    } else {
+        OutlinedButton(
+            onClick = if (isFloatingShowing) onHideFloating else onShowFloating,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Icon(Icons.Default.PictureInPictureAlt, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(if (isFloatingShowing) "إخفاء المعاينة العائمة" else "إظهار المعاينة العائمة فوق التطبيقات")
+        }
+        if (isFloatingShowing) {
+            Text(
+                text = "اسحب المعاينة يميناً ويساراً واستخدم +/- أو التكبير بالإصبع. تُغلق تلقائياً عند طي الإعدادات.",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
 internal fun SettingsKeypadCustomizerCard(
     settings: AppSettings,
     cornerDp: Dp,
+    expanded: Boolean,
+    onExpandedChange: (Boolean) -> Unit,
+    hasOverlayPerm: Boolean,
+    isFloatingShowing: Boolean,
+    onShowFloating: () -> Unit,
+    onHideFloating: () -> Unit,
+    onRequestOverlayPerm: () -> Unit,
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
 ) {
     SettingsSectionCard(
         title = "تخصيص لوحة الأرقام والبحث T9",
-        subtitle = "حروف نوكيا 1110/1280 العربية الدقيقة، تحكم كامل مع معاينة حية داخل إطار الهاتف.",
+        subtitle = "افتح القسم لإظهار المعاينة الحية العائمة فوق التطبيقات مع التكبير والسحب.",
         cornerDp = cornerDp,
+        expanded = expanded,
+        onExpandedChange = onExpandedChange,
     ) {
-        LiveKeypadPreview(settings)
-        LiveT9SearchPreview(settings)
+        FloatingPreviewControlBar(
+            hasOverlayPerm = hasOverlayPerm,
+            isFloatingShowing = isFloatingShowing,
+            onShowFloating = onShowFloating,
+            onHideFloating = onHideFloating,
+            onRequestOverlayPerm = onRequestOverlayPerm,
+        )
+        if (!isFloatingShowing) {
+            LiveKeypadPreview(settings)
+            LiveT9SearchPreview(settings)
+        }
         Text("الحروف تحت الأرقام:", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             items(KeypadLettersMode.entries) { mode ->
@@ -125,6 +178,13 @@ internal fun SettingsKeypadCustomizerCard(
 internal fun SettingsInCallCustomizerCard(
     settings: AppSettings,
     cornerDp: Dp,
+    expanded: Boolean,
+    onExpandedChange: (Boolean) -> Unit,
+    hasOverlayPerm: Boolean,
+    isFloatingShowing: Boolean,
+    onShowFloating: () -> Unit,
+    onHideFloating: () -> Unit,
+    onRequestOverlayPerm: () -> Unit,
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
     onOpenCallPreview: () -> Unit,
 ) {
@@ -138,10 +198,21 @@ internal fun SettingsInCallCustomizerCard(
 
     SettingsSectionCard(
         title = "تخصيص شاشة المكالمة",
-        subtitle = "تحكم في شكل وأحجام كل عنصر داخل صفحة المكالمة وعاينها مباشرة.",
+        subtitle = "افتح القسم لإظهار معاينة المكالمة العائمة فوق التطبيقات وتكبيرها أو سحبها.",
         cornerDp = cornerDp,
+        expanded = expanded,
+        onExpandedChange = onExpandedChange,
     ) {
-        LiveInCallPreview(settings)
+        FloatingPreviewControlBar(
+            hasOverlayPerm = hasOverlayPerm,
+            isFloatingShowing = isFloatingShowing,
+            onShowFloating = onShowFloating,
+            onHideFloating = onHideFloating,
+            onRequestOverlayPerm = onRequestOverlayPerm,
+        )
+        if (!isFloatingShowing) {
+            LiveInCallPreview(settings)
+        }
         Text("نمط خلفية المكالمة:", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             items(bgOptions) { (key, label) ->

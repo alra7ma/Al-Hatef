@@ -54,37 +54,41 @@ import com.example.ui.theme.SalmonPrimary
 private fun MiniPhoneFrame(
     label: String,
     screenColor: Color,
+    scale: Float = 1f,
+    showLabel: Boolean = true,
     content: @Composable () -> Unit,
 ) {
+    val s = scale.coerceIn(0.5f, 1.7f)
     Column(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = if (showLabel) Modifier.fillMaxWidth() else Modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy((6f * s).dp),
     ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.primary,
-        )
+        if (showLabel) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
         Box(
             modifier = Modifier
-                .width(236.dp)
-                .clip(RoundedCornerShape(28.dp))
-                .border(3.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f), RoundedCornerShape(28.dp))
+                .width((236f * s).dp)
+                .clip(RoundedCornerShape((28f * s).dp))
+                .border((3f * s).dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f), RoundedCornerShape((28f * s).dp))
                 .background(screenColor)
-                .padding(horizontal = 10.dp, vertical = 10.dp),
+                .padding(horizontal = (10f * s).dp, vertical = (10f * s).dp),
         ) {
             Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                // Status bar pill notch
                 Box(
                     modifier = Modifier
-                        .width(46.dp)
-                        .height(5.dp)
+                        .width((46f * s).dp)
+                        .height((5f * s).dp)
                         .clip(CircleShape)
                         .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.25f)),
                 )
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height((8f * s).dp))
                 content()
             }
         }
@@ -92,14 +96,19 @@ private fun MiniPhoneFrame(
 }
 
 @Composable
-internal fun LiveKeypadPreview(settings: AppSettings) {
-    val keyHeight = (settings.keypadButtonHeightDp * 0.44f).coerceIn(22f, 40f).dp
-    val rowGap = (settings.keypadRowSpacingDp * 0.42f).coerceIn(2f, 10f).dp
-    val digitSp = (settings.keypadDigitSizeSp * 0.48f).coerceIn(9f, 18f).sp
-    val letterSp = (settings.keypadLetterSizeSp * 0.62f).coerceIn(5f, 9f).sp
-    val cornerDp = (settings.keypadCornerRadiusDp * 0.55f).coerceIn(4f, 22f).dp
+fun LiveKeypadPreview(
+    settings: AppSettings,
+    scale: Float = 1f,
+    showLabel: Boolean = true,
+) {
+    val s = scale.coerceIn(0.5f, 1.7f)
+    val keyHeight = ((settings.keypadButtonHeightDp * 0.44f).coerceIn(22f, 40f) * s).dp
+    val rowGap = ((settings.keypadRowSpacingDp * 0.42f).coerceIn(2f, 10f) * s).dp
+    val digitSp = ((settings.keypadDigitSizeSp * 0.48f).coerceIn(9f, 18f) * s).sp
+    val letterSp = ((settings.keypadLetterSizeSp * 0.62f).coerceIn(5f, 9f) * s).sp
+    val cornerDp = ((settings.keypadCornerRadiusDp * 0.55f).coerceIn(4f, 22f) * s).dp
     val keyShape = when (settings.keypadStyle) {
-        KeypadStyle.MINIMAL -> RoundedCornerShape(8.dp)
+        KeypadStyle.MINIMAL -> RoundedCornerShape((8f * s).dp)
         else -> RoundedCornerShape(cornerDp)
     }
     val keyBg = if (settings.keypadStyle == KeypadStyle.MINIMAL) Color.Transparent
@@ -115,36 +124,38 @@ internal fun LiveKeypadPreview(settings: AppSettings) {
     MiniPhoneFrame(
         label = "معاينة حية للوحة الأرقام",
         screenColor = MaterialTheme.colorScheme.surface,
+        scale = s,
+        showLabel = showLabel,
     ) {
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
             Text(
                 text = "01022360003",
-                fontSize = (settings.dialNumberSizeSp * 0.42f).coerceIn(10f, 19f).sp,
+                fontSize = ((settings.dialNumberSizeSp * 0.42f).coerceIn(10f, 19f) * s).sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
             )
         }
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height((6f * s).dp))
         Row(
-            modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
+            modifier = Modifier.fillMaxWidth().padding(bottom = (6f * s).dp),
             horizontalArrangement = simAlign,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             simOrder.forEachIndexed { idx, slot ->
-                if (idx > 0) Spacer(Modifier.width(6.dp))
+                if (idx > 0) Spacer(Modifier.width((6f * s).dp))
                 val c = simColorFor(if (slot == 1) settings.sim1ColorHex else settings.sim2ColorHex, slot)
                 val ic = simIconFor(if (slot == 1) settings.sim1IconName else settings.sim2IconName)
                 Surface(shape = CircleShape, color = c.copy(alpha = 0.16f)) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                        modifier = Modifier.padding(horizontal = (6f * s).dp, vertical = (2f * s).dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        horizontalArrangement = Arrangement.spacedBy((2f * s).dp),
                     ) {
-                        Icon(ic, contentDescription = null, tint = c, modifier = Modifier.size(10.dp))
+                        Icon(ic, contentDescription = null, tint = c, modifier = Modifier.size((10f * s).dp))
                         Text(
                             if (slot == 1) settings.sim1Label.take(6) else settings.sim2Label.take(6),
-                            fontSize = 7.sp,
+                            fontSize = (7f * s).sp,
                             color = c,
                         )
                     }
@@ -154,7 +165,7 @@ internal fun LiveKeypadPreview(settings: AppSettings) {
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
             Column(verticalArrangement = Arrangement.spacedBy(rowGap), modifier = Modifier.fillMaxWidth()) {
                 KEYPAD_ROWS.forEach { row ->
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy((5f * s).dp)) {
                         row.forEach { key ->
                             val sub = when {
                                 key.digit == '0' -> "+"
@@ -179,26 +190,33 @@ internal fun LiveKeypadPreview(settings: AppSettings) {
                 }
             }
         }
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height((6f * s).dp))
         Box(
             modifier = Modifier
                 .fillMaxWidth(settings.callButtonWidthPercent.coerceIn(0.32f, 0.90f))
-                .height((settings.callButtonHeightDp * 0.42f).coerceIn(22f, 34f).dp)
+                .height(((settings.callButtonHeightDp * 0.42f).coerceIn(22f, 34f) * s).dp)
                 .clip(CircleShape)
                 .background(Brush.horizontalGradient(listOf(SalmonPrimary, SalmonDeep))),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(Icons.Default.Call, contentDescription = null, tint = Color.White, modifier = Modifier.size(13.dp))
+            Icon(Icons.Default.Call, contentDescription = null, tint = Color.White, modifier = Modifier.size((13f * s).dp))
         }
     }
 }
 
 @Composable
-internal fun LiveT9SearchPreview(settings: AppSettings) {
-    val corner = (settings.cardCornerRadiusDp * 0.65f).coerceIn(6f, 18f).dp
+fun LiveT9SearchPreview(
+    settings: AppSettings,
+    scale: Float = 1f,
+    showLabel: Boolean = true,
+) {
+    val s = scale.coerceIn(0.5f, 1.7f)
+    val corner = ((settings.cardCornerRadiusDp * 0.65f).coerceIn(6f, 18f) * s).dp
     MiniPhoneFrame(
         label = "معاينة البحث الذكي T9 (الأكثر اتصالاً أولاً)",
         screenColor = MaterialTheme.colorScheme.surface,
+        scale = s,
+        showLabel = showLabel,
     ) {
         Surface(
             shape = RoundedCornerShape(corner),
@@ -206,17 +224,17 @@ internal fun LiveT9SearchPreview(settings: AppSettings) {
             modifier = Modifier.fillMaxWidth(),
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 5.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = (8f * s).dp, vertical = (5f * s).dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("بحث T9:", fontSize = 8.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("بحث T9:", fontSize = (8f * s).sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                    Text("5242 (س ا ر ة)", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                    Text("5242 (س ا ر ة)", fontSize = (9f * s).sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                 }
             }
         }
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height((6f * s).dp))
         val samples = listOf(
             Triple("سارة محمود", "01022360003", "18 مكالمة"),
             Triple("سارة أحمد", "01155443322", "4 مكالمات"),
@@ -226,30 +244,30 @@ internal fun LiveT9SearchPreview(settings: AppSettings) {
                 shape = RoundedCornerShape(corner),
                 color = if (idx == 0) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
                 else MaterialTheme.colorScheme.surfaceContainerLow,
-                modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                modifier = Modifier.fillMaxWidth().padding(vertical = (2f * s).dp),
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                    modifier = Modifier.padding(horizontal = (8f * s).dp, vertical = (5f * s).dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy((6f * s).dp),
                 ) {
                     Box(
-                        modifier = Modifier.size((settings.avatarSizeDp * 0.52f).coerceIn(18f, 30f).dp)
+                        modifier = Modifier.size(((settings.avatarSizeDp * 0.52f).coerceIn(18f, 30f) * s).dp)
                             .clip(CircleShape)
                             .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text(name.take(1), fontSize = 9.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                        Text(name.take(1), fontSize = (9f * s).sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                     }
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(name, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(name, fontSize = (9f * s).sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         if (settings.contactsShowNumber) {
                             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                                Text(num, fontSize = 7.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(num, fontSize = (7f * s).sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                     }
-                    Text(calls, fontSize = 7.sp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                    Text(calls, fontSize = (7f * s).sp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -257,7 +275,12 @@ internal fun LiveT9SearchPreview(settings: AppSettings) {
 }
 
 @Composable
-internal fun LiveInCallPreview(settings: AppSettings) {
+fun LiveInCallPreview(
+    settings: AppSettings,
+    scale: Float = 1f,
+    showLabel: Boolean = true,
+) {
+    val s = scale.coerceIn(0.5f, 1.7f)
     val bgBrush = when (settings.inCallBgStyle) {
         "OCEAN_DARK" -> Brush.verticalGradient(listOf(Color(0xFF0A2438), Color(0xFF061522)))
         "EMERALD_DARK" -> Brush.verticalGradient(listOf(Color(0xFF0B2C24), Color(0xFF051814)))
@@ -265,28 +288,35 @@ internal fun LiveInCallPreview(settings: AppSettings) {
         "AMOLED" -> Brush.verticalGradient(listOf(Color.Black, Color.Black))
         else -> Brush.verticalGradient(listOf(Color(0xFF2E1A18), Color(0xFF160B0A)))
     }
-    val avatarSize = (settings.inCallAvatarSizeDp * 0.48f).coerceIn(36f, 70f).dp
-    val nameSp = (settings.inCallNameSizeSp * 0.42f).coerceIn(9f, 17f).sp
-    val numSp = (settings.inCallNumberSizeSp * 0.50f).coerceIn(7f, 12f).sp
-    val btnSize = (settings.inCallButtonSizeDp * 0.44f).coerceIn(22f, 34f).dp
-    val endSize = (settings.inCallEndButtonSizeDp * 0.44f).coerceIn(26f, 40f).dp
+    val avatarSize = ((settings.inCallAvatarSizeDp * 0.48f).coerceIn(36f, 70f) * s).dp
+    val nameSp = ((settings.inCallNameSizeSp * 0.42f).coerceIn(9f, 17f) * s).sp
+    val numSp = ((settings.inCallNumberSizeSp * 0.50f).coerceIn(7f, 12f) * s).sp
+    val btnSize = ((settings.inCallButtonSizeDp * 0.44f).coerceIn(22f, 34f) * s).dp
+    val endSize = ((settings.inCallEndButtonSizeDp * 0.44f).coerceIn(26f, 40f) * s).dp
 
     MiniPhoneFrame(
         label = "معاينة حية لشاشة المكالمة",
         screenColor = Color(0xFF160B0A),
+        scale = s,
+        showLabel = showLabel,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(18.dp))
+                .clip(RoundedCornerShape((18f * s).dp))
                 .background(bgBrush)
-                .padding(vertical = 12.dp, horizontal = 8.dp),
+                .padding(vertical = (12f * s).dp, horizontal = (8f * s).dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(5.dp),
+            verticalArrangement = Arrangement.spacedBy((5f * s).dp),
         ) {
             if (settings.inCallShowCountryBadge) {
                 Surface(shape = CircleShape, color = Color.White.copy(alpha = 0.14f)) {
-                    Text("مصر", fontSize = 7.sp, color = Color.White, modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp))
+                    Text(
+                        "مصر",
+                        fontSize = (7f * s).sp,
+                        color = Color.White,
+                        modifier = Modifier.padding(horizontal = (8f * s).dp, vertical = (2f * s).dp),
+                    )
                 }
             }
             Box(
@@ -308,10 +338,10 @@ internal fun LiveInCallPreview(settings: AppSettings) {
                 Text("01022360003", fontSize = numSp, color = Color.White.copy(alpha = 0.8f))
             }
             if (settings.inCallShowTimer) {
-                Text("00:42", fontSize = 8.sp, color = Color.White.copy(alpha = 0.7f))
+                Text("00:42", fontSize = (8f * s).sp, color = Color.White.copy(alpha = 0.7f))
             }
-            Spacer(Modifier.height(4.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Spacer(Modifier.height((4f * s).dp))
+            Row(horizontalArrangement = Arrangement.spacedBy((8f * s).dp), verticalAlignment = Alignment.CenterVertically) {
                 listOfNotNull(
                     Icons.Default.MicOff,
                     Icons.AutoMirrored.Filled.VolumeUp,
@@ -326,7 +356,7 @@ internal fun LiveInCallPreview(settings: AppSettings) {
                     }
                 }
             }
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height((6f * s).dp))
             Box(
                 modifier = Modifier.size(endSize).clip(CircleShape).background(CallMissedRed),
                 contentAlignment = Alignment.Center,

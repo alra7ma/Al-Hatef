@@ -150,12 +150,11 @@ internal fun AlHatefRoot(
         )
         (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) base + Manifest.permission.POST_NOTIFICATIONS else base).toTypedArray()
     }
+    val overlayPerm = rememberOverlayPermissionState(app)
     val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        viewModel.refreshSystemData()
+        viewModel.refreshSystemData(); overlayPerm.launchIfArmed()
     }
-    val roleLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        viewModel.refreshSystemData()
-    }
+    val roleLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { viewModel.refreshSystemData() }
     val notifPermLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     fun scheduleReminderSafe(name: String, phone: String, title: String, dueAt: Long) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !viewModel.telecom.hasNotificationsPermission()) {
@@ -224,7 +223,7 @@ internal fun AlHatefRoot(
                     startTab = if (profileId == "business") AppTab.RECENTS else AppTab.KEYPAD,
                 )
             }
-            if (requestPerms) permLauncher.launch(corePermissions)
+            if (requestPerms) { overlayPerm.armChainPrompt(); permLauncher.launch(corePermissions) }
         }
         return
     }
@@ -430,7 +429,7 @@ internal fun AlHatefRoot(
                                     SettingsTabScreen(
                                         settings = settings, hasContactsPerm = hasContactsPerm, hasCallLogPerm = hasCallLogPerm,
                                         hasCallPhonePerm = hasCallPhonePerm, isDefaultDialer = isDefaultDialer, isDefaultSms = isDefaultSms,
-                                        isScreeningHolder = isScreeningHolder,
+                                        isScreeningHolder = isScreeningHolder, hasOverlayPerm = overlayPerm.hasPermission, onRequestOverlayPerm = overlayPerm.request,
                                     onUpdateSettings = { viewModel.updateSettings(it) },
                                     onPinTab = { viewModel.pinTabToHome(it) },
                                     onAddTag = { viewModel.addCustomTag(it) },

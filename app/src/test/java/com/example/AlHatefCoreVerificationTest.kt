@@ -433,4 +433,16 @@ class AlHatefCoreVerificationTest {
         )
         assertEquals(2L, ranked.first().id)
     }
+
+    @Test
+    fun `floating preview overlay permission intent and zoom bounds are valid`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val intent = com.example.system.FloatingPreviewOverlay.createOverlayPermissionIntent(context)
+        assertEquals(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, intent.action)
+        assertEquals("package:${context.packageName}", intent.dataString)
+        assertEquals(com.example.system.MIN_PREVIEW_SCALE, com.example.system.clampPreviewScale(0.1f), 0.0001f)
+        assertEquals(com.example.system.MAX_PREVIEW_SCALE, com.example.system.clampPreviewScale(4.0f), 0.0001f)
+        assertEquals(1.0f, com.example.system.clampPreviewScale(1.0f), 0.0001f)
+        assertEquals(3, com.example.system.FloatingPreviewMode.entries.size)
+    }
 }

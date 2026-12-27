@@ -1,5 +1,8 @@
 package com.example
 
+import android.content.Context
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -8,14 +11,62 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.data.model.ContactEntry
+import com.example.system.FloatingPreviewOverlay
 import com.example.ui.components.LtrPhoneText
 import com.example.ui.screens.ContactDetailSheet
 import com.example.ui.viewmodel.AlHatefViewModel
+
+internal class OverlayPermissionState(
+    val hasPermission: Boolean,
+    val request: () -> Unit,
+    val armChainPrompt: () -> Unit,
+    val launchIfArmed: () -> Unit,
+)
+
+@Composable
+internal fun rememberOverlayPermissionState(context: Context): OverlayPermissionState {
+    val appCtx = remember(context) { context.applicationContext }
+    var hasOverlay by remember { mutableStateOf(FloatingPreviewOverlay.canDrawOverlays(appCtx)) }
+    var armed by remember { mutableStateOf(false) }
+    val overlayLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        hasOverlay = FloatingPreviewOverlay.canDrawOverlays(appCtx)
+    }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                hasOverlay = FloatingPreviewOverlay.canDrawOverlays(appCtx)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    val requestOverlay: () -> Unit = {
+        runCatching { overlayLauncher.launch(FloatingPreviewOverlay.createOverlayPermissionIntent(appCtx)) }
+    }
+    return OverlayPermissionState(
+        hasPermission = hasOverlay,
+        request = requestOverlay,
+        armChainPrompt = { armed = true },
+        launchIfArmed = {
+            if (armed) {
+                armed = false
+                if (!FloatingPreviewOverlay.canDrawOverlays(appCtx)) {
+                    requestOverlay()
+                }
+            }
+        },
+    )
+}
 
 @Composable
 internal fun AlHatefOverlays(

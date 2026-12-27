@@ -36,6 +36,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -43,11 +45,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.model.AppSettings
 import com.example.data.model.AppTab
+import com.example.system.FloatingPreviewMode
+import com.example.system.FloatingPreviewOverlay
 import kotlin.math.roundToInt
 
 private enum class SettingsSectionFilter(val labelAr: String) {
@@ -59,6 +65,17 @@ private enum class SettingsSectionFilter(val labelAr: String) {
     SYSTEM("الأمان والنسخ الكامل"),
 }
 
+private enum class SettingsSectionId(val filter: SettingsSectionFilter) {
+    SIM_CALLS(SettingsSectionFilter.ESSENTIALS),
+    KEYPAD_CFG(SettingsSectionFilter.DESIGN),
+    INCALL_CFG(SettingsSectionFilter.DESIGN),
+    APPEARANCE_CFG(SettingsSectionFilter.DESIGN),
+    TABS_MGR(SettingsSectionFilter.NAVIGATION),
+    TAGS_MGR(SettingsSectionFilter.NAVIGATION),
+    SWIPE_CFG(SettingsSectionFilter.GESTURES),
+    SYSTEM_CFG(SettingsSectionFilter.SYSTEM),
+}
+
 @Composable
 fun SettingsTabScreen(
     settings: AppSettings,
@@ -68,6 +85,8 @@ fun SettingsTabScreen(
     isDefaultDialer: Boolean,
     isDefaultSms: Boolean = false,
     isScreeningHolder: Boolean,
+    hasOverlayPerm: Boolean = false,
+    onRequestOverlayPerm: () -> Unit = {},
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
     onPinTab: (AppTab) -> Unit,
     onAddTag: (String) -> Unit,
@@ -86,11 +105,91 @@ fun SettingsTabScreen(
     onExportVcf: () -> Unit,
     onResetSettings: () -> Unit,
 ) {
+    val context = LocalContext.current
     var activeFilter by remember { mutableStateOf(SettingsSectionFilter.ALL) }
+    // Keep strictly ONE settings section expanded at a time.
+    var expandedSection by remember { mutableStateOf<SettingsSectionId?>(SettingsSectionId.SIM_CALLS) }
+    var openPreviewSection by remember { mutableStateOf<FloatingPreviewMode?>(null) }
+    val isFloatingShowing by FloatingPreviewOverlay.isShowing.collectAsStateWithLifecycle()
     val cardCorner = settings.cardCornerRadiusDp.coerceIn(8, 28).dp
 
     fun shows(target: SettingsSectionFilter): Boolean =
         activeFilter == SettingsSectionFilter.ALL || activeFilter == target
+
+    fun openFloatingFor(section: FloatingPreviewMode) {
+        openPreviewSection = section
+        val modes = if (section == FloatingPreviewMode.INCALL) {
+            listOf(FloatingPreviewMode.INCALL)
+        } else {
+            listOf(FloatingPreviewMode.KEYPAD, FloatingPreviewMode.T9)
+        }
+        if (hasOverlayPerm) {
+            FloatingPreviewOverlay.show(
+                context = context,
+                mode = section,
+                settings = settings,
+                availableModes = modes,
+                onClose = { openPreviewSection = null },
+            )
+        }
+    }
+
+    fun onSectionToggled(id: SettingsSectionId, isOpen: Boolean) {
+        if (isOpen) {
+            expandedSection = id
+            when (id) {
+                SettingsSectionId.KEYPAD_CFG -> openFloatingFor(FloatingPreviewMode.KEYPAD)
+                SettingsSectionId.INCALL_CFG -> openFloatingFor(FloatingPreviewMode.INCALL)
+                else -> {
+                    openPreviewSection = null
+                    FloatingPreviewOverlay.hide()
+                }
+            }
+        } else if (expandedSection == id) {
+            expandedSection = null
+            if (id == SettingsSectionId.KEYPAD_CFG || id == SettingsSectionId.INCALL_CFG) {
+                openPreviewSection = null
+                FloatingPreviewOverlay.hide()
+            }
+        }
+    }
+
+    LaunchedEffect(settings) {
+        FloatingPreviewOverlay.updateSettings(settings)
+    }
+
+    LaunchedEffect(activeFilter) {
+        val current = expandedSection
+        if (current != null && !shows(current.filter)) {
+            expandedSection = null
+        }
+        if (!shows(SettingsSectionFilter.DESIGN)) {
+            openPreviewSection = null
+            FloatingPreviewOverlay.hide()
+        }
+    }
+
+    LaunchedEffect(hasOverlayPerm, openPreviewSection) {
+        val target = openPreviewSection
+        if (hasOverlayPerm && target != null && !isFloatingShowing) {
+            val modes = if (target == FloatingPreviewMode.INCALL) {
+                listOf(FloatingPreviewMode.INCALL)
+            } else {
+                listOf(FloatingPreviewMode.KEYPAD, FloatingPreviewMode.T9)
+            }
+            FloatingPreviewOverlay.show(
+                context = context,
+                mode = target,
+                settings = settings,
+                availableModes = modes,
+                onClose = { openPreviewSection = null },
+            )
+        }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose { FloatingPreviewOverlay.hide() }
+    }
 
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp)) {
         Text(
@@ -143,31 +242,97 @@ fun SettingsTabScreen(
             }
             if (shows(SettingsSectionFilter.ESSENTIALS)) {
                 item(key = "sim_calls") {
-                    SettingsSimAndCallsCard(settings, cardCorner, isDefaultDialer, isDefaultSms, onUpdateSettings, onRequestDialerRole, onRequestSmsRole)
+                    SettingsSimAndCallsCard(
+                        settings = settings,
+                        cornerDp = cardCorner,
+                        isDefaultDialer = isDefaultDialer,
+                        isDefaultSms = isDefaultSms,
+                        expanded = expandedSection == SettingsSectionId.SIM_CALLS,
+                        onExpandedChange = { onSectionToggled(SettingsSectionId.SIM_CALLS, it) },
+                        onUpdateSettings = onUpdateSettings,
+                        onRequestDialerRole = onRequestDialerRole,
+                        onRequestSmsRole = onRequestSmsRole,
+                    )
                 }
             }
             if (shows(SettingsSectionFilter.DESIGN)) {
                 item(key = "keypad_cfg") {
-                    SettingsKeypadCustomizerCard(settings, cardCorner, onUpdateSettings)
+                    SettingsKeypadCustomizerCard(
+                        settings = settings,
+                        cornerDp = cardCorner,
+                        expanded = expandedSection == SettingsSectionId.KEYPAD_CFG,
+                        onExpandedChange = { onSectionToggled(SettingsSectionId.KEYPAD_CFG, it) },
+                        hasOverlayPerm = hasOverlayPerm,
+                        isFloatingShowing = isFloatingShowing && openPreviewSection != FloatingPreviewMode.INCALL,
+                        onShowFloating = { openFloatingFor(FloatingPreviewMode.KEYPAD) },
+                        onHideFloating = {
+                            openPreviewSection = null
+                            FloatingPreviewOverlay.hide()
+                        },
+                        onRequestOverlayPerm = onRequestOverlayPerm,
+                        onUpdateSettings = onUpdateSettings,
+                    )
                 }
                 item(key = "incall_cfg") {
-                    SettingsInCallCustomizerCard(settings, cardCorner, onUpdateSettings, onOpenCallPreview)
+                    SettingsInCallCustomizerCard(
+                        settings = settings,
+                        cornerDp = cardCorner,
+                        expanded = expandedSection == SettingsSectionId.INCALL_CFG,
+                        onExpandedChange = { onSectionToggled(SettingsSectionId.INCALL_CFG, it) },
+                        hasOverlayPerm = hasOverlayPerm,
+                        isFloatingShowing = isFloatingShowing && openPreviewSection == FloatingPreviewMode.INCALL,
+                        onShowFloating = { openFloatingFor(FloatingPreviewMode.INCALL) },
+                        onHideFloating = {
+                            openPreviewSection = null
+                            FloatingPreviewOverlay.hide()
+                        },
+                        onRequestOverlayPerm = onRequestOverlayPerm,
+                        onUpdateSettings = onUpdateSettings,
+                        onOpenCallPreview = onOpenCallPreview,
+                    )
                 }
                 item(key = "appearance_cfg") {
-                    SettingsAppearanceCard(settings, cardCorner, onUpdateSettings)
+                    SettingsAppearanceCard(
+                        settings = settings,
+                        cornerDp = cardCorner,
+                        expanded = expandedSection == SettingsSectionId.APPEARANCE_CFG,
+                        onExpandedChange = { onSectionToggled(SettingsSectionId.APPEARANCE_CFG, it) },
+                        onUpdateSettings = onUpdateSettings,
+                    )
                 }
             }
             if (shows(SettingsSectionFilter.NAVIGATION)) {
                 item(key = "tabs_mgr") {
-                    SettingsTabsManagerCard(settings, cardCorner, onUpdateSettings, onPinTab)
+                    SettingsTabsManagerCard(
+                        settings = settings,
+                        cornerDp = cardCorner,
+                        expanded = expandedSection == SettingsSectionId.TABS_MGR,
+                        onExpandedChange = { onSectionToggled(SettingsSectionId.TABS_MGR, it) },
+                        onUpdateSettings = onUpdateSettings,
+                        onPinTab = onPinTab,
+                    )
                 }
                 item(key = "tags_mgr") {
-                    SettingsTagsManagerCard(settings, cardCorner, onAddTag, onRenameTag, onDeleteTag)
+                    SettingsTagsManagerCard(
+                        settings = settings,
+                        cornerDp = cardCorner,
+                        expanded = expandedSection == SettingsSectionId.TAGS_MGR,
+                        onExpandedChange = { onSectionToggled(SettingsSectionId.TAGS_MGR, it) },
+                        onAddTag = onAddTag,
+                        onRenameTag = onRenameTag,
+                        onDeleteTag = onDeleteTag,
+                    )
                 }
             }
             if (shows(SettingsSectionFilter.GESTURES)) {
                 item(key = "swipe_cfg") {
-                    SettingsSwipeCard(settings, cardCorner, onUpdateSettings)
+                    SettingsSwipeCard(
+                        settings = settings,
+                        cornerDp = cardCorner,
+                        expanded = expandedSection == SettingsSectionId.SWIPE_CFG,
+                        onExpandedChange = { onSectionToggled(SettingsSectionId.SWIPE_CFG, it) },
+                        onUpdateSettings = onUpdateSettings,
+                    )
                 }
             }
             if (shows(SettingsSectionFilter.SYSTEM)) {
@@ -181,9 +346,13 @@ fun SettingsTabScreen(
                         isDefaultDialer = isDefaultDialer,
                         isDefaultSms = isDefaultSms,
                         isScreeningHolder = isScreeningHolder,
+                        hasOverlayPerm = hasOverlayPerm,
+                        expanded = expandedSection == SettingsSectionId.SYSTEM_CFG,
+                        onExpandedChange = { onSectionToggled(SettingsSectionId.SYSTEM_CFG, it) },
                         onUpdateSettings = onUpdateSettings,
                         onOpenPrivacyVault = onOpenPrivacyVault,
                         onRequestPerms = onRequestPerms,
+                        onRequestOverlayPerm = onRequestOverlayPerm,
                         onRequestDialerRole = onRequestDialerRole,
                         onRequestSmsRole = onRequestSmsRole,
                         onRequestScreeningRole = onRequestScreeningRole,
@@ -207,9 +376,16 @@ internal fun SettingsSectionCard(
     cornerDp: Dp,
     icon: ImageVector? = null,
     initiallyExpanded: Boolean = true,
+    expanded: Boolean? = null,
+    onExpandedChange: ((Boolean) -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
-    var expanded by remember { mutableStateOf(initiallyExpanded) }
+    var localExpanded by remember { mutableStateOf(initiallyExpanded) }
+    val isExpanded = expanded ?: localExpanded
+    fun toggle() {
+        val next = !isExpanded
+        if (onExpandedChange != null) onExpandedChange(next) else localExpanded = next
+    }
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(cornerDp),
@@ -217,7 +393,7 @@ internal fun SettingsSectionCard(
     ) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(
-                modifier = Modifier.fillMaxWidth().clickable { expanded = !expanded },
+                modifier = Modifier.fillMaxWidth().clickable { toggle() },
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
@@ -237,12 +413,12 @@ internal fun SettingsSectionCard(
                     }
                 }
                 Icon(
-                    if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                    contentDescription = if (expanded) "طي القسم" else "توسيع القسم",
+                    if (isExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                    contentDescription = if (isExpanded) "طي القسم" else "توسيع القسم",
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            AnimatedVisibility(visible = expanded) {
+            AnimatedVisibility(visible = isExpanded) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     content()
                 }

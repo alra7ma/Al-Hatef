@@ -44,6 +44,8 @@ import com.example.data.model.AppTab
 internal fun SettingsTabsManagerCard(
     settings: AppSettings,
     cornerDp: Dp,
+    expanded: Boolean? = null,
+    onExpandedChange: ((Boolean) -> Unit)? = null,
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
     onPinTab: (AppTab) -> Unit,
 ) {
@@ -63,6 +65,8 @@ internal fun SettingsTabsManagerCard(
         title = "التبويبات السفلية وصفحات المفضلة",
         subtitle = "اضغط مطولاً ثانيتين على أي تبويب بالأسفل لتحريكه فوراً. صفحات المفضلة الحالية: ${settings.favoritePagesCount} (حتى 10 من علامة +).",
         cornerDp = cornerDp,
+        expanded = expanded,
+        onExpandedChange = onExpandedChange,
     ) {
         Text("التبويب الافتراضي عند فتح التطبيق:", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -125,6 +129,8 @@ internal fun SettingsTabsManagerCard(
 internal fun SettingsTagsManagerCard(
     settings: AppSettings,
     cornerDp: Dp,
+    expanded: Boolean? = null,
+    onExpandedChange: ((Boolean) -> Unit)? = null,
     onAddTag: (String) -> Unit,
     onRenameTag: (String, String) -> Unit,
     onDeleteTag: (String) -> Unit,
@@ -138,6 +144,8 @@ internal fun SettingsTagsManagerCard(
         title = "إدارة الوسوم والتصنيفات",
         subtitle = "أضف وسوماً جديدة، أو عدّل اسم أي وسم، أو احذفه مع تحديث جهات الاتصال تلقائياً.",
         cornerDp = cornerDp,
+        expanded = expanded,
+        onExpandedChange = onExpandedChange,
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),

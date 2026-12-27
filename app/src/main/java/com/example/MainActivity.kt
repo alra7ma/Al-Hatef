@@ -11,6 +11,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.model.AppTab
 import com.example.data.model.ToolsDestination
 import com.example.system.AlHatefWidgetProvider
+import com.example.system.FloatingPreviewOverlay
 import com.example.ui.theme.AlHatefTheme
 import com.example.ui.viewmodel.AlHatefViewModel
 import com.example.util.ArabicPhoneUtils
@@ -49,6 +50,11 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         viewModel.checkClipboard()
         viewModel.refreshSmsAndRoles()
+    }
+
+    override fun onDestroy() {
+        if (isFinishing) FloatingPreviewOverlay.hide()
+        super.onDestroy()
     }
 
     private fun handleDialIntent(intent: Intent?) {
