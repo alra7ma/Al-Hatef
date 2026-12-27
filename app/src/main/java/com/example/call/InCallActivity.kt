@@ -6,11 +6,17 @@ import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.media.AudioManager
+import android.os.Build
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.AlHatefApp
 import com.example.data.model.AppSettings
@@ -24,6 +30,7 @@ class InCallActivity : ComponentActivity(), SensorEventListener {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        configureLockScreenFlags()
         enableEdgeToEdge()
         sensorManager = getSystemService(Context.SENSOR_SERVICE) as? SensorManager
         accelSensor = sensorManager?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
@@ -33,6 +40,17 @@ class InCallActivity : ComponentActivity(), SensorEventListener {
             val settings by app.preferences.settingsFlow.collectAsStateWithLifecycle(initialValue = AppSettings())
             val callState by CallManager.state.collectAsStateWithLifecycle()
             flipSilenceEnabled = settings.flipToSilence
+
+            var sawCall by remember { mutableStateOf(callState.hasCall) }
+            LaunchedEffect(callState.hasCall) {
+                if (callState.hasCall) sawCall = true
+            }
+            LaunchedEffect(sawCall, callState.hasCall, callState.endedSummaryNumber, settings.showPostCallSummary) {
+                if (sawCall && !callState.hasCall && (callState.endedSummaryNumber == null || !settings.showPostCallSummary)) {
+                    CallManager.clearEndedSummary()
+                    finish()
+                }
+            }
 
             AlHatefTheme(
                 themeMode = settings.themeMode,
@@ -52,6 +70,21 @@ class InCallActivity : ComponentActivity(), SensorEventListener {
                 )
             }
         }
+    }
+
+    private fun configureLockScreenFlags() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            setShowWhenLocked(true)
+            setTurnScreenOn(true)
+        } else {
+            @Suppress("DEPRECATION")
+            window.addFlags(
+                WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
+                    WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON or
+                    WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD
+            )
+        }
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
 
     override fun onResume() {

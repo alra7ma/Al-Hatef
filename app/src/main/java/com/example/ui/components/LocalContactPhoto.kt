@@ -61,6 +61,7 @@ fun LocalContactPhoto(
     val targetPx = with(LocalDensity.current) { size.roundToPx() }
     val cached = ContactPhotoCache.cache.get(photoUri)
     val bitmapState = produceState<ImageBitmap?>(initialValue = cached, photoUri, targetPx) {
+        value = cached
         if (value == null) {
             val loaded = withContext(Dispatchers.IO) {
                 ContactPhotoCache.decodeSampled(context, photoUri, targetPx)
