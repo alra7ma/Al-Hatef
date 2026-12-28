@@ -201,12 +201,8 @@ fun InCallScreen(
         return
     }
 
-    val bgColors = when (settings.inCallBgStyle) {
-        "OCEAN_DARK" -> listOf(Color(0xFF0E293D), Color(0xFF0A1924), Color(0xFF060E15))
-        "EMERALD_DARK" -> listOf(Color(0xFF0F2D24), Color(0xFF0A1B16), Color(0xFF050E0B))
-        "ROYAL_DARK" -> listOf(Color(0xFF28200D), Color(0xFF171207), Color(0xFF0D0A04))
-        "AMOLED" -> listOf(Color(0xFF090909), Color(0xFF000000), Color(0xFF000000))
-        else -> listOf(Color(0xFF2B1712), Color(0xFF170D0A), Color(0xFF0E0806))
+    val (activeBgStyle, activeBgUri) = remember(state.isIncoming, settings.inCallIncomingBgStyle, settings.inCallIncomingBgUri, settings.inCallOutgoingBgStyle, settings.inCallOutgoingBgUri, settings.inCallBgStyle) {
+        resolveActiveCallBg(state.isIncoming, settings)
     }
     val photoScale = when (settings.inCallPhotoSize) {
         "LARGE" -> 1.25f
@@ -224,13 +220,20 @@ fun InCallScreen(
         else -> 20.dp
     }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Brush.verticalGradient(colors = bgColors))
-            .windowInsetsPadding(WindowInsets.safeDrawing)
-            .padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = bottomPad),
-    ) {
+    Box(modifier = Modifier.fillMaxSize()) {
+        CallBackgroundLayer(
+            styleKey = activeBgStyle,
+            imageUri = activeBgUri,
+            fallbackStyle = settings.inCallBgStyle,
+            darkScrim = settings.inCallDarkScrimBehindButtons,
+            modifier = Modifier.fillMaxSize(),
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = bottomPad),
+        ) {
         Column(
             modifier = Modifier.fillMaxSize(),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -274,12 +277,30 @@ fun InCallScreen(
                                     .background(Brush.linearGradient(listOf(SalmonPrimary, SalmonDeep))),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Text(
-                                    text = ArabicPhoneUtils.initialsOf(displayTitle),
-                                    color = Color.White,
-                                    fontSize = (avatarSizeVal * 0.34f).sp,
-                                    fontWeight = FontWeight.Bold,
-                                )
+                                val photo = state.callerPhotoUri?.takeIf { !hideCaller && it.isNotBlank() }
+                                if (photo != null) {
+                                    com.example.ui.components.LocalContactPhoto(
+                                        photoUri = photo,
+                                        contentDescription = displayTitle,
+                                        size = avatarSizeDp,
+                                        modifier = Modifier.fillMaxSize().clip(CircleShape),
+                                        fallback = {
+                                            Text(
+                                                text = ArabicPhoneUtils.initialsOf(displayTitle),
+                                                color = Color.White,
+                                                fontSize = (avatarSizeVal * 0.34f).sp,
+                                                fontWeight = FontWeight.Bold,
+                                            )
+                                        },
+                                    )
+                                } else {
+                                    Text(
+                                        text = ArabicPhoneUtils.initialsOf(displayTitle),
+                                        color = Color.White,
+                                        fontSize = (avatarSizeVal * 0.34f).sp,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                }
                             }
                         }
                         Spacer(Modifier.height(16.dp))
@@ -315,10 +336,28 @@ fun InCallScreen(
             }
 
             AnimatedVisibility(visible = showQuickReply) {
-                InCallQuickReplyPanel(quickReplies = quickReplies) { body ->
-                    if (isFakeCall) onFakeReject() else if (!isPreview) CallManager.rejectWithMessage(body)
-                    showQuickReply = false
-                }
+                InCallQuickReplyPanel(
+                    quickReplies = quickReplies,
+                    onSelect = { body ->
+                        when {
+                            isFakeCall -> {
+                                Toast.makeText(context, "محاكاة: تم الرفض وإرسال «$body»", Toast.LENGTH_SHORT).show()
+                                onFakeReject()
+                            }
+                            isPreview -> Toast.makeText(context, "معاينة: سيتم إرسال «$body»", Toast.LENGTH_SHORT).show()
+                            else -> {
+                                val ok = CallManager.rejectWithMessage(body)
+                                if (ok) {
+                                    Toast.makeText(context, "تم رفض المكالمة وإرسال الرسالة", Toast.LENGTH_SHORT).show()
+                                } else {
+                                    app.telecomHelper.openSms(state.number, body, settings.defaultSmsSim)
+                                }
+                            }
+                        }
+                        showQuickReply = false
+                    },
+                    onDismiss = { showQuickReply = false },
+                )
             }
             AnimatedVisibility(visible = showNote) {
                 InCallNotePanel(
@@ -346,7 +385,7 @@ fun InCallScreen(
                     onDigit = { d ->
                         dtmfInput += d
                         if (!isPreview && !isFakeCall) CallManager.sendDtmf(d)
-                        app.telecomHelper.playDtmfTone(d, settings.inCallDialpadTones && settings.keypadSound)
+                        app.telecomHelper.playDtmfTone(d, settings.inCallDialpadTones)
                     },
                 )
             }
@@ -413,7 +452,8 @@ fun InCallScreen(
                             val ok = SpeakerCallRecorder.startRecording(context, displayTitle)
                             Toast.makeText(context, if (ok) "بدأ التسجيل عبر مكبر الصوت" else "تعذر بدء التسجيل", Toast.LENGTH_SHORT).show()
                         } else {
-                            recordPermLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                            runCatching { recordPermLauncher.launch(Manifest.permission.RECORD_AUDIO) }
+                                .onFailure { Toast.makeText(context, "تعذر طلب صلاحية الميكروفون", Toast.LENGTH_SHORT).show() }
                         }
                     },
                     onTogglePanel = { panel ->
@@ -446,6 +486,7 @@ fun InCallScreen(
                     },
                 )
             }
+        }
         }
     }
 }

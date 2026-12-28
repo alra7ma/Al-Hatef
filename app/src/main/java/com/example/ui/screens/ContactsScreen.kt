@@ -39,6 +39,7 @@ import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.Search
@@ -243,7 +244,10 @@ fun ContactsScreen(
             ) {
                 items(filtered, key = { it.id }) { contact ->
                     Card(
-                        onClick = { onOpenContact(contact) },
+                        onClick = {
+                            if (settings.contactsTapAction == "CALL") onCall(contact.primaryNumber, contact.preferredSim)
+                            else onOpenContact(contact)
+                        },
                         shape = RoundedCornerShape(22.dp),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
                     ) {
@@ -274,7 +278,10 @@ fun ContactsScreen(
                         val rowVert = if (settings.compactDensity) (settings.listRowPaddingDp - 3).coerceAtLeast(5).dp else settings.listRowPaddingDp.coerceIn(6, 22).dp
                         val avatarDp = settings.avatarSizeDp.coerceIn(32, 64).dp
                         Card(
-                            onClick = { onOpenContact(contact) },
+                            onClick = {
+                                if (settings.contactsTapAction == "CALL") onCall(contact.primaryNumber, contact.preferredSim)
+                                else onOpenContact(contact)
+                            },
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(cardCorner),
                             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
@@ -323,8 +330,14 @@ fun ContactsScreen(
                                         )
                                     }
                                 }
-                                IconButton(onClick = { onCall(contact.primaryNumber, contact.preferredSim) }) {
-                                    Icon(Icons.Default.Call, contentDescription = "اتصال", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
+                                if (settings.contactsTapAction == "CALL") {
+                                    IconButton(onClick = { onOpenContact(contact) }) {
+                                        Icon(Icons.Default.Info, contentDescription = "تفاصيل جهة الاتصال", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(22.dp))
+                                    }
+                                } else {
+                                    IconButton(onClick = { onCall(contact.primaryNumber, contact.preferredSim) }) {
+                                        Icon(Icons.Default.Call, contentDescription = "اتصال", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
+                                    }
                                 }
                             }
                         }

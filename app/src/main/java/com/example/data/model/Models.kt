@@ -361,6 +361,14 @@ data class AppSettings(
     val otherAppsWhatsAppEnabled: Boolean = true,
     val otherAppsWhatsAppBizEnabled: Boolean = true,
     val otherAppsTelegramEnabled: Boolean = true,
+    // Separate incoming / outgoing call screen backgrounds
+    val inCallIncomingBgStyle: String = "",
+    val inCallIncomingBgUri: String = "",
+    val inCallOutgoingBgStyle: String = "",
+    val inCallOutgoingBgUri: String = "",
+    // Row tap actions (DETAILS or CALL)
+    val contactsTapAction: String = "DETAILS",
+    val recentsTapAction: String = "DETAILS",
 ) {
     fun orderedTabs(): List<AppTab> {
         val parsed = tabOrderCsv

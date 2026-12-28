@@ -314,8 +314,14 @@ fun RecentsScreen(
                                     SwipeAction.NONE -> Unit
                                 }
                             },
-                            onClick = { detailLog = log },
-                            onCallClick = { onCall(log.number, log.simSlot) },
+                            onClick = {
+                                if (settings.recentsTapAction == "CALL") onCall(log.number, log.simSlot)
+                                else detailLog = log
+                            },
+                            onCallClick = {
+                                if (settings.recentsTapAction == "CALL") detailLog = log
+                                else onCall(log.number, log.simSlot)
+                            },
                         )
                     }
                 }
@@ -325,6 +331,9 @@ fun RecentsScreen(
             RecentsMiniKeypad(
                 input = miniPadInput,
                 expanded = miniPadExpanded,
+                vibrateEnabled = settings.keypadForceVibrate || settings.keypadVibrate,
+                vibrateStrength = settings.keypadVibrationStrength,
+                forceVibrate = settings.keypadForceVibrate,
                 onToggleExpanded = { miniPadExpanded = !miniPadExpanded },
                 onDigit = { miniPadInput += it },
                 onBackspace = { miniPadInput = miniPadInput.dropLast(1) },
@@ -406,11 +415,15 @@ fun RecentsScreen(
 private fun RecentsMiniKeypad(
     input: String,
     expanded: Boolean,
+    vibrateEnabled: Boolean,
+    vibrateStrength: Int,
+    forceVibrate: Boolean,
     onToggleExpanded: () -> Unit,
     onDigit: (Char) -> Unit,
     onBackspace: () -> Unit,
     onCall: () -> Unit,
 ) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
     Surface(
         shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -433,10 +446,15 @@ private fun RecentsMiniKeypad(
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         rowStr.forEach { d ->
                             Surface(
-                                onClick = { onDigit(d) },
+                                onClick = {
+                                    if (vibrateEnabled) {
+                                        com.example.util.SystemSettingsHelper.vibrateWithStrength(ctx, vibrateStrength, forceVibrate)
+                                    }
+                                    onDigit(d)
+                                },
                                 shape = RoundedCornerShape(12.dp),
                                 color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                                modifier = Modifier.weight(1f).height(44.dp),
+                                modifier = Modifier.weight(1f).height(48.dp),
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Text(d.toString(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)

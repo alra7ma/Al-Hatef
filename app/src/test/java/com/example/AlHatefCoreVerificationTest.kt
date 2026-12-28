@@ -260,26 +260,24 @@ class AlHatefCoreVerificationTest {
     }
 
     @Test
-    fun `arabic and english T9 follow exact Nokia 1110 and 1280 layout`() {
-        // Nokia 1110 / 1280 Arabic mapping:
-        // 2: أ ب ت ث | 3: ج ح خ | 4: د ذ ر ز | 5: س ش ص | 6: ض ط ظ | 7: ع غ ف | 8: ق ك ل | 9: م ن ه و ي
-        assertEquals("5242", ArabicPhoneUtils.toT9("سارة"))
-        assertEquals("2", ArabicPhoneUtils.toT9("ء"))
-        assertEquals("2222", ArabicPhoneUtils.toT9("أبتث"))
-        assertEquals("333", ArabicPhoneUtils.toT9("جحخ"))
-        assertEquals("4444", ArabicPhoneUtils.toT9("دذرز"))
-        assertEquals("555", ArabicPhoneUtils.toT9("سشص"))
-        assertEquals("666", ArabicPhoneUtils.toT9("ضطظ"))
-        assertEquals("777", ArabicPhoneUtils.toT9("عغف"))
-        assertEquals("888", ArabicPhoneUtils.toT9("قكل"))
-        assertEquals("99999", ArabicPhoneUtils.toT9("منهوي"))
+    fun `arabic and english T9 follow requested Arabic keypad layout`() {
+        // 2: ب ت ة ث | 3: ا أ آ إ ء | 4: س ش ص ض | 5: د ذ ر ز | 6: ج ح خ | 7: ن ه و ي | 8: ف ق ك ل م | 9: ط ظ ع غ
+        assertEquals("4352", ArabicPhoneUtils.toT9("سارة"))
+        assertEquals("2222", ArabicPhoneUtils.toT9("بتةث"))
+        assertEquals("33333", ArabicPhoneUtils.toT9("اأآإء"))
+        assertEquals("4444", ArabicPhoneUtils.toT9("سشصض"))
+        assertEquals("5555", ArabicPhoneUtils.toT9("دذرز"))
+        assertEquals("666", ArabicPhoneUtils.toT9("جحخ"))
+        assertEquals("7777", ArabicPhoneUtils.toT9("نهوي"))
+        assertEquals("88888", ArabicPhoneUtils.toT9("فقكلم"))
+        assertEquals("9999", ArabicPhoneUtils.toT9("طظعغ"))
 
-        assertTrue(ArabicPhoneUtils.matchesQuery("5249", "سارة محمود", "01012345678"))
-        assertTrue(ArabicPhoneUtils.matchesQuery("27", "أحمد علي", "01012345678"))
+        assertTrue(ArabicPhoneUtils.matchesQuery("4357", "سارة محمود", "01012345678"))
+        assertTrue(ArabicPhoneUtils.matchesQuery("39", "أحمد علي", "01012345678"))
         assertTrue(ArabicPhoneUtils.matchesQuery("254", "Ali Hassan", "01012345678"))
         assertTrue(ArabicPhoneUtils.matchesQuery("6662", "Mona", "01012345678"))
-        assertTrue(ArabicPhoneUtils.matchesQuery("52-42", "سارة محمود", "01012345678"))
-        assertTrue(ArabicPhoneUtils.matchesQuery("24 4", "بدر سعيد", "01012345678"))
+        assertTrue(ArabicPhoneUtils.matchesQuery("43-52", "سارة محمود", "01012345678"))
+        assertTrue(ArabicPhoneUtils.matchesQuery("25 5", "بدر سعيد", "01012345678"))
     }
 
     @Test
@@ -292,7 +290,7 @@ class AlHatefCoreVerificationTest {
             CallLogEntry(id = 99L, number = "01011111111", cachedName = null, direction = CallDirection.INCOMING, timestamp = 1700000000000L, durationSec = 30L, simSlot = 1)
         )
         val counts = com.example.ui.viewmodel.buildCallCountsBySuffix(logs)
-        val ranked = com.example.ui.viewmodel.matchKeypadContacts("5242", listOf(infrequent, frequent), counts)
+        val ranked = com.example.ui.viewmodel.matchKeypadContacts("4352", listOf(infrequent, frequent), counts)
         assertEquals(2L, ranked.first().id)
         assertEquals(1L, ranked[1].id)
     }
@@ -414,9 +412,9 @@ class AlHatefCoreVerificationTest {
         assertEquals("احمد علي", ArabicPhoneUtils.normalizeArabicText("  أَحْمَدُـ عَلِيّ  "))
         assertTrue(ArabicPhoneUtils.numbersMatch("+201022360003", "01022360003"))
         assertFalse(ArabicPhoneUtils.numbersMatch("122", "123"))
-        assertEquals("2394", ArabicPhoneUtils.toT9("أحمد"))
-        assertEquals("27", ArabicPhoneUtils.wordInitialsT9("أحمد علي"))
-        assertTrue(ArabicPhoneUtils.matchesQuery("2394", "أَحْمَدُ قُطب", "01022360003"))
+        assertEquals("3685", ArabicPhoneUtils.toT9("أحمد"))
+        assertEquals("39", ArabicPhoneUtils.wordInitialsT9("أحمد علي"))
+        assertTrue(ArabicPhoneUtils.matchesQuery("3685", "أَحْمَدُ قُطب", "01022360003"))
         assertTrue(ArabicPhoneUtils.matchesQuery("احمد قطب", "أَحْمَدُ قُطب", "01022360003"))
         assertEquals(
             "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -424,7 +422,7 @@ class AlHatefCoreVerificationTest {
         )
         assertEquals("اليوم", ArabicPhoneUtils.formatDayHeader(System.currentTimeMillis()))
         val ranked = com.example.ui.viewmodel.matchKeypadContacts(
-            query = "2394",
+            query = "3685",
             contacts = listOf(
                 ContactEntry(id = 1L, displayName = "أحمد قليل", primaryNumber = "01011111111"),
                 ContactEntry(id = 2L, displayName = "أحمد كثير", primaryNumber = "01022222222"),

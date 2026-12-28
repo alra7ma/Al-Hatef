@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -255,7 +256,7 @@ fun FavoritesScreen(
             item { SectionHeaderRow("الأكثر تواصلاً") }
             item {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(stats.topContacts.take(6), key = { it.first }) { (label, pair) ->
+                    itemsIndexed(stats.topContacts.take(6), key = { idx, item -> "top_${idx}_${item.first}" }) { _, (label, pair) ->
                         val matchedContact = contactsByName[label] ?: topNumbersByLabel[label]?.let { num ->
                             val k = ArabicPhoneUtils.digitsOnly(num).takeLast(9)
                             if (k.length >= 7) contactsBySuffix[k] else null

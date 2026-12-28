@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -297,7 +298,7 @@ fun MessagesScreen(
                                     modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
                                 )
                             }
-                            items(recentNumbers, key = { "rec_${it.second}" }) { (name, num, meta) ->
+                            itemsIndexed(recentNumbers, key = { idx, item -> "rec_${idx}_${item.second}" }) { _, (name, num, meta) ->
                                 MessageRecipientCard(
                                     displayName = name,
                                     number = num,

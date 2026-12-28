@@ -1,5 +1,8 @@
 package com.example
 
+import com.example.call.CALL_BG_PRESETS
+import com.example.call.resolveActiveCallBg
+import com.example.call.resolveCallBgColors
 import com.example.data.model.AnswerStyle
 import com.example.data.model.AppSettings
 import com.example.data.model.InCallActionKey
@@ -95,6 +98,12 @@ class AlHatefSettingsRedesignTest {
             otherAppsWhatsAppEnabled = false,
             otherAppsWhatsAppBizEnabled = false,
             otherAppsTelegramEnabled = false,
+            inCallIncomingBgStyle = "CUSTOM_IMAGE",
+            inCallIncomingBgUri = "content://media/picker/0/incoming.jpg",
+            inCallOutgoingBgStyle = "OCEAN_DARK",
+            inCallOutgoingBgUri = "content://media/picker/0/outgoing.jpg",
+            contactsTapAction = "CALL",
+            recentsTapAction = "CALL",
         )
 
         val encoded = SettingsJsonCodec.encode(original)
@@ -155,6 +164,12 @@ class AlHatefSettingsRedesignTest {
         assertFalse(decoded.otherAppsWhatsAppEnabled)
         assertFalse(decoded.otherAppsWhatsAppBizEnabled)
         assertFalse(decoded.otherAppsTelegramEnabled)
+        assertEquals("CUSTOM_IMAGE", decoded.inCallIncomingBgStyle)
+        assertEquals("content://media/picker/0/incoming.jpg", decoded.inCallIncomingBgUri)
+        assertEquals("OCEAN_DARK", decoded.inCallOutgoingBgStyle)
+        assertEquals("content://media/picker/0/outgoing.jpg", decoded.inCallOutgoingBgUri)
+        assertEquals("CALL", decoded.contactsTapAction)
+        assertEquals("CALL", decoded.recentsTapAction)
     }
 
     @Test
@@ -163,9 +178,29 @@ class AlHatefSettingsRedesignTest {
             .put("answerStyle", "UNKNOWN_STYLE")
             .put("keypadVibrationStrength", 99)
             .put("inCallEndScreenDurationSec", 999)
+            .put("contactsTapAction", "INVALID")
+            .put("recentsTapAction", "INVALID")
         val decoded = SettingsJsonExtras.decodeFrom(obj, AppSettings())
         assertEquals(AnswerStyle.SLIDE, decoded.answerStyle)
         assertTrue(decoded.keypadVibrationStrength in 0..2)
         assertTrue(decoded.inCallEndScreenDurationSec in setOf(-1, 1, 3, 5))
+        assertEquals("DETAILS", decoded.contactsTapAction)
+        assertEquals("DETAILS", decoded.recentsTapAction)
+    }
+
+    @Test
+    fun callBackgroundHelpers_resolveIncomingAndOutgoingSeparately() {
+        val settings = AppSettings(
+            inCallBgStyle = "WARM_DARK",
+            inCallIncomingBgStyle = "CUSTOM_IMAGE",
+            inCallIncomingBgUri = "content://in/img.jpg",
+            inCallOutgoingBgStyle = "EMERALD_DARK",
+            inCallOutgoingBgUri = "content://out/img.jpg",
+        )
+        assertEquals("CUSTOM_IMAGE" to "content://in/img.jpg", resolveActiveCallBg(true, settings))
+        assertEquals("EMERALD_DARK" to "", resolveActiveCallBg(false, settings))
+        assertEquals(resolveCallBgColors("WARM_DARK"), resolveCallBgColors("CUSTOM_IMAGE", "WARM_DARK"))
+        assertTrue(CALL_BG_PRESETS.size >= 6)
+        assertTrue(AnswerStyle.entries.size > 6)
     }
 }

@@ -80,22 +80,22 @@ internal data class KeypadKey(
     val lettersAr: String,
 )
 
-// Exact classic Nokia 1110 / Nokia 1280 Arabic keypad mapping
+// Requested Arabic T9 keypad distribution
 internal val KEYPAD_ROWS = listOf(
     listOf(
         KeypadKey('1', "بريد", "بريد"),
-        KeypadKey('2', "ABC", "أ ب ت ث"),
-        KeypadKey('3', "DEF", "ج ح خ"),
+        KeypadKey('2', "ABC", "ب ت ة ث"),
+        KeypadKey('3', "DEF", "ا أ آ إ ء"),
     ),
     listOf(
-        KeypadKey('4', "GHI", "د ذ ر ز"),
-        KeypadKey('5', "JKL", "س ش ص"),
-        KeypadKey('6', "MNO", "ض ط ظ"),
+        KeypadKey('4', "GHI", "س ش ص ض"),
+        KeypadKey('5', "JKL", "د ذ ر ز"),
+        KeypadKey('6', "MNO", "ج ح خ"),
     ),
     listOf(
-        KeypadKey('7', "PQRS", "ع غ ف"),
-        KeypadKey('8', "TUV", "ق ك ل"),
-        KeypadKey('9', "WXYZ", "م ن ه و ي"),
+        KeypadKey('7', "PQRS", "ن ه و ي"),
+        KeypadKey('8', "TUV", "ف ق ك ل م"),
+        KeypadKey('9', "WXYZ", "ط ظ ع غ"),
     ),
     listOf(
         KeypadKey('*', "", ""),
@@ -386,6 +386,7 @@ internal fun KeypadCallActionButton(
     }
     if (settings.keypadCallButtonMode == "SWIPE") {
         val density = LocalDensity.current
+        val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
         var trackW by remember { mutableFloatStateOf(0f) }
         var dragX by remember { mutableFloatStateOf(0f) }
         val knobSize = (heightDp.coerceIn(48, 84) - 8).dp
@@ -412,14 +413,17 @@ internal fun KeypadCallActionButton(
                     .padding(horizontal = 4.dp)
                     .offset { IntOffset(dragX.roundToInt(), 0) }
                     .size(knobSize)
-                    .pointerInput(maxDrag) {
+                    .pointerInput(maxDrag, isRtl) {
                         detectHorizontalDragGestures(
                             onDragEnd = {
                                 if (dragX >= maxDrag * 0.65f) onClick()
                                 dragX = 0f
                             },
                             onDragCancel = { dragX = 0f },
-                            onHorizontalDrag = { _, d -> dragX = (dragX + d).coerceIn(0f, maxDrag) },
+                            onHorizontalDrag = { _, d ->
+                                val delta = if (isRtl) -d else d
+                                dragX = (dragX + delta).coerceIn(0f, maxDrag)
+                            },
                         )
                     }
                     .clip(CircleShape)

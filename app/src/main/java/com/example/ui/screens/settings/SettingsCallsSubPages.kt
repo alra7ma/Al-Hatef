@@ -307,6 +307,9 @@ internal fun CallScreenSettingsPage(
     onRequestOverlayPerm: () -> Unit,
     onOpenCallPreview: () -> Unit,
     onOpenButtonOrder: () -> Unit,
+    onOpenAnswerStyle: () -> Unit = {},
+    onOpenQuickReject: () -> Unit = {},
+    onShowMessage: (String) -> Unit = {},
     onBack: () -> Unit,
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
 ) {
@@ -318,6 +321,34 @@ internal fun CallScreenSettingsPage(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item { SettingsPageHeader(title = "شاشة المكالمة", showBack = true, onBack = onBack) }
+        item {
+            SettingsGroupedCard {
+                SettingsNavRow(
+                    title = "طريقة الرد على المكالمات",
+                    subtitle = "اختر من بين 11 طريقة للرد والرفض",
+                    valueText = settings.answerStyle.labelAr,
+                    icon = Icons.Default.TouchApp,
+                    iconColor = SettingsBadgeColors.Green,
+                    showDividerAfter = true,
+                    onClick = onOpenAnswerStyle,
+                )
+                SettingsNavRow(
+                    title = "ردود الرفض السريعة الجاهزة",
+                    subtitle = "رسائل معدّة مسبقاً تُرسل عند رفض المكالمة",
+                    icon = Icons.Default.Message,
+                    iconColor = SettingsBadgeColors.Blue,
+                    showDividerAfter = false,
+                    onClick = onOpenQuickReject,
+                )
+            }
+        }
+        item {
+            CallBackgroundSettingsCard(
+                settings = settings,
+                onUpdateSettings = onUpdateSettings,
+                onShowMessage = onShowMessage,
+            )
+        }
         item {
             SettingsGroupedCard {
                 SettingsDropdownItem(

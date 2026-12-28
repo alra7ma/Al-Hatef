@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -350,7 +351,7 @@ fun FeatureCatalogScreen(
                     FilterChip(selected = filterMode == 2, onClick = { filterMode = 2 }, label = { Text("قيود سحابية/نظام") })
                 }
             }
-            items(filtered, key = { it.title }) { grp ->
+            itemsIndexed(filtered, key = { idx, grp -> "cat_${idx}_${grp.title}" }) { _, grp ->
                 Card(
                     onClick = { grp.dest?.let(onOpenDestination) },
                     shape = RoundedCornerShape(20.dp),

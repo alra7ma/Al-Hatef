@@ -46,6 +46,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -510,6 +511,15 @@ internal fun QuickRejectRepliesPage(
     var r1 by remember { mutableStateOf(initialReplies.getOrNull(0) ?: defaults[0]) }
     var r2 by remember { mutableStateOf(initialReplies.getOrNull(1) ?: defaults[1]) }
     var r3 by remember { mutableStateOf(initialReplies.getOrNull(2) ?: defaults[2]) }
+    var loadedFromDb by remember { mutableStateOf(initialReplies.isNotEmpty()) }
+    LaunchedEffect(initialReplies) {
+        if (!loadedFromDb && initialReplies.isNotEmpty()) {
+            r1 = initialReplies.getOrNull(0) ?: defaults[0]
+            r2 = initialReplies.getOrNull(1) ?: defaults[1]
+            r3 = initialReplies.getOrNull(2) ?: defaults[2]
+            loadedFromDb = true
+        }
+    }
 
     Column(
         modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),

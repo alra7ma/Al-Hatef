@@ -131,16 +131,17 @@ object ArabicPhoneUtils {
     }
 
     fun charToT9Digit(ch: Char): Char? {
-        // Exact classic Nokia 1110 / 1280 Arabic keypad layout
+        // Requested Arabic T9 keypad distribution:
+        // 2: ب ت ة ث | 3: ا أ آ إ ء | 4: س ش ص ض | 5: د ذ ر ز | 6: ج ح خ | 7: ن ه و ي | 8: ف ق ك ل م | 9: ط ظ ع غ
         return when (ch.lowercaseChar()) {
-            in 'a'..'c', 'ا', 'أ', 'إ', 'آ', 'ٱ', 'ء', 'ب', 'ت', 'ث', 'ة' -> '2'
-            in 'd'..'f', 'ج', 'چ', 'ح', 'خ' -> '3'
-            in 'g'..'i', 'د', 'ذ', 'ر', 'ز' -> '4'
-            in 'j'..'l', 'س', 'ش', 'ص' -> '5'
-            in 'm'..'o', 'ض', 'ط', 'ظ' -> '6'
-            in 'p'..'s', 'ع', 'غ', 'ف', 'پ', 'ڤ' -> '7'
-            in 't'..'v', 'ق', 'ك', 'ل', 'گ' -> '8'
-            in 'w'..'z', 'م', 'ن', 'ه', 'و', 'ؤ', 'ي', 'ى', 'ئ' -> '9'
+            in 'a'..'c', 'ب', 'ت', 'ة', 'ث', 'پ' -> '2'
+            in 'd'..'f', 'ا', 'أ', 'آ', 'إ', 'ٱ', 'ء' -> '3'
+            in 'g'..'i', 'س', 'ش', 'ص', 'ض' -> '4'
+            in 'j'..'l', 'د', 'ذ', 'ر', 'ز' -> '5'
+            in 'm'..'o', 'ج', 'چ', 'ح', 'خ' -> '6'
+            in 'p'..'s', 'ن', 'ه', 'و', 'ؤ', 'ي', 'ى', 'ئ' -> '7'
+            in 't'..'v', 'ف', 'ڤ', 'ق', 'ك', 'گ', 'ل', 'م' -> '8'
+            in 'w'..'z', 'ط', 'ظ', 'ع', 'غ' -> '9'
             in '0'..'9' -> ch
             else -> null
         }
@@ -216,8 +217,8 @@ object ArabicPhoneUtils {
         // Arabic + English T9 matching (allows spaces/dashes/parens in typed digits)
         val isT9DigitQuery = qDigits.isNotEmpty() && westernQ.all { it in '0'..'9' || it.isWhitespace() || it in "-()." }
         if (isT9DigitQuery) {
-            // Check raw T9 first so ta marbuta ('ة' -> '2') matches exact Nokia 1110/1280 key,
-            // and fall back to normalized T9 ('ة' -> 'ه' -> '9') only if 'ة' is present.
+            // Check raw T9 first so ta marbuta ('ة' -> '2') matches its explicit keypad key,
+            // and fall back to normalized T9 ('ة' -> 'ه' -> '7') only if 'ة' is present.
             if (toT9(name).contains(qDigits)) return true
             if (name.indexOf('ة') >= 0 && toT9(normName).contains(qDigits)) return true
             if (extraText.isNotBlank()) {

@@ -47,22 +47,49 @@ private val PanelCardColor = Color(0xFF2E1D18)
 internal fun InCallQuickReplyPanel(
     quickReplies: List<QuickReplyEntity>,
     onSelect: (String) -> Unit,
+    onDismiss: () -> Unit = {},
 ) {
+    val defaultRejectReplies = listOf(
+        QuickReplyEntity(id = -1, title = "سأعاود الاتصال بك", body = "سأعاود الاتصال بك.", category = "رفض"),
+        QuickReplyEntity(id = -2, title = "أنا في اجتماع", body = "أنا في اجتماع – سأراسلك لاحقاً.", category = "رفض"),
+        QuickReplyEntity(id = -3, title = "أنا أقود الآن", body = "أنا أقود السيارة حالياً، سأتواصل معك بمجرد وصولي.", category = "رفض"),
+        QuickReplyEntity(id = -4, title = "في الصلاة", body = "أنا في الصلاة الآن، سأعاود الاتصال بك بعد قليل.", category = "رفض"),
+        QuickReplyEntity(id = -5, title = "فضلاً أرسل رسالة", body = "لا أستطيع الرد على المكالمات حالياً، فضلاً أرسل لي رسالة.", category = "رفض"),
+    )
+    val sorted = (quickReplies.filter { it.category == "رفض" } + quickReplies.filter { it.category != "رفض" })
+        .distinctBy { it.body.trim() }
+        .ifEmpty { defaultRejectReplies }
+        .take(5)
+
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(22.dp),
         colors = CardDefaults.cardColors(containerColor = PanelCardColor),
     ) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("رد سريع برسالة", color = Color.White, style = MaterialTheme.typography.titleSmall)
-            quickReplies.take(4).forEach { qr ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("رفض المكالمة برسالة جاهزة", color = Color.White, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    Text("اضغط على الرسالة للرفض والإرسال فوراً", color = Color(0xFFDDC5BE), style = MaterialTheme.typography.labelSmall)
+                }
+                androidx.compose.material3.TextButton(onClick = onDismiss) {
+                    Text("إغلاق", color = Color(0xFFFFC9B9))
+                }
+            }
+            sorted.forEach { qr ->
                 Surface(
                     onClick = { onSelect(qr.body) },
                     shape = RoundedCornerShape(14.dp),
-                    color = Color.White.copy(alpha = 0.08f),
+                    color = Color.White.copy(alpha = 0.10f),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Text(qr.title, color = Color.White, modifier = Modifier.padding(12.dp))
+                    Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+                        Text(qr.body, color = Color.White, style = MaterialTheme.typography.bodyMedium)
+                    }
                 }
             }
         }

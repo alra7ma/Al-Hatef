@@ -81,6 +81,30 @@ internal fun RecentsAndCallingPage(
         item { SettingsPageHeader(title = "الأخيرة والاتصال", showBack = true, onBack = onBack) }
         item {
             SettingsGroupedCard {
+                SettingsDropdownItem(
+                    title = "عند الضغط على جهة اتصال في السجل",
+                    subtitle = "اختر بين عرض التفاصيل أو الاتصال المباشر فوراً",
+                    icon = Icons.Default.TouchApp,
+                    iconColor = SettingsBadgeColors.Green,
+                    selectedValue = settings.recentsTapAction,
+                    options = listOf("DETAILS" to "عرض التفاصيل", "CALL" to "الاتصال المباشر"),
+                    showDividerAfter = true,
+                    onSelect = { v -> onUpdateSettings { it.copy(recentsTapAction = v) } },
+                )
+                SettingsDropdownItem(
+                    title = "عند الضغط على جهة اتصال في الأسماء",
+                    subtitle = "اختر بين عرض جهة الاتصال أو الاتصال المباشر فوراً",
+                    icon = Icons.Default.People,
+                    iconColor = SettingsBadgeColors.Indigo,
+                    selectedValue = settings.contactsTapAction,
+                    options = listOf("DETAILS" to "عرض جهة الاتصال", "CALL" to "الاتصال المباشر"),
+                    showDividerAfter = false,
+                    onSelect = { v -> onUpdateSettings { it.copy(contactsTapAction = v) } },
+                )
+            }
+        }
+        item {
+            SettingsGroupedCard {
                 SettingsToggleItem("أسماء الشبكة في الأخيرة", icon = Icons.Default.Badge, iconColor = SettingsBadgeColors.Indigo, checked = settings.recentsShowCarrierName, showDividerAfter = true) { v ->
                     onUpdateSettings { it.copy(recentsShowCarrierName = v) }
                 }
@@ -521,8 +545,26 @@ internal fun SystemAndAboutPage(
     onResetSettings: () -> Unit,
 ) {
     val context = LocalContext.current
+    var showAboutDialog by remember { mutableStateOf(false) }
     val versionName = remember {
         runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull().orEmpty().ifBlank { "1.0" }
+    }
+    if (showAboutDialog) {
+        AlertDialog(
+            onDismissRequest = { showAboutDialog = false },
+            title = { Text("حول تطبيق الهاتف") },
+            text = {
+                Text(
+                    "الهاتف • الإصدار $versionName\n\n" +
+                        "تطبيق اتصال وإدارة مكالمات عربي متكامل يعمل محلياً بالكامل على جهازك لحماية خصوصيتك.\n\n" +
+                        "جميع المزايا والأدوات والتخصيصات مفعّلة بالكامل ومجانية تماماً بدون إعلانات أو اشتراكات.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { showAboutDialog = false }) { Text("حسناً") }
+            },
+        )
     }
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
@@ -561,7 +603,7 @@ internal fun SystemAndAboutPage(
         item {
             SettingsGroupedCard {
                 SettingsNavRow("تشخيص الصلاحيات والحالة", icon = Icons.Default.SettingsApplications, iconColor = SettingsBadgeColors.Blue, showDividerAfter = true, onClick = onOpenDiagnostics)
-                SettingsNavRow("حول الهاتف", subtitle = "الإصدار $versionName • جميع المزايا مفعّلة بالكامل ومجاناً.", icon = Icons.Default.Info, iconColor = SettingsBadgeColors.Slate, showDividerAfter = false, onClick = {})
+                SettingsNavRow("حول الهاتف", subtitle = "الإصدار $versionName • جميع المزايا مفعّلة بالكامل ومجاناً.", icon = Icons.Default.Info, iconColor = SettingsBadgeColors.Slate, showDividerAfter = false, onClick = { showAboutDialog = true })
             }
         }
     }

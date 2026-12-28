@@ -61,6 +61,12 @@ internal object SettingsJsonExtras {
         o.put("otherAppsWhatsAppEnabled", s.otherAppsWhatsAppEnabled)
         o.put("otherAppsWhatsAppBizEnabled", s.otherAppsWhatsAppBizEnabled)
         o.put("otherAppsTelegramEnabled", s.otherAppsTelegramEnabled)
+        o.put("inCallIncomingBgStyle", s.inCallIncomingBgStyle)
+        o.put("inCallIncomingBgUri", s.inCallIncomingBgUri)
+        o.put("inCallOutgoingBgStyle", s.inCallOutgoingBgStyle)
+        o.put("inCallOutgoingBgUri", s.inCallOutgoingBgUri)
+        o.put("contactsTapAction", s.contactsTapAction)
+        o.put("recentsTapAction", s.recentsTapAction)
     }
 
     fun decodeFrom(o: JSONObject, base: AppSettings): AppSettings = base.copy(
@@ -119,5 +125,11 @@ internal object SettingsJsonExtras {
         otherAppsWhatsAppEnabled = o.optBoolean("otherAppsWhatsAppEnabled", base.otherAppsWhatsAppEnabled),
         otherAppsWhatsAppBizEnabled = o.optBoolean("otherAppsWhatsAppBizEnabled", base.otherAppsWhatsAppBizEnabled),
         otherAppsTelegramEnabled = o.optBoolean("otherAppsTelegramEnabled", base.otherAppsTelegramEnabled),
+        inCallIncomingBgStyle = o.optString("inCallIncomingBgStyle", base.inCallIncomingBgStyle),
+        inCallIncomingBgUri = o.optString("inCallIncomingBgUri", base.inCallIncomingBgUri),
+        inCallOutgoingBgStyle = o.optString("inCallOutgoingBgStyle", base.inCallOutgoingBgStyle),
+        inCallOutgoingBgUri = o.optString("inCallOutgoingBgUri", base.inCallOutgoingBgUri),
+        contactsTapAction = o.optString("contactsTapAction", base.contactsTapAction).takeIf { it in setOf("DETAILS", "CALL") } ?: "DETAILS",
+        recentsTapAction = o.optString("recentsTapAction", base.recentsTapAction).takeIf { it in setOf("DETAILS", "CALL") } ?: "DETAILS",
     )
 }

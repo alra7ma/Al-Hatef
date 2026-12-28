@@ -3,6 +3,7 @@ package com.example.call
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
+import android.media.AudioAttributes
 import android.media.MediaMetadataRetriever
 import android.media.MediaPlayer
 import android.media.MediaRecorder
@@ -45,6 +46,7 @@ object SpeakerCallRecorder {
     private fun recordingsDir(context: Context): File =
         File(context.filesDir, DIR_NAME).apply { if (!exists()) mkdirs() }
 
+    @Synchronized
     fun startRecording(context: Context, label: String = "مكالمة"): Boolean {
         if (_isRecording.value) return true
         if (!hasRecordPermission(context)) return false
@@ -71,7 +73,10 @@ object SpeakerCallRecorder {
                 start()
             }
             r
-        }.getOrNull() ?: return false
+        }.getOrNull() ?: run {
+            if (outFile.exists()) runCatching { outFile.delete() }
+            return false
+        }
 
         recorder = created
         activeFile = outFile
@@ -80,6 +85,7 @@ object SpeakerCallRecorder {
         return true
     }
 
+    @Synchronized
     fun stopRecording(): File? {
         val r = recorder ?: return null
         val file = activeFile
@@ -93,8 +99,8 @@ object SpeakerCallRecorder {
         }.getOrDefault(false)
         runCatching { r.reset() }
         runCatching { r.release() }
-        if (!ok && file != null && file.exists()) {
-            file.delete()
+        if ((!ok || file == null || !file.exists() || file.length() < 128L)) {
+            if (file != null && file.exists()) runCatching { file.delete() }
             return null
         }
         return file
@@ -128,6 +134,7 @@ object SpeakerCallRecorder {
         }
     }.getOrDefault(0L)
 
+    @Synchronized
     fun togglePlayback(file: File) {
         if (_playingPath.value == file.absolutePath) {
             stopPlayback()
@@ -136,8 +143,18 @@ object SpeakerCallRecorder {
         stopPlayback()
         val mp = runCatching {
             MediaPlayer().apply {
+                setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_MEDIA)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                        .build()
+                )
                 setDataSource(file.absolutePath)
                 setOnCompletionListener { stopPlayback() }
+                setOnErrorListener { _, _, _ ->
+                    stopPlayback()
+                    true
+                }
                 prepare()
                 start()
             }
@@ -146,6 +163,7 @@ object SpeakerCallRecorder {
         _playingPath.value = file.absolutePath
     }
 
+    @Synchronized
     fun stopPlayback() {
         val p = player
         player = null
@@ -154,6 +172,7 @@ object SpeakerCallRecorder {
         runCatching { p?.release() }
     }
 
+    @Synchronized
     fun deleteRecording(file: File): Boolean {
         if (_playingPath.value == file.absolutePath) stopPlayback()
         return runCatching { file.delete() }.getOrDefault(false)

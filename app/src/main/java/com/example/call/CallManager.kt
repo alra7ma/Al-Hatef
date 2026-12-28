@@ -6,6 +6,7 @@ import android.os.Looper
 import android.telecom.Call
 import android.telecom.CallAudioState
 import android.telecom.InCallService
+import com.example.util.ArabicPhoneUtils
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -15,6 +16,7 @@ data class ActiveCallUiState(
     val hasCall: Boolean = false,
     val number: String = "",
     val callerName: String = "",
+    val callerPhotoUri: String? = null,
     val callState: Int = Call.STATE_NEW,
     val isIncoming: Boolean = false,
     val isMuted: Boolean = false,
@@ -40,6 +42,9 @@ object CallManager {
     private val mainHandler = Handler(Looper.getMainLooper())
     private var pendingStopDtmf: Runnable? = null
     private var dtmfCallRef: WeakReference<Call>? = null
+    @Volatile private var resolvedNumber: String = ""
+    @Volatile private var resolvedName: String = ""
+    @Volatile private var resolvedPhotoUri: String? = null
 
     private val callback = object : Call.Callback() {
         override fun onStateChanged(call: Call, state: Int) {
@@ -80,6 +85,27 @@ object CallManager {
         syncState(endedCall = call, fallbackNum = num, fallbackName = name, fallbackDur = dur)
     }
 
+    fun updateResolvedCaller(number: String, name: String, photoUri: String? = null) {
+        val cleanNum = number.trim()
+        val cleanName = name.trim()
+        if (cleanNum.isBlank()) return
+        if (cleanName.isNotBlank()) {
+            resolvedNumber = cleanNum
+            resolvedName = cleanName
+            resolvedPhotoUri = photoUri?.takeIf { it.isNotBlank() }
+        }
+        val cur = _state.value
+        val matchesActive = cur.hasCall && (cur.number == cleanNum || ArabicPhoneUtils.numbersMatch(cur.number, cleanNum))
+        val matchesEnded = cur.endedSummaryNumber != null && (cur.endedSummaryNumber == cleanNum || ArabicPhoneUtils.numbersMatch(cur.endedSummaryNumber, cleanNum))
+        if (matchesActive || matchesEnded) {
+            _state.value = cur.copy(
+                callerName = if (matchesActive && cleanName.isNotBlank()) cleanName else cur.callerName,
+                callerPhotoUri = if (matchesActive && !photoUri.isNullOrBlank()) photoUri else cur.callerPhotoUri,
+                endedSummaryName = if (matchesEnded && cleanName.isNotBlank()) cleanName else cur.endedSummaryName,
+            )
+        }
+    }
+
     fun onAudioStateChanged(audioState: CallAudioState) {
         _state.value = _state.value.copy(
             isMuted = audioState.isMuted,
@@ -104,9 +130,9 @@ object CallManager {
         }
     }
 
-    fun rejectWithMessage(msg: String) {
-        val c = primaryCall() ?: return
-        runCatching { c.reject(true, msg) }
+    fun rejectWithMessage(msg: String): Boolean {
+        val c = primaryCall() ?: return false
+        return runCatching { c.reject(true, msg); true }.getOrDefault(false)
     }
 
     fun toggleMute() {
@@ -157,6 +183,11 @@ object CallManager {
     }
 
     fun clearEndedSummary() {
+        if (!_state.value.hasCall) {
+            resolvedNumber = ""
+            resolvedName = ""
+            resolvedPhotoUri = null
+        }
         _state.value = _state.value.copy(endedSummaryNumber = null, endedSummaryName = null, endedDurationSec = 0L)
     }
 
@@ -179,11 +210,23 @@ object CallManager {
             else @Suppress("DEPRECATION") call.state
         }.getOrDefault(Call.STATE_NEW)
 
+    private fun matchResolved(num: String): Pair<String, String?> {
+        if (num.isBlank() || resolvedNumber.isBlank()) return "" to null
+        return if (num == resolvedNumber || ArabicPhoneUtils.numbersMatch(num, resolvedNumber)) {
+            resolvedName to resolvedPhotoUri
+        } else {
+            "" to null
+        }
+    }
+
     private fun syncState(endedCall: Call? = null, fallbackNum: String = "", fallbackName: String = "", fallbackDur: Long = 0L) {
         val primary = primaryCall()
         if (primary == null) {
             val endNum = fallbackNum.ifBlank { runCatching { endedCall?.details?.handle?.schemeSpecificPart.orEmpty() }.getOrDefault("") }
-            val endName = fallbackName.ifBlank { runCatching { endedCall?.details?.callerDisplayName.orEmpty() }.getOrDefault("") }
+            val (resName, _) = matchResolved(endNum)
+            val endName = fallbackName
+                .ifBlank { runCatching { endedCall?.details?.callerDisplayName.orEmpty() }.getOrDefault("") }
+                .ifBlank { resName }
             _state.value = ActiveCallUiState(
                 hasCall = false,
                 endedSummaryNumber = endNum.ifBlank { null },
@@ -194,8 +237,10 @@ object CallManager {
         }
         val details = runCatching { primary.details }.getOrNull()
         val st = stateOf(primary)
-        val num = details?.handle?.schemeSpecificPart.orEmpty().ifBlank { "رقم مخفي" }
-        val name = details?.callerDisplayName.orEmpty()
+        val rawNum = details?.handle?.schemeSpecificPart.orEmpty()
+        val num = rawNum.ifBlank { "رقم مخفي" }
+        val (resName, resPhoto) = matchResolved(rawNum)
+        val name = details?.callerDisplayName.orEmpty().ifBlank { resName }
         val liveCalls = liveCallsList()
         val other = liveCalls.firstOrNull { it != primary }
         val canMerge = liveCalls.size >= 2 && (details?.can(Call.Details.CAPABILITY_MERGE_CONFERENCE) == true)
@@ -203,6 +248,7 @@ object CallManager {
             hasCall = true,
             number = num,
             callerName = name,
+            callerPhotoUri = resPhoto,
             callState = st,
             isIncoming = st == Call.STATE_RINGING,
             isHeld = st == Call.STATE_HOLDING,

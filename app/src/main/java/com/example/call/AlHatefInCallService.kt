@@ -31,19 +31,20 @@ class AlHatefInCallService : InCallService() {
     @Volatile private var privacyLoaded = false
     private var prevCallState = Call.STATE_NEW
 
+    private var lastLookedUpNumber: String = ""
+
     override fun onCreate() {
         super.onCreate()
         CallManager.attachService(this)
         ensureChannels()
         val app = application as? AlHatefApp
         if (app != null) {
-            serviceScope.launch(Dispatchers.IO) {
-                val s = runCatching { app.preferences.current() }.getOrNull()
-                hideOnLockscreen = s?.hideCallerOnLockscreen ?: false
-                disconnectVibrate = s?.disconnectVibrate ?: true
-                connectVibrate = s?.connectVibrate ?: false
-                privacyLoaded = true
-                withContext(Dispatchers.Main.immediate) {
+            serviceScope.launch {
+                app.preferences.settingsFlow.collectLatest { s ->
+                    hideOnLockscreen = s.hideCallerOnLockscreen
+                    disconnectVibrate = s.disconnectVibrate
+                    connectVibrate = s.connectVibrate
+                    privacyLoaded = true
                     if (CallManager.state.value.hasCall) postCallNotification(CallManager.state.value)
                 }
             }
@@ -57,6 +58,15 @@ class AlHatefInCallService : InCallService() {
                 if (becameActive && connectVibrate) {
                     (application as? AlHatefApp)?.telecomHelper?.vibrateTap(enabled = true, strong = false)
                 }
+                if (st.hasCall && st.number.isNotBlank() && st.number != "رقم مخفي" && st.callerName.isBlank() && st.number != lastLookedUpNumber) {
+                    lastLookedUpNumber = st.number
+                    serviceScope.launch(Dispatchers.IO) {
+                        val resolved = resolveCallerInfo(this@AlHatefInCallService, app, st.number)
+                        if (resolved.name.isNotBlank()) {
+                            CallManager.updateResolvedCaller(st.number, resolved.name, resolved.photoUri)
+                        }
+                    }
+                }
                 if (!st.isIncoming) {
                     ringingAlertJob?.cancel()
                     ringingAlertJob = null
@@ -65,6 +75,7 @@ class AlHatefInCallService : InCallService() {
                 if (st.hasCall) {
                     if (privacyLoaded) postCallNotification(st)
                 } else {
+                    lastLookedUpNumber = ""
                     InCallBubbleOverlay.hide()
                     SpeakerCallRecorder.stopRecording()
                     getSystemService(NotificationManager::class.java)?.cancel(NOTIFICATION_ID)
@@ -78,14 +89,25 @@ class AlHatefInCallService : InCallService() {
         CallManager.onCallAdded(call)
 
         val details = runCatching { call.details }.getOrNull()
-        val number = details?.handle?.schemeSpecificPart.orEmpty().ifBlank { "رقم مخفي" }
-        val callerName = details?.callerDisplayName.orEmpty().ifBlank { number }
+        val rawNumber = details?.handle?.schemeSpecificPart.orEmpty()
+        val number = rawNumber.ifBlank { "رقم مخفي" }
+        val systemDisplayName = details?.callerDisplayName.orEmpty()
         val st = runCatching {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) details?.state ?: Call.STATE_NEW
             else @Suppress("DEPRECATION") call.state
         }.getOrDefault(Call.STATE_NEW)
 
         val app = application as? AlHatefApp
+        if (rawNumber.isNotBlank()) {
+            lastLookedUpNumber = rawNumber
+            serviceScope.launch(Dispatchers.IO) {
+                val resolved = resolveCallerInfo(this@AlHatefInCallService, app, rawNumber)
+                val finalName = resolved.name.ifBlank { systemDisplayName }
+                if (finalName.isNotBlank()) {
+                    CallManager.updateResolvedCaller(rawNumber, finalName, resolved.photoUri)
+                }
+            }
+        }
         if (app != null) {
             serviceScope.launch(Dispatchers.IO) {
                 val s = runCatching { app.preferences.current() }.getOrNull()
@@ -105,6 +127,11 @@ class AlHatefInCallService : InCallService() {
             ringingAlertJob = serviceScope.launch(Dispatchers.IO) {
                 val settings = runCatching { app.preferences.current() }.getOrNull() ?: return@launch
                 hideOnLockscreen = settings.hideCallerOnLockscreen
+                val resolved = if (rawNumber.isNotBlank()) resolveCallerInfo(this@AlHatefInCallService, app, rawNumber) else ResolvedCallerInfo()
+                val callerName = resolved.name.ifBlank { systemDisplayName }.ifBlank { number }
+                if (resolved.name.isNotBlank()) {
+                    CallManager.updateResolvedCaller(rawNumber, resolved.name, resolved.photoUri)
+                }
                 val callerDigits = ArabicPhoneUtils.digitsOnly(number)
                 val callerMeta = if (callerDigits.isNotBlank()) runCatching {
                     app.database.dao().getContactMeta(callerDigits.takeLast(9))
@@ -156,14 +183,18 @@ class AlHatefInCallService : InCallService() {
 
     override fun onCallRemoved(call: Call) {
         super.onCallRemoved(call)
-        val wasIncomingBefore = CallManager.state.value.isIncoming
+        val prevState = CallManager.state.value
+        val wasIncomingBefore = prevState.isIncoming
         val callerNum = runCatching { call.details?.handle?.schemeSpecificPart.orEmpty() }.getOrDefault("")
-        val callerName = runCatching { call.details?.callerDisplayName.orEmpty() }.getOrDefault(callerNum)
+        val callerName = prevState.callerName.ifBlank {
+            runCatching { call.details?.callerDisplayName.orEmpty() }.getOrDefault("")
+        }.ifBlank { callerNum }
         ringingAlertJob?.cancel()
         ringingAlertJob = null
         CallManager.onCallRemoved(call)
         val after = CallManager.state.value
         if (!after.hasCall) {
+            lastLookedUpNumber = ""
             val app = application as? AlHatefApp
             app?.telecomHelper?.let { helper ->
                 helper.stopSpeaking()
@@ -173,8 +204,9 @@ class AlHatefInCallService : InCallService() {
                 serviceScope.launch(Dispatchers.IO) {
                     val s = runCatching { app.preferences.current() }.getOrNull()
                     if (s?.missedCallReminder60Min == true) {
+                        val resolved = resolveCallerInfo(this@AlHatefInCallService, app, callerNum)
                         val entity = com.example.data.local.ReminderEntity(
-                            contactName = callerName.ifBlank { callerNum },
+                            contactName = resolved.name.ifBlank { callerName }.ifBlank { callerNum },
                             phoneNumber = callerNum,
                             title = "تذكير بمكالمة فائتة",
                             dueAt = System.currentTimeMillis() + 60 * 60_000L,

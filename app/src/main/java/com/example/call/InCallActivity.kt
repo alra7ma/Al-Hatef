@@ -42,7 +42,9 @@ import com.example.data.model.AppSettings
 import com.example.system.FakeCallReceiver
 import com.example.ui.theme.AlHatefTheme
 import com.example.util.SystemSettingsHelper
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 class InCallActivity : ComponentActivity(), SensorEventListener {
 
@@ -59,6 +61,7 @@ class InCallActivity : ComponentActivity(), SensorEventListener {
     @Volatile private var flipSilenced = false
     @Volatile private var weMutedRing = false
     private val proximityNearState = mutableStateOf(false)
+    private val resumedTick = mutableLongStateOf(0L)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -101,15 +104,18 @@ class InCallActivity : ComponentActivity(), SensorEventListener {
                 pocketModeEnabled = settings.pocketModeEnabled
                 bubbleEnabled = settings.inCallBubbleEnabled
             }
-            LaunchedEffect(settings.inCallProximityScreenOff, realCallState.callState, fakeAnswered) {
+            LaunchedEffect(settings.inCallProximityScreenOff, realCallState.callState, fakeAnswered, resumedTick.longValue) {
                 val active = realCallState.callState == Call.STATE_ACTIVE || fakeAnswered
                 if (settings.inCallProximityScreenOff && active) acquireProximityLock() else releaseProximityLock()
             }
 
             if (isFakeCall) {
+                var fakeConnectVibrated by remember { mutableStateOf(false) }
                 LaunchedEffect(fakeAnswered, settings.customRingtoneUri, settings.strongRingVibration) {
                     if (!fakeAnswered) {
-                        val perContact = com.example.data.prefs.ContactRingtoneStore.getRingtoneUri(this@InCallActivity, fakePhone)
+                        val perContact = withContext(Dispatchers.IO) {
+                            com.example.data.prefs.ContactRingtoneStore.getRingtoneUri(this@InCallActivity, fakePhone)
+                        }
                         startFakeRingtone(perContact.ifBlank { settings.customRingtoneUri })
                         if (settings.strongRingVibration) {
                             while (!fakeAnswered) {
@@ -119,7 +125,8 @@ class InCallActivity : ComponentActivity(), SensorEventListener {
                         }
                     } else {
                         stopFakeRingtone()
-                        if (settings.connectVibrate) {
+                        if (settings.connectVibrate && !fakeConnectVibrated) {
+                            fakeConnectVibrated = true
                             app.telecomHelper.vibrateTap(enabled = true, strong = false)
                         }
                     }
@@ -281,6 +288,7 @@ class InCallActivity : ComponentActivity(), SensorEventListener {
     override fun onResume() {
         super.onResume()
         InCallBubbleOverlay.hide()
+        resumedTick.longValue += 1L
         accelSensor?.let { sensorManager?.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL) }
         proximitySensor?.let { sensorManager?.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL) }
     }
@@ -289,7 +297,8 @@ class InCallActivity : ComponentActivity(), SensorEventListener {
         super.onPause()
         sensorManager?.unregisterListener(this)
         releaseProximityLock()
-        if (bubbleEnabled && CallManager.state.value.hasCall && !isFinishing) {
+        val isInteractive = getSystemService(PowerManager::class.java)?.isInteractive != false
+        if (bubbleEnabled && CallManager.state.value.hasCall && !isFinishing && isInteractive) {
             InCallBubbleOverlay.show(this)
         }
     }

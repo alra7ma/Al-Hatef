@@ -141,7 +141,7 @@ internal fun AlHatefRoot(
     LaunchedEffect(Unit) { viewModel.snackbar.collect { msg -> snackbarHostState.showSnackbar(msg) } }
 
     val homeTab = remember(settings.tabOrderCsv, settings.hiddenTabsCsv) {
-        settings.visibleTabs().let { if (AppTab.RECENTS in it) AppTab.RECENTS else it.first() }
+        settings.visibleTabs().let { if (AppTab.RECENTS in it) AppTab.RECENTS else it.firstOrNull() ?: AppTab.KEYPAD }
     }
     BackHandler {
         when {
@@ -168,19 +168,29 @@ internal fun AlHatefRoot(
     }
     val roleLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { viewModel.refreshSystemData() }
     val notifPermLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    fun safeLaunchPerms() {
+        runCatching { permLauncher.launch(corePermissions) }
+            .onFailure { viewModel.showMessage("تعذر فتح طلب الصلاحيات على هذا الجهاز") }
+    }
+    fun safeLaunchRole(intent: android.content.Intent?, fallbackMsg: String) {
+        if (intent == null) {
+            viewModel.showMessage(fallbackMsg)
+            return
+        }
+        runCatching { roleLauncher.launch(intent) }
+            .onFailure { viewModel.showMessage(fallbackMsg) }
+    }
     fun scheduleReminderSafe(name: String, phone: String, title: String, dueAt: Long) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !viewModel.telecom.hasNotificationsPermission()) {
-            notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            runCatching { notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }
         }
         viewModel.addReminder(name, phone, title, dueAt)
     }
     val requestDialerRole = {
-        viewModel.telecom.createRequestDefaultDialerIntent()?.let { roleLauncher.launch(it) }
-            ?: viewModel.showMessage("تعذر فتح طلب التطبيق الافتراضي")
+        safeLaunchRole(viewModel.telecom.createRequestDefaultDialerIntent(), "تعذر فتح طلب التطبيق الافتراضي")
     }
     val requestSmsRole = {
-        viewModel.telecom.createRequestDefaultSmsIntent()?.let { roleLauncher.launch(it) }
-            ?: viewModel.showMessage("تعذر فتح طلب تطبيق الرسائل الافتراضي")
+        safeLaunchRole(viewModel.telecom.createRequestDefaultSmsIntent(), "تعذر فتح طلب تطبيق الرسائل الافتراضي")
     }
 
     var pendingExportContent by remember { mutableStateOf("") }
@@ -232,7 +242,7 @@ internal fun AlHatefRoot(
                 it.copy(onboardingDone = true, userProfileMode = profileId, elderlyMode = profileId == "simple", startTab = start)
             }
             viewModel.setTab(start)
-            if (requestPerms) { overlayPerm.armChainPrompt(); permLauncher.launch(corePermissions) }
+            if (requestPerms) { overlayPerm.armChainPrompt(); safeLaunchPerms() }
         }
         return
     }
@@ -352,7 +362,7 @@ internal fun AlHatefRoot(
                                     logs = allCallLogs, hasPermission = hasCallLogPerm,
                                     isDefaultDialer = isDefaultDialer, onRequestDialerRole = requestDialerRole,
                                     filter = recentsFilter, query = recentsQuery, settings = settings,
-                                    onRequestPermission = { permLauncher.launch(corePermissions) },
+                                    onRequestPermission = { safeLaunchPerms() },
                                     onFilterChange = { viewModel.setRecentsFilter(it) },
                                     onQueryChange = { viewModel.setRecentsQuery(it) },
                                     onCall = { num, sim -> viewModel.requestCall(num, sim) },
@@ -367,13 +377,13 @@ internal fun AlHatefRoot(
                                     onAddNote = { num, note -> viewModel.addCallNote(num, note) },
                                     onAddReminder = { n, p, t, due -> scheduleReminderSafe(n, p, t, due) },
                                     onClearAll = { viewModel.clearAllCallLogs() },
-                                    onExportCsv = { scope.launch { pendingExportContent = withContext(Dispatchers.IO) { viewModel.buildCsvExport() }; createDocLauncher.launch("alhatef_call_log.csv") } },
+                                    onExportCsv = { scope.launch { pendingExportContent = withContext(Dispatchers.IO) { viewModel.buildCsvExport() }; runCatching { createDocLauncher.launch("alhatef_call_log.csv") }.onFailure { pendingExportContent = ""; viewModel.showMessage("لا يوجد تطبيق لحفظ الملفات") } } },
                                     onMarkAllMissedDone = { viewModel.markAllMissedDone() }, onOpenKeypad = { viewModel.setTab(AppTab.KEYPAD) },
                                 )
                                 AppTab.CONTACTS -> ContactsScreen(
                                     contacts = allContacts, callCounts = callCounts, hasPermission = hasContactsPerm,
                                     query = contactsQuery, selectedTag = selectedTag, duplicateCount = duplicates.size, settings = settings,
-                                    onRequestPermission = { permLauncher.launch(corePermissions) },
+                                    onRequestPermission = { safeLaunchPerms() },
                                     onQueryChange = { viewModel.setContactsQuery(it) },
                                     onTagSelect = { viewModel.setSelectedTag(it) },
                                     onToggleGrid = { viewModel.updateSettings { it.copy(showContactGrid = !it.showContactGrid) } },
@@ -384,7 +394,7 @@ internal fun AlHatefRoot(
                                     onAddContact = { name, phone, sec, email, org, job, addr, bday, note, tag, photo, expHrs ->
                                         viewModel.addContact(name, phone, sec, email, org, job, addr, bday, note, tag, photo, true, expHrs)
                                     },
-                                    onExportVcf = { scope.launch { pendingExportContent = withContext(Dispatchers.IO) { viewModel.buildVcfExport() }; createDocLauncher.launch("alhatef_contacts.vcf") } },
+                                    onExportVcf = { scope.launch { pendingExportContent = withContext(Dispatchers.IO) { viewModel.buildVcfExport() }; runCatching { createDocLauncher.launch("alhatef_contacts.vcf") }.onFailure { pendingExportContent = ""; viewModel.showMessage("لا يوجد تطبيق لحفظ الملفات") } } },
                                 )
                                 AppTab.FAVORITES -> FavoritesScreen(
                                     contacts = allContacts, callLogs = allCallLogs, speedDial = if (isDecoyMode) emptyList() else speedDial,
@@ -443,12 +453,12 @@ internal fun AlHatefRoot(
                                         onUpdateSettings = { viewModel.updateSettings(it) }, onPinTab = { viewModel.pinTabToHome(it) },
                                         onAddTag = { viewModel.addCustomTag(it) }, onRenameTag = { o, n -> viewModel.renameCustomTag(o, n) }, onDeleteTag = { viewModel.deleteCustomTag(it) },
                                         onOpenCallPreview = { viewModel.openTools(ToolsDestination.CALL_PREVIEW) }, onOpenPrivacyVault = { viewModel.openTools(ToolsDestination.PRIVACY_VAULT) },
-                                        onRequestPerms = { permLauncher.launch(corePermissions) }, onRequestDialerRole = requestDialerRole, onRequestSmsRole = requestSmsRole,
-                                        onRequestScreeningRole = { viewModel.telecom.createRequestCallScreeningIntent()?.let { roleLauncher.launch(it) } ?: viewModel.showMessage("تعذر فتح طلب خدمة الحظر") },
+                                        onRequestPerms = { safeLaunchPerms() }, onRequestDialerRole = requestDialerRole, onRequestSmsRole = requestSmsRole,
+                                        onRequestScreeningRole = { safeLaunchRole(viewModel.telecom.createRequestCallScreeningIntent(), "تعذر فتح طلب خدمة الحظر") },
                                         onTestFlash = { scope.launch(Dispatchers.IO) { viewModel.telecom.blinkFlash(3) } }, onTestTts = { viewModel.telecom.speakArabic("تجربة نطق اسم المتصل من تطبيق الهاتف") },
-                                        onExportBackup = { scope.launch { val out = viewModel.buildJsonBackup(""); if (out.isNotBlank()) { pendingExportContent = out; createDocLauncher.launch("alhatef_backup.json") } } },
-                                        onImportBackup = { importMode = "json"; pendingBackupPassword = ""; openDocLauncher.launch(arrayOf("application/json", "*/*")) },
-                                        onExportVcf = { scope.launch { val out = withContext(Dispatchers.IO) { viewModel.buildVcfExport() }; if (out.isNotBlank()) { pendingExportContent = out; createDocLauncher.launch("alhatef_contacts.vcf") } } },
+                                        onExportBackup = { scope.launch { val out = viewModel.buildJsonBackup(""); if (out.isNotBlank()) { pendingExportContent = out; runCatching { createDocLauncher.launch("alhatef_backup.json") }.onFailure { pendingExportContent = ""; viewModel.showMessage("لا يوجد تطبيق لحفظ الملفات") } } } },
+                                        onImportBackup = { importMode = "json"; pendingBackupPassword = ""; runCatching { openDocLauncher.launch(arrayOf("application/json", "*/*")) }.onFailure { viewModel.showMessage("لا يوجد تطبيق لاختيار الملفات") } },
+                                        onExportVcf = { scope.launch { val out = withContext(Dispatchers.IO) { viewModel.buildVcfExport() }; if (out.isNotBlank()) { pendingExportContent = out; runCatching { createDocLauncher.launch("alhatef_contacts.vcf") }.onFailure { pendingExportContent = ""; viewModel.showMessage("لا يوجد تطبيق لحفظ الملفات") } } } },
                                         onResetSettings = { viewModel.resetSettingsOnly() },
                                     )
                                 }
@@ -463,12 +473,12 @@ internal fun AlHatefRoot(
                                     customGroups = if (isDecoyMode) emptyList() else customGroups, callScripts = if (isDecoyMode) emptyList() else callScripts,
                                     currentRingerMode = currentRingerMode, resumeTick = resumeTick, onAddReminder = ::scheduleReminderSafe,
                                     onRingerModeChanged = { currentRingerMode = it },
-                                    onLaunchPermissions = { permLauncher.launch(corePermissions) },
-                                    onLaunchRole = { roleLauncher.launch(it) },
-                                    onExportDocument = { content, fileName -> if (content.isNotBlank()) { pendingExportContent = content; createDocLauncher.launch(fileName) } },
+                                    onLaunchPermissions = { safeLaunchPerms() },
+                                    onLaunchRole = { safeLaunchRole(it, "تعذر فتح طلب الصلاحية المطلوبة") },
+                                    onExportDocument = { content, fileName -> if (content.isNotBlank()) { pendingExportContent = content; runCatching { createDocLauncher.launch(fileName) }.onFailure { pendingExportContent = ""; viewModel.showMessage("لا يوجد تطبيق لحفظ الملفات") } } },
                                     onImportDocument = { mode, password, mimeTypes ->
                                         importMode = mode; pendingBackupPassword = password
-                                        openDocLauncher.launch(mimeTypes)
+                                        runCatching { openDocLauncher.launch(mimeTypes) }.onFailure { viewModel.showMessage("لا يوجد تطبيق لاختيار الملفات") }
                                     },
                                 )
                             }

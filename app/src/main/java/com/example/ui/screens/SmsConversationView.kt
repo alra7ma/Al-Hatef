@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
@@ -59,7 +59,7 @@ internal fun SmsInboxThreadsList(
         verticalArrangement = Arrangement.spacedBy(6.dp),
         contentPadding = PaddingValues(vertical = 4.dp),
     ) {
-        items(threads, key = { "sms_${it.threadId}_${it.address}" }) { thread ->
+        itemsIndexed(threads, key = { idx, it -> "sms_${idx}_${it.threadId}_${it.address}" }) { _, thread ->
             val matched = remember(thread.address, contacts) {
                 contacts.firstOrNull {
                     ArabicPhoneUtils.numbersMatch(it.primaryNumber, thread.address) ||
@@ -165,7 +165,7 @@ internal fun SmsConversationThreadScreen(
             verticalArrangement = Arrangement.spacedBy(6.dp),
             contentPadding = PaddingValues(vertical = 6.dp),
         ) {
-            items(messages, key = { it.id }) { msg ->
+            itemsIndexed(messages, key = { idx, it -> "msg_${idx}_${it.id}" }) { _, msg ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = if (msg.isOutgoing) Arrangement.Start else Arrangement.End,

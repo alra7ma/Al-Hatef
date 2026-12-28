@@ -35,6 +35,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,7 +47,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.call.CallRecordingItem
 import com.example.call.SpeakerCallRecorder
 import com.example.util.ArabicPhoneUtils
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 internal fun CallRecordingsPage(
@@ -57,12 +61,14 @@ internal fun CallRecordingsPage(
     val isRecording by SpeakerCallRecorder.isRecording.collectAsStateWithLifecycle()
     val startedAt by SpeakerCallRecorder.recordingStartedAtMs.collectAsStateWithLifecycle()
     val playingPath by SpeakerCallRecorder.playingPath.collectAsStateWithLifecycle()
-    var hasMicPerm by remember { mutableStateOf(SpeakerCallRecorder.hasRecordPermission(context)) }
+    val scope = rememberCoroutineScope()
     var recordings by remember { mutableStateOf<List<CallRecordingItem>>(emptyList()) }
     var elapsedSec by remember { mutableLongStateOf(0L) }
 
     fun refreshList() {
-        recordings = SpeakerCallRecorder.listRecordings(context)
+        scope.launch {
+            recordings = withContext(Dispatchers.IO) { SpeakerCallRecorder.listRecordings(context) }
+        }
     }
 
     LaunchedEffect(Unit) { refreshList() }
@@ -78,7 +84,6 @@ internal fun CallRecordingsPage(
     }
 
     val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        hasMicPerm = granted
         if (granted) {
             val started = SpeakerCallRecorder.startRecording(context, "تسجيل")
             if (!started) onShowMessage("تعذر بدء التسجيل الصوتي")
@@ -132,11 +137,12 @@ internal fun CallRecordingsPage(
                                 val saved = SpeakerCallRecorder.stopRecording()
                                 refreshList()
                                 onShowMessage(if (saved != null) "تم حفظ التسجيل بنجاح" else "تم إيقاف التسجيل")
-                            } else if (hasMicPerm) {
+                            } else if (SpeakerCallRecorder.hasRecordPermission(context)) {
                                 val ok = SpeakerCallRecorder.startRecording(context, "تسجيل")
                                 if (!ok) onShowMessage("تعذر بدء التسجيل الصوتي")
                             } else {
-                                permLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                                runCatching { permLauncher.launch(Manifest.permission.RECORD_AUDIO) }
+                                    .onFailure { onShowMessage("تعذر طلب صلاحية الميكروفون") }
                             }
                         },
                         shape = RoundedCornerShape(50),

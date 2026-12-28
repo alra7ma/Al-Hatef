@@ -283,20 +283,9 @@ fun LiveInCallPreview(
     showLabel: Boolean = true,
 ) {
     val s = scale.coerceIn(0.5f, 1.7f)
-    val bgBrush = when (settings.inCallBgStyle) {
-        "OCEAN_DARK" -> Brush.verticalGradient(listOf(Color(0xFF0A2438), Color(0xFF061522)))
-        "EMERALD_DARK" -> Brush.verticalGradient(listOf(Color(0xFF0B2C24), Color(0xFF051814)))
-        "ROYAL_DARK" -> Brush.verticalGradient(listOf(Color(0xFF282012), Color(0xFF120E08)))
-        "AMOLED" -> Brush.verticalGradient(listOf(Color.Black, Color.Black))
-        else -> Brush.verticalGradient(listOf(Color(0xFF2E1A18), Color(0xFF160B0A)))
-    }
-    val screenBg = when (settings.inCallBgStyle) {
-        "OCEAN_DARK" -> Color(0xFF061522)
-        "EMERALD_DARK" -> Color(0xFF051814)
-        "ROYAL_DARK" -> Color(0xFF120E08)
-        "AMOLED" -> Color.Black
-        else -> Color(0xFF160B0A)
-    }
+    val bgColors = com.example.call.resolveCallBgColors(settings.inCallIncomingBgStyle.ifBlank { settings.inCallBgStyle }, settings.inCallBgStyle)
+    val bgBrush = Brush.verticalGradient(bgColors)
+    val screenBg = bgColors.last()
     val avatarSize = ((settings.inCallAvatarSizeDp * 0.48f).coerceIn(36f, 70f) * s).dp
     val nameSp = ((settings.inCallNameSizeSp * 0.42f).coerceIn(9f, 17f) * s).sp
     val numSp = ((settings.inCallNumberSizeSp * 0.50f).coerceIn(7f, 12f) * s).sp

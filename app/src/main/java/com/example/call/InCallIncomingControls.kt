@@ -51,8 +51,10 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.model.AnswerStyle
@@ -313,6 +315,7 @@ private fun SingleHorizontalSlider(
     modifier: Modifier = Modifier,
 ) {
     val density = LocalDensity.current
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val knobSize = barHeight - 10.dp
     var trackWidthPx by remember { mutableFloatStateOf(0f) }
     var offsetPx by remember { mutableFloatStateOf(0f) }
@@ -342,7 +345,7 @@ private fun SingleHorizontalSlider(
                 .padding(horizontal = 5.dp)
                 .offset { IntOffset(offsetPx.roundToInt(), 0) }
                 .size(knobSize)
-                .pointerInput(reverseDir, maxDrag, threshold) {
+                .pointerInput(reverseDir, maxDrag, threshold, isRtl) {
                     detectHorizontalDragGestures(
                         onDragEnd = {
                             val progress = if (reverseDir) (-offsetPx) / maxDrag else offsetPx / maxDrag
@@ -351,10 +354,11 @@ private fun SingleHorizontalSlider(
                         },
                         onDragCancel = { offsetPx = 0f },
                         onHorizontalDrag = { _, dragAmount ->
+                            val delta = if (isRtl) -dragAmount else dragAmount
                             offsetPx = if (reverseDir) {
-                                (offsetPx + dragAmount).coerceIn(-maxDrag, 0f)
+                                (offsetPx + delta).coerceIn(-maxDrag, 0f)
                             } else {
-                                (offsetPx + dragAmount).coerceIn(0f, maxDrag)
+                                (offsetPx + delta).coerceIn(0f, maxDrag)
                             }
                         },
                     )
@@ -383,6 +387,7 @@ private fun CenterBidirectionalDrag(
     onReject: () -> Unit,
 ) {
     val density = LocalDensity.current
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     var widthPx by remember { mutableFloatStateOf(0f) }
     var offsetX by remember { mutableFloatStateOf(0f) }
     val halfMax = ((widthPx - with(density) { 80.dp.toPx() }) / 2f).coerceAtLeast(1f)
@@ -407,7 +412,7 @@ private fun CenterBidirectionalDrag(
             modifier = Modifier
                 .offset { IntOffset(offsetX.roundToInt(), 0) }
                 .size(66.dp)
-                .pointerInput(halfMax, threshold) {
+                .pointerInput(halfMax, threshold, isRtl) {
                     detectHorizontalDragGestures(
                         onDragEnd = {
                             val ratio = abs(offsetX) / halfMax
@@ -417,7 +422,10 @@ private fun CenterBidirectionalDrag(
                             offsetX = 0f
                         },
                         onDragCancel = { offsetX = 0f },
-                        onHorizontalDrag = { _, d -> offsetX = (offsetX + d).coerceIn(-halfMax, halfMax) },
+                        onHorizontalDrag = { _, d ->
+                            val delta = if (isRtl) -d else d
+                            offsetX = (offsetX + delta).coerceIn(-halfMax, halfMax)
+                        },
                     )
                 }
                 .clip(CircleShape)
