@@ -1,6 +1,12 @@
 package com.example.ui.screens.settings
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -11,24 +17,24 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Dialpad
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Forum
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PhoneInTalk
-import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SimCard
 import androidx.compose.material.icons.filled.Swipe
-import androidx.compose.material.icons.filled.ViewCarousel
-import androidx.compose.material.icons.outlined.TouchApp
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -39,11 +45,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -52,29 +60,19 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.model.AppSettings
 import com.example.data.model.AppTab
+import com.example.system.FakeCallReceiver
 import com.example.system.FloatingPreviewMode
 import com.example.system.FloatingPreviewOverlay
 import kotlin.math.roundToInt
 
-private enum class SettingsSectionFilter(val labelAr: String) {
-    ALL("الكل"),
-    ESSENTIALS("الأساسيات والشرائح"),
-    DESIGN("التصميم والمعاينة"),
-    NAVIGATION("التبويبات والوسوم"),
-    GESTURES("الإيماءات والصلاة"),
-    SYSTEM("الأمان والنسخ الكامل"),
-}
-
-private enum class SettingsSectionId(val filter: SettingsSectionFilter) {
-    SIM_CALLS(SettingsSectionFilter.ESSENTIALS),
-    KEYPAD_CFG(SettingsSectionFilter.DESIGN),
-    INCALL_CFG(SettingsSectionFilter.DESIGN),
-    APPEARANCE_CFG(SettingsSectionFilter.DESIGN),
-    TABS_MGR(SettingsSectionFilter.NAVIGATION),
-    TAGS_MGR(SettingsSectionFilter.NAVIGATION),
-    SWIPE_CFG(SettingsSectionFilter.GESTURES),
-    SYSTEM_CFG(SettingsSectionFilter.SYSTEM),
-}
+private data class SettingsSearchEntry(
+    val title: String,
+    val subtitle: String,
+    val keywords: String,
+    val route: SettingsRoute,
+    val icon: ImageVector,
+    val color: Color,
+)
 
 @Composable
 fun SettingsTabScreen(
@@ -86,14 +84,22 @@ fun SettingsTabScreen(
     isDefaultSms: Boolean = false,
     isScreeningHolder: Boolean,
     hasOverlayPerm: Boolean = false,
+    quickReplies: List<String> = emptyList(),
     onRequestOverlayPerm: () -> Unit = {},
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
     onPinTab: (AppTab) -> Unit,
     onAddTag: (String) -> Unit,
     onRenameTag: (String, String) -> Unit,
     onDeleteTag: (String) -> Unit,
+    onSaveQuickRejectReplies: (List<String>) -> Unit = {},
     onOpenCallPreview: () -> Unit,
     onOpenPrivacyVault: () -> Unit,
+    onOpenBlocklist: () -> Unit = {},
+    onOpenSpeedDial: () -> Unit = {},
+    onOpenNotesHub: () -> Unit = {},
+    onOpenDiagnostics: () -> Unit = {},
+    onClearCallLogs: () -> Unit = {},
+    onShowMessage: (String) -> Unit = {},
     onRequestPerms: () -> Unit,
     onRequestDialerRole: () -> Unit,
     onRequestSmsRole: () -> Unit = {},
@@ -106,262 +112,308 @@ fun SettingsTabScreen(
     onResetSettings: () -> Unit,
 ) {
     val context = LocalContext.current
-    var activeFilter by remember { mutableStateOf(SettingsSectionFilter.ALL) }
-    // Keep strictly ONE settings section expanded at a time.
-    var expandedSection by remember { mutableStateOf<SettingsSectionId?>(SettingsSectionId.SIM_CALLS) }
+    val backStack = remember { mutableStateListOf(SettingsRoute.MAIN) }
+    val currentRoute = backStack.lastOrNull() ?: SettingsRoute.MAIN
+    var searchQuery by remember { mutableStateOf("") }
     var openPreviewSection by remember { mutableStateOf<FloatingPreviewMode?>(null) }
     val isFloatingShowing by FloatingPreviewOverlay.isShowing.collectAsStateWithLifecycle()
-    val cardCorner = settings.cardCornerRadiusDp.coerceIn(8, 28).dp
+    val cardCorner = settings.cardCornerRadiusDp.coerceIn(12, 28).dp
 
-    fun shows(target: SettingsSectionFilter): Boolean =
-        activeFilter == SettingsSectionFilter.ALL || activeFilter == target
+    fun navigate(route: SettingsRoute) {
+        if (backStack.lastOrNull() != route) backStack.add(route)
+    }
+
+    fun goBack() {
+        if (backStack.size > 1) backStack.removeAt(backStack.lastIndex)
+    }
+
+    BackHandler(enabled = backStack.size > 1) { goBack() }
 
     fun openFloatingFor(section: FloatingPreviewMode) {
         openPreviewSection = section
         if (hasOverlayPerm) {
-            FloatingPreviewOverlay.show(
-                context = context,
-                mode = section,
-                settings = settings,
-                onClose = { openPreviewSection = null },
-            )
+            FloatingPreviewOverlay.show(context = context, mode = section, settings = settings, onClose = { openPreviewSection = null })
         }
     }
 
-    fun onSectionToggled(id: SettingsSectionId, isOpen: Boolean) {
-        if (isOpen) {
-            expandedSection = id
-            when (id) {
-                SettingsSectionId.KEYPAD_CFG -> openFloatingFor(FloatingPreviewMode.KEYPAD)
-                SettingsSectionId.INCALL_CFG -> openFloatingFor(FloatingPreviewMode.INCALL)
-                SettingsSectionId.APPEARANCE_CFG -> openFloatingFor(FloatingPreviewMode.CONTACTS)
-                else -> {
-                    openPreviewSection = null
-                    FloatingPreviewOverlay.hide()
-                }
-            }
-        } else if (expandedSection == id) {
-            expandedSection = null
-            if (id == SettingsSectionId.KEYPAD_CFG ||
-                id == SettingsSectionId.INCALL_CFG ||
-                id == SettingsSectionId.APPEARANCE_CFG
-            ) {
-                openPreviewSection = null
-                FloatingPreviewOverlay.hide()
-            }
+    LaunchedEffect(settings) { FloatingPreviewOverlay.updateSettings(settings) }
+    LaunchedEffect(hasOverlayPerm, openPreviewSection) {
+        val target = openPreviewSection
+        if (hasOverlayPerm && target != null && !isFloatingShowing) {
+            FloatingPreviewOverlay.show(context = context, mode = target, settings = settings, onClose = { openPreviewSection = null })
         }
     }
-
-    LaunchedEffect(settings) {
-        FloatingPreviewOverlay.updateSettings(settings)
-    }
-
-    LaunchedEffect(activeFilter) {
-        val current = expandedSection
-        if (current != null && !shows(current.filter)) {
-            expandedSection = null
-        }
-        if (!shows(SettingsSectionFilter.DESIGN)) {
+    LaunchedEffect(currentRoute) {
+        if (currentRoute != SettingsRoute.KEYPAD && currentRoute != SettingsRoute.CALL_SCREEN && currentRoute != SettingsRoute.APPEARANCE) {
             openPreviewSection = null
             FloatingPreviewOverlay.hide()
         }
     }
+    DisposableEffect(Unit) { onDispose { FloatingPreviewOverlay.hide() } }
 
-    LaunchedEffect(hasOverlayPerm, openPreviewSection) {
-        val target = openPreviewSection
-        if (hasOverlayPerm && target != null && !isFloatingShowing) {
-            FloatingPreviewOverlay.show(
-                context = context,
-                mode = target,
+    val searchIndex = remember {
+        listOf(
+            SettingsSearchEntry("الرد", "نمط الرد، اقلب للكتم، وضع الجيب، المقبض الذهبي", "الرد سحب مقبض هواوي جيب silence pocket", SettingsRoute.ANSWERING, Icons.Default.Call, SettingsBadgeColors.Green),
+            SettingsSearchEntry("نمط الرد", "11 نمطاً للرد على المكالمات الواردة", "نمط الرد أزرار شريط دوائر تمرير", SettingsRoute.ANSWER_STYLE, Icons.Default.Swipe, SettingsBadgeColors.Green),
+            SettingsSearchEntry("النغمة والاهتزاز", "نغمة الرنين، اهتزاز قوي، وميض، نطق الاسم", "نغمة رنين اهتزاز فلاش وميض نطق", SettingsRoute.RINGTONE_VIBRATION, Icons.Default.NotificationsActive, SettingsBadgeColors.Amber),
+            SettingsSearchEntry("شاشة المكالمة", "صورة المتصل، أزرار زجاجية، ملخص، إطفاء عند الأذن", "شاشة مكالمة صورة أزرار فقاعة عمودي", SettingsRoute.CALL_SCREEN, Icons.Default.PhoneInTalk, SettingsBadgeColors.Indigo),
+            SettingsSearchEntry("ترتيب أزرار المكالمة", "إعادة ترتيب كتم الصوت ولوحة الأرقام والتعليق", "ترتيب أزرار شاشة المكالمة", SettingsRoute.CALL_BUTTON_ORDER, Icons.Default.PhoneInTalk, SettingsBadgeColors.Teal),
+            SettingsSearchEntry("الأخيرة والاتصال", "اسم الشبكة، المدة، تجميع، التأكيد قبل الاتصال", "الأخيرة سجل مكالمات شبكة تذكير فائتة", SettingsRoute.RECENTS_CALLING, Icons.Default.History, SettingsBadgeColors.Blue),
+            SettingsSearchEntry("لوحة الأرقام", "اللصق، النغمات، قوة الاهتزاز، وضع زر الاتصال", "لوحة أرقام لصق اهتزاز T9 نغمات", SettingsRoute.KEYPAD, Icons.Default.Dialpad, SettingsBadgeColors.Teal),
+            SettingsSearchEntry("الأدوات وشرائح SIM", "مكالمة وهمية، ردود الرفض، تسميات الشرائح، مسح السجل", "أدوات شريحة SIM رسائل مسح اتصال سريع", SettingsRoute.TOOLS_SIMS, Icons.Default.SimCard, SettingsBadgeColors.Slate),
+            SettingsSearchEntry("مكالمة وهمية", "جدولة مكالمة واردة وهمية", "وهمية مزيفة خروج جدولة", SettingsRoute.FAKE_CALL, Icons.Default.Call, SettingsBadgeColors.Orange),
+            SettingsSearchEntry("ردود الرفض السريعة", "تخصيص الرسائل عند رفض المكالمة", "رفض سريعة رسائل رد", SettingsRoute.QUICK_REJECT_REPLIES, Icons.Default.Forum, SettingsBadgeColors.Blue),
+            SettingsSearchEntry("المظهر", "السمة والألوان والتبويبات والوسوم", "مظهر ألوان داكن فاتح خط تبويبات وسوم", SettingsRoute.APPEARANCE, Icons.Default.Palette, SettingsBadgeColors.Indigo),
+            SettingsSearchEntry("حظر المكالمات", "قائمة الحظر والأرقام المخفية والدولية", "حظر إزعاج مخفي دولي قائمة", SettingsRoute.CALL_BLOCKING, Icons.Default.Block, SettingsBadgeColors.Red),
+            SettingsSearchEntry("مكالمات من تطبيقات أخرى", "WhatsApp وWhatsApp Business وTelegram", "واتساب تيليجرام تطبيقات أخرى", SettingsRoute.OTHER_APPS, Icons.Default.Forum, SettingsBadgeColors.Teal),
+            SettingsSearchEntry("النظام", "الأمان والنسخ الاحتياطي والصلاحيات والتشخيص", "نظام نسخ احتياطي رمز قفل صلاحيات حول", SettingsRoute.SYSTEM, Icons.Default.Settings, SettingsBadgeColors.Slate),
+        )
+    }
+
+    AnimatedContent(
+        targetState = currentRoute,
+        transitionSpec = { fadeIn(tween(120)) togetherWith fadeOut(tween(90)) },
+        label = "settings_nav",
+    ) { route ->
+        when (route) {
+            SettingsRoute.MAIN -> SettingsMainHomePage(
+                query = searchQuery,
+                onQueryChange = { searchQuery = it },
+                searchIndex = searchIndex,
+                onNavigate = ::navigate,
+            )
+            SettingsRoute.CALLS -> CallsHubPage(onBack = ::goBack, onNavigate = ::navigate)
+            SettingsRoute.ANSWERING -> AnsweringPage(
                 settings = settings,
-                onClose = { openPreviewSection = null },
+                onBack = ::goBack,
+                onOpenAnswerStyle = { navigate(SettingsRoute.ANSWER_STYLE) },
+                onUpdateSettings = onUpdateSettings,
+            )
+            SettingsRoute.ANSWER_STYLE -> AnswerStylePickerPage(
+                settings = settings,
+                onBack = ::goBack,
+                onUpdateSettings = onUpdateSettings,
+                onTryNow = onOpenCallPreview,
+            )
+            SettingsRoute.RINGTONE_VIBRATION -> RingtoneVibrationPage(
+                settings = settings,
+                onBack = ::goBack,
+                onUpdateSettings = onUpdateSettings,
+                onTestFlash = onTestFlash,
+                onTestTts = onTestTts,
+                onShowMessage = onShowMessage,
+            )
+            SettingsRoute.CALL_SCREEN -> CallScreenSettingsPage(
+                settings = settings,
+                cornerDp = cardCorner,
+                hasOverlayPerm = hasOverlayPerm,
+                isFloatingShowing = isFloatingShowing && openPreviewSection == FloatingPreviewMode.INCALL,
+                onShowFloating = { openFloatingFor(FloatingPreviewMode.INCALL) },
+                onHideFloating = { openPreviewSection = null; FloatingPreviewOverlay.hide() },
+                onRequestOverlayPerm = onRequestOverlayPerm,
+                onOpenCallPreview = onOpenCallPreview,
+                onOpenButtonOrder = { navigate(SettingsRoute.CALL_BUTTON_ORDER) },
+                onBack = ::goBack,
+                onUpdateSettings = onUpdateSettings,
+            )
+            SettingsRoute.CALL_BUTTON_ORDER -> CallButtonOrderPage(
+                settings = settings,
+                onBack = ::goBack,
+                onUpdateSettings = onUpdateSettings,
+            )
+            SettingsRoute.RECENTS_CALLING -> RecentsAndCallingPage(
+                settings = settings,
+                cornerDp = cardCorner,
+                onBack = ::goBack,
+                onUpdateSettings = onUpdateSettings,
+            )
+            SettingsRoute.KEYPAD -> KeypadSettingsPage(
+                settings = settings,
+                cornerDp = cardCorner,
+                hasOverlayPerm = hasOverlayPerm,
+                isFloatingShowing = isFloatingShowing && openPreviewSection == FloatingPreviewMode.KEYPAD,
+                onShowFloating = { openFloatingFor(FloatingPreviewMode.KEYPAD) },
+                onHideFloating = { openPreviewSection = null; FloatingPreviewOverlay.hide() },
+                onRequestOverlayPerm = onRequestOverlayPerm,
+                onBack = ::goBack,
+                onUpdateSettings = onUpdateSettings,
+            )
+            SettingsRoute.TOOLS_SIMS -> ToolsAndSimsPage(
+                settings = settings,
+                cornerDp = cardCorner,
+                isDefaultDialer = isDefaultDialer,
+                isDefaultSms = isDefaultSms,
+                onRequestDialerRole = onRequestDialerRole,
+                onRequestSmsRole = onRequestSmsRole,
+                onOpenQuickReject = { navigate(SettingsRoute.QUICK_REJECT_REPLIES) },
+                onOpenFakeCall = { navigate(SettingsRoute.FAKE_CALL) },
+                onOpenSpeedDial = onOpenSpeedDial,
+                onOpenNotesHub = onOpenNotesHub,
+                onClearCallLogs = onClearCallLogs,
+                onShowMessage = onShowMessage,
+                onBack = ::goBack,
+                onUpdateSettings = onUpdateSettings,
+            )
+            SettingsRoute.FAKE_CALL -> FakeCallPage(
+                onBack = ::goBack,
+                onSchedule = { name, phone, delaySec ->
+                    FakeCallReceiver.schedule(context, name, phone, delaySec)
+                    onShowMessage("تمت جدولة المكالمة الوهمية بعد $delaySec ثانية")
+                    goBack()
+                },
+            )
+            SettingsRoute.QUICK_REJECT_REPLIES -> QuickRejectRepliesPage(
+                initialReplies = quickReplies,
+                onBack = ::goBack,
+                onSave = { list ->
+                    onSaveQuickRejectReplies(list)
+                    onShowMessage("تم حفظ ردود الرفض السريعة")
+                },
+            )
+            SettingsRoute.APPEARANCE -> AppearanceSettingsPage(
+                settings = settings,
+                cornerDp = cardCorner,
+                hasOverlayPerm = hasOverlayPerm,
+                isFloatingShowing = isFloatingShowing && openPreviewSection == FloatingPreviewMode.CONTACTS,
+                onShowFloating = { openFloatingFor(FloatingPreviewMode.CONTACTS) },
+                onHideFloating = { openPreviewSection = null; FloatingPreviewOverlay.hide() },
+                onRequestOverlayPerm = onRequestOverlayPerm,
+                onPinTab = onPinTab,
+                onAddTag = onAddTag,
+                onRenameTag = onRenameTag,
+                onDeleteTag = onDeleteTag,
+                onBack = ::goBack,
+                onUpdateSettings = onUpdateSettings,
+            )
+            SettingsRoute.CALL_BLOCKING -> CallBlockingEntryPage(
+                settings = settings,
+                isScreeningHolder = isScreeningHolder,
+                onBack = ::goBack,
+                onRequestScreeningRole = onRequestScreeningRole,
+                onOpenBlocklist = onOpenBlocklist,
+                onUpdateSettings = onUpdateSettings,
+            )
+            SettingsRoute.OTHER_APPS -> OtherAppsCallsPage(
+                settings = settings,
+                onBack = ::goBack,
+                onUpdateSettings = onUpdateSettings,
+            )
+            SettingsRoute.SYSTEM -> SystemAndAboutPage(
+                settings = settings,
+                cornerDp = cardCorner,
+                hasContactsPerm = hasContactsPerm,
+                hasCallLogPerm = hasCallLogPerm,
+                hasCallPhonePerm = hasCallPhonePerm,
+                isDefaultDialer = isDefaultDialer,
+                isDefaultSms = isDefaultSms,
+                isScreeningHolder = isScreeningHolder,
+                hasOverlayPerm = hasOverlayPerm,
+                onBack = ::goBack,
+                onUpdateSettings = onUpdateSettings,
+                onOpenPrivacyVault = onOpenPrivacyVault,
+                onOpenDiagnostics = onOpenDiagnostics,
+                onRequestPerms = onRequestPerms,
+                onRequestOverlayPerm = onRequestOverlayPerm,
+                onRequestDialerRole = onRequestDialerRole,
+                onRequestSmsRole = onRequestSmsRole,
+                onRequestScreeningRole = onRequestScreeningRole,
+                onTestFlash = onTestFlash,
+                onTestTts = onTestTts,
+                onExportBackup = onExportBackup,
+                onImportBackup = onImportBackup,
+                onExportVcf = onExportVcf,
+                onResetSettings = onResetSettings,
             )
         }
     }
+}
 
-    DisposableEffect(Unit) {
-        onDispose { FloatingPreviewOverlay.hide() }
+@Composable
+private fun SettingsMainHomePage(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    searchIndex: List<SettingsSearchEntry>,
+    onNavigate: (SettingsRoute) -> Unit,
+) {
+    val context = LocalContext.current
+    val versionName = remember {
+        runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull().orEmpty().ifBlank { "1.0" }
+    }
+    val q = query.trim().lowercase()
+    val filtered = remember(q, searchIndex) {
+        if (q.isEmpty()) emptyList()
+        else searchIndex.filter {
+            it.title.lowercase().contains(q) || it.subtitle.lowercase().contains(q) || it.keywords.lowercase().contains(q)
+        }
     }
 
-    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp)) {
-        Text(
-            text = "الإعدادات والتحكم الكامل",
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(top = 8.dp, bottom = 6.dp),
-        )
-
-        LazyRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            contentPadding = PaddingValues(bottom = 8.dp),
-        ) {
-            items(SettingsSectionFilter.entries) { f ->
-                FilterChip(
-                    selected = activeFilter == f,
-                    onClick = { activeFilter = f },
-                    label = { Text(f.labelAr) },
-                )
-            }
-        }
-
-        LazyColumn(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            contentPadding = PaddingValues(bottom = 24.dp),
-        ) {
-            if (activeFilter == SettingsSectionFilter.ALL) {
-                item(key = "quick_tips") {
-                    Surface(
-                        shape = RoundedCornerShape(cardCorner),
-                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(12.dp),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            verticalAlignment = Alignment.Top,
-                        ) {
-                            Icon(Icons.Outlined.TouchApp, contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(22.dp))
-                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Text("اختصارات الضغط المطول (ثانيتان)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                                Text("• اضغط مطولاً ثانيتين على أي تبويب بالأسفل لتحريكه وتغيير ترتيبه.", style = MaterialTheme.typography.bodySmall)
-                                Text("• اضغط مطولاً ثانيتين على أي نص داخل التطبيق لنسخه فوراً.", style = MaterialTheme.typography.bodySmall)
-                                Text("• اضغط مطولاً ثانيتين على زر # في لوحة الأرقام لتفعيل وضع الصلاة (صامت مؤقت).", style = MaterialTheme.typography.bodySmall)
-                            }
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+        contentPadding = PaddingValues(bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item { SettingsPageHeader(title = "الإعدادات") }
+        item { SettingsSearchBar(query = query, onQueryChange = onQueryChange) }
+        if (q.isNotEmpty()) {
+            item {
+                if (filtered.isEmpty()) {
+                    Text(
+                        "لا توجد نتائج مطابقة للبحث.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 16.dp),
+                    )
+                } else {
+                    SettingsGroupedCard {
+                        filtered.forEachIndexed { idx, entry ->
+                            SettingsNavRow(
+                                title = entry.title,
+                                subtitle = entry.subtitle,
+                                icon = entry.icon,
+                                iconColor = entry.color,
+                                showDividerAfter = idx < filtered.lastIndex,
+                                onClick = { onQueryChange(""); onNavigate(entry.route) },
+                            )
                         }
                     }
                 }
             }
-            if (shows(SettingsSectionFilter.ESSENTIALS)) {
-                item(key = "sim_calls") {
-                    SettingsSimAndCallsCard(
-                        settings = settings,
-                        cornerDp = cardCorner,
-                        isDefaultDialer = isDefaultDialer,
-                        isDefaultSms = isDefaultSms,
-                        expanded = expandedSection == SettingsSectionId.SIM_CALLS,
-                        onExpandedChange = { onSectionToggled(SettingsSectionId.SIM_CALLS, it) },
-                        onUpdateSettings = onUpdateSettings,
-                        onRequestDialerRole = onRequestDialerRole,
-                        onRequestSmsRole = onRequestSmsRole,
-                    )
+        } else {
+            item {
+                SettingsGroupedCard {
+                    SettingsNavRow("المكالمات", icon = Icons.Default.Call, iconColor = SettingsBadgeColors.Green, showDividerAfter = true) {
+                        onNavigate(SettingsRoute.CALLS)
+                    }
+                    SettingsNavRow("المظهر", icon = Icons.Default.Palette, iconColor = SettingsBadgeColors.Indigo, showDividerAfter = true) {
+                        onNavigate(SettingsRoute.APPEARANCE)
+                    }
+                    SettingsNavRow("حظر المكالمات", icon = Icons.Default.Block, iconColor = SettingsBadgeColors.Red, showDividerAfter = true) {
+                        onNavigate(SettingsRoute.CALL_BLOCKING)
+                    }
+                    SettingsNavRow("مكالمات من تطبيقات أخرى", icon = Icons.Default.Forum, iconColor = SettingsBadgeColors.Teal, showDividerAfter = true) {
+                        onNavigate(SettingsRoute.OTHER_APPS)
+                    }
+                    SettingsNavRow("النظام", icon = Icons.Default.Settings, iconColor = SettingsBadgeColors.Slate, showDividerAfter = false) {
+                        onNavigate(SettingsRoute.SYSTEM)
+                    }
                 }
             }
-            if (shows(SettingsSectionFilter.DESIGN)) {
-                item(key = "keypad_cfg") {
-                    SettingsKeypadCustomizerCard(
-                        settings = settings,
-                        cornerDp = cardCorner,
-                        expanded = expandedSection == SettingsSectionId.KEYPAD_CFG,
-                        onExpandedChange = { onSectionToggled(SettingsSectionId.KEYPAD_CFG, it) },
-                        hasOverlayPerm = hasOverlayPerm,
-                        isFloatingShowing = isFloatingShowing && openPreviewSection == FloatingPreviewMode.KEYPAD,
-                        onShowFloating = { openFloatingFor(FloatingPreviewMode.KEYPAD) },
-                        onHideFloating = {
-                            openPreviewSection = null
-                            FloatingPreviewOverlay.hide()
-                        },
-                        onRequestOverlayPerm = onRequestOverlayPerm,
-                        onUpdateSettings = onUpdateSettings,
-                    )
-                }
-                item(key = "incall_cfg") {
-                    SettingsInCallCustomizerCard(
-                        settings = settings,
-                        cornerDp = cardCorner,
-                        expanded = expandedSection == SettingsSectionId.INCALL_CFG,
-                        onExpandedChange = { onSectionToggled(SettingsSectionId.INCALL_CFG, it) },
-                        hasOverlayPerm = hasOverlayPerm,
-                        isFloatingShowing = isFloatingShowing && openPreviewSection == FloatingPreviewMode.INCALL,
-                        onShowFloating = { openFloatingFor(FloatingPreviewMode.INCALL) },
-                        onHideFloating = {
-                            openPreviewSection = null
-                            FloatingPreviewOverlay.hide()
-                        },
-                        onRequestOverlayPerm = onRequestOverlayPerm,
-                        onUpdateSettings = onUpdateSettings,
-                        onOpenCallPreview = onOpenCallPreview,
-                    )
-                }
-                item(key = "appearance_cfg") {
-                    SettingsAppearanceCard(
-                        settings = settings,
-                        cornerDp = cardCorner,
-                        expanded = expandedSection == SettingsSectionId.APPEARANCE_CFG,
-                        onExpandedChange = { onSectionToggled(SettingsSectionId.APPEARANCE_CFG, it) },
-                        hasOverlayPerm = hasOverlayPerm,
-                        isFloatingShowing = isFloatingShowing && openPreviewSection == FloatingPreviewMode.CONTACTS,
-                        onShowFloating = { openFloatingFor(FloatingPreviewMode.CONTACTS) },
-                        onHideFloating = {
-                            openPreviewSection = null
-                            FloatingPreviewOverlay.hide()
-                        },
-                        onRequestOverlayPerm = onRequestOverlayPerm,
-                        onUpdateSettings = onUpdateSettings,
-                    )
-                }
-            }
-            if (shows(SettingsSectionFilter.NAVIGATION)) {
-                item(key = "tabs_mgr") {
-                    SettingsTabsManagerCard(
-                        settings = settings,
-                        cornerDp = cardCorner,
-                        expanded = expandedSection == SettingsSectionId.TABS_MGR,
-                        onExpandedChange = { onSectionToggled(SettingsSectionId.TABS_MGR, it) },
-                        onUpdateSettings = onUpdateSettings,
-                        onPinTab = onPinTab,
-                    )
-                }
-                item(key = "tags_mgr") {
-                    SettingsTagsManagerCard(
-                        settings = settings,
-                        cornerDp = cardCorner,
-                        expanded = expandedSection == SettingsSectionId.TAGS_MGR,
-                        onExpandedChange = { onSectionToggled(SettingsSectionId.TAGS_MGR, it) },
-                        onAddTag = onAddTag,
-                        onRenameTag = onRenameTag,
-                        onDeleteTag = onDeleteTag,
-                    )
-                }
-            }
-            if (shows(SettingsSectionFilter.GESTURES)) {
-                item(key = "swipe_cfg") {
-                    SettingsSwipeCard(
-                        settings = settings,
-                        cornerDp = cardCorner,
-                        expanded = expandedSection == SettingsSectionId.SWIPE_CFG,
-                        onExpandedChange = { onSectionToggled(SettingsSectionId.SWIPE_CFG, it) },
-                        onUpdateSettings = onUpdateSettings,
-                    )
-                }
-            }
-            if (shows(SettingsSectionFilter.SYSTEM)) {
-                item(key = "system_cfg") {
-                    SettingsSoundSecurityBackupCard(
-                        settings = settings,
-                        cornerDp = cardCorner,
-                        hasContactsPerm = hasContactsPerm,
-                        hasCallLogPerm = hasCallLogPerm,
-                        hasCallPhonePerm = hasCallPhonePerm,
-                        isDefaultDialer = isDefaultDialer,
-                        isDefaultSms = isDefaultSms,
-                        isScreeningHolder = isScreeningHolder,
-                        hasOverlayPerm = hasOverlayPerm,
-                        expanded = expandedSection == SettingsSectionId.SYSTEM_CFG,
-                        onExpandedChange = { onSectionToggled(SettingsSectionId.SYSTEM_CFG, it) },
-                        onUpdateSettings = onUpdateSettings,
-                        onOpenPrivacyVault = onOpenPrivacyVault,
-                        onRequestPerms = onRequestPerms,
-                        onRequestOverlayPerm = onRequestOverlayPerm,
-                        onRequestDialerRole = onRequestDialerRole,
-                        onRequestSmsRole = onRequestSmsRole,
-                        onRequestScreeningRole = onRequestScreeningRole,
-                        onTestFlash = onTestFlash,
-                        onTestTts = onTestTts,
-                        onExportBackup = onExportBackup,
-                        onImportBackup = onImportBackup,
-                        onExportVcf = onExportVcf,
-                        onResetSettings = onResetSettings,
+            item {
+                Text(
+                    text = "حول",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 8.dp, top = 8.dp, bottom = 2.dp),
+                )
+                SettingsGroupedCard {
+                    SettingsNavRow(
+                        title = "تطبيق الهاتف",
+                        subtitle = "الإصدار $versionName • كل المميزات مفعّلة بالكامل.",
+                        icon = Icons.Default.Info,
+                        iconColor = SettingsBadgeColors.Blue,
+                        showDividerAfter = false,
+                        onClick = { onNavigate(SettingsRoute.SYSTEM) },
                     )
                 }
             }

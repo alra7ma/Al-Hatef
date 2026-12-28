@@ -1,0 +1,123 @@
+package com.example.util
+
+import com.example.data.model.AnswerStyle
+import com.example.data.model.AppSettings
+import org.json.JSONObject
+
+internal object SettingsJsonExtras {
+    fun encodeInto(o: JSONObject, s: AppSettings) {
+        o.put("answerStyle", s.answerStyle.name)
+        o.put("answerBarSize", s.answerBarSize)
+        o.put("answerGreenHandle", s.answerGreenHandle)
+        o.put("answerHuaweiStyle", s.answerHuaweiStyle)
+        o.put("answerDottedRingTrack", s.answerDottedRingTrack)
+        o.put("answerGoldHandle", s.answerGoldHandle)
+        o.put("answerCircleMustReachBtn", s.answerCircleMustReachBtn)
+        o.put("answerLongerCircleDrag", s.answerLongerCircleDrag)
+        o.put("answerShowSilenceBtn", s.answerShowSilenceBtn)
+        o.put("answerHideMsgBtn", s.answerHideMsgBtn)
+        o.put("pocketModeEnabled", s.pocketModeEnabled)
+        o.put("strongRingVibration", s.strongRingVibration)
+        o.put("incomingCallAnimation", s.incomingCallAnimation)
+        o.put("hideVibrationTip", s.hideVibrationTip)
+        o.put("customRingtoneUri", s.customRingtoneUri)
+        o.put("inCallPhotoSize", s.inCallPhotoSize)
+        o.put("inCallGlassBorder", s.inCallGlassBorder)
+        o.put("inCallEndInButtonRow", s.inCallEndInButtonRow)
+        o.put("inCallHideContactsBtn", s.inCallHideContactsBtn)
+        o.put("inCallReorderButtons", s.inCallReorderButtons)
+        o.put("inCallButtonOrderCsv", s.inCallButtonOrderCsv)
+        o.put("inCallShowNavButtons", s.inCallShowNavButtons)
+        o.put("inCallBubbleEnabled", s.inCallBubbleEnabled)
+        o.put("inCallProximityScreenOff", s.inCallProximityScreenOff)
+        o.put("inCallPortraitLock", s.inCallPortraitLock)
+        o.put("inCallButtonsPosition", s.inCallButtonsPosition)
+        o.put("inCallShowNumberUnderName", s.inCallShowNumberUnderName)
+        o.put("inCallEndScreenDurationSec", s.inCallEndScreenDurationSec)
+        o.put("inCallPostCallButtons", s.inCallPostCallButtons)
+        o.put("inCallHideAvatarOverPhoto", s.inCallHideAvatarOverPhoto)
+        o.put("inCallDarkScrimBehindButtons", s.inCallDarkScrimBehindButtons)
+        o.put("recentsShowCarrierName", s.recentsShowCarrierName)
+        o.put("recentsLastNameFirst", s.recentsLastNameFirst)
+        o.put("recentsShowCallCount", s.recentsShowCallCount)
+        o.put("recentsShowDuration", s.recentsShowDuration)
+        o.put("recentsShowTimeForOlder", s.recentsShowTimeForOlder)
+        o.put("recentsLighterNames", s.recentsLighterNames)
+        o.put("recentsShowSimBadge", s.recentsShowSimBadge)
+        o.put("missedCallReminder60Min", s.missedCallReminder60Min)
+        o.put("confirmSwipeDelete", s.confirmSwipeDelete)
+        o.put("swipeCallBackEnabled", s.swipeCallBackEnabled)
+        o.put("groupCallsByPerson", s.groupCallsByPerson)
+        o.put("keypadShowPasteButton", s.keypadShowPasteButton)
+        o.put("inCallDialpadTones", s.inCallDialpadTones)
+        o.put("keypadForceVibrate", s.keypadForceVibrate)
+        o.put("keypadCallButtonMode", s.keypadCallButtonMode)
+        o.put("keypadVibrationStrength", s.keypadVibrationStrength)
+        o.put("recentsShowKeypadFab", s.recentsShowKeypadFab)
+        o.put("recentsKeepKeypadOpen", s.recentsKeepKeypadOpen)
+        o.put("smsShowSimPickerPerMsg", s.smsShowSimPickerPerMsg)
+        o.put("smsChatBubbleNotifs", s.smsChatBubbleNotifs)
+        o.put("keypadDualSimCallButtons", s.keypadDualSimCallButtons)
+        o.put("otherAppsWhatsAppEnabled", s.otherAppsWhatsAppEnabled)
+        o.put("otherAppsWhatsAppBizEnabled", s.otherAppsWhatsAppBizEnabled)
+        o.put("otherAppsTelegramEnabled", s.otherAppsTelegramEnabled)
+    }
+
+    fun decodeFrom(o: JSONObject, base: AppSettings): AppSettings = base.copy(
+        answerStyle = runCatching { AnswerStyle.valueOf(o.optString("answerStyle")) }.getOrDefault(base.answerStyle),
+        answerBarSize = o.optString("answerBarSize", base.answerBarSize).takeIf { it in setOf("NORMAL", "LARGE") } ?: "NORMAL",
+        answerGreenHandle = o.optBoolean("answerGreenHandle", base.answerGreenHandle),
+        answerHuaweiStyle = o.optBoolean("answerHuaweiStyle", base.answerHuaweiStyle),
+        answerDottedRingTrack = o.optBoolean("answerDottedRingTrack", base.answerDottedRingTrack),
+        answerGoldHandle = o.optBoolean("answerGoldHandle", base.answerGoldHandle),
+        answerCircleMustReachBtn = o.optBoolean("answerCircleMustReachBtn", base.answerCircleMustReachBtn),
+        answerLongerCircleDrag = o.optBoolean("answerLongerCircleDrag", base.answerLongerCircleDrag),
+        answerShowSilenceBtn = o.optBoolean("answerShowSilenceBtn", base.answerShowSilenceBtn),
+        answerHideMsgBtn = o.optBoolean("answerHideMsgBtn", base.answerHideMsgBtn),
+        pocketModeEnabled = o.optBoolean("pocketModeEnabled", base.pocketModeEnabled),
+        strongRingVibration = o.optBoolean("strongRingVibration", base.strongRingVibration),
+        incomingCallAnimation = o.optBoolean("incomingCallAnimation", base.incomingCallAnimation),
+        hideVibrationTip = o.optBoolean("hideVibrationTip", base.hideVibrationTip),
+        customRingtoneUri = o.optString("customRingtoneUri", base.customRingtoneUri),
+        inCallPhotoSize = o.optString("inCallPhotoSize", base.inCallPhotoSize).takeIf { it in setOf("NORMAL", "LARGE", "XLARGE") } ?: "NORMAL",
+        inCallGlassBorder = o.optBoolean("inCallGlassBorder", base.inCallGlassBorder),
+        inCallEndInButtonRow = o.optBoolean("inCallEndInButtonRow", base.inCallEndInButtonRow),
+        inCallHideContactsBtn = o.optBoolean("inCallHideContactsBtn", base.inCallHideContactsBtn),
+        inCallReorderButtons = o.optBoolean("inCallReorderButtons", base.inCallReorderButtons),
+        inCallButtonOrderCsv = o.optString("inCallButtonOrderCsv", base.inCallButtonOrderCsv),
+        inCallShowNavButtons = o.optBoolean("inCallShowNavButtons", base.inCallShowNavButtons),
+        inCallBubbleEnabled = o.optBoolean("inCallBubbleEnabled", base.inCallBubbleEnabled),
+        inCallProximityScreenOff = o.optBoolean("inCallProximityScreenOff", base.inCallProximityScreenOff),
+        inCallPortraitLock = o.optBoolean("inCallPortraitLock", base.inCallPortraitLock),
+        inCallButtonsPosition = o.optString("inCallButtonsPosition", base.inCallButtonsPosition).takeIf { it in setOf("DEFAULT", "LOWER", "BOTTOM") } ?: "DEFAULT",
+        inCallShowNumberUnderName = o.optBoolean("inCallShowNumberUnderName", base.inCallShowNumberUnderName),
+        inCallEndScreenDurationSec = o.optInt("inCallEndScreenDurationSec", base.inCallEndScreenDurationSec).takeIf { it in setOf(-1, 1, 3, 5) } ?: 1,
+        inCallPostCallButtons = o.optBoolean("inCallPostCallButtons", base.inCallPostCallButtons),
+        inCallHideAvatarOverPhoto = o.optBoolean("inCallHideAvatarOverPhoto", base.inCallHideAvatarOverPhoto),
+        inCallDarkScrimBehindButtons = o.optBoolean("inCallDarkScrimBehindButtons", base.inCallDarkScrimBehindButtons),
+        recentsShowCarrierName = o.optBoolean("recentsShowCarrierName", base.recentsShowCarrierName),
+        recentsLastNameFirst = o.optBoolean("recentsLastNameFirst", base.recentsLastNameFirst),
+        recentsShowCallCount = o.optBoolean("recentsShowCallCount", base.recentsShowCallCount),
+        recentsShowDuration = o.optBoolean("recentsShowDuration", base.recentsShowDuration),
+        recentsShowTimeForOlder = o.optBoolean("recentsShowTimeForOlder", base.recentsShowTimeForOlder),
+        recentsLighterNames = o.optBoolean("recentsLighterNames", base.recentsLighterNames),
+        recentsShowSimBadge = o.optBoolean("recentsShowSimBadge", base.recentsShowSimBadge),
+        missedCallReminder60Min = o.optBoolean("missedCallReminder60Min", base.missedCallReminder60Min),
+        confirmSwipeDelete = o.optBoolean("confirmSwipeDelete", base.confirmSwipeDelete),
+        swipeCallBackEnabled = o.optBoolean("swipeCallBackEnabled", base.swipeCallBackEnabled),
+        groupCallsByPerson = o.optBoolean("groupCallsByPerson", base.groupCallsByPerson),
+        keypadShowPasteButton = o.optBoolean("keypadShowPasteButton", base.keypadShowPasteButton),
+        inCallDialpadTones = o.optBoolean("inCallDialpadTones", base.inCallDialpadTones),
+        keypadForceVibrate = o.optBoolean("keypadForceVibrate", base.keypadForceVibrate),
+        keypadCallButtonMode = o.optString("keypadCallButtonMode", base.keypadCallButtonMode).takeIf { it in setOf("TAP", "SWIPE") } ?: "TAP",
+        keypadVibrationStrength = o.optInt("keypadVibrationStrength", base.keypadVibrationStrength).coerceIn(0, 2),
+        recentsShowKeypadFab = o.optBoolean("recentsShowKeypadFab", base.recentsShowKeypadFab),
+        recentsKeepKeypadOpen = o.optBoolean("recentsKeepKeypadOpen", base.recentsKeepKeypadOpen),
+        smsShowSimPickerPerMsg = o.optBoolean("smsShowSimPickerPerMsg", base.smsShowSimPickerPerMsg),
+        smsChatBubbleNotifs = o.optBoolean("smsChatBubbleNotifs", base.smsChatBubbleNotifs),
+        keypadDualSimCallButtons = o.optBoolean("keypadDualSimCallButtons", base.keypadDualSimCallButtons),
+        otherAppsWhatsAppEnabled = o.optBoolean("otherAppsWhatsAppEnabled", base.otherAppsWhatsAppEnabled),
+        otherAppsWhatsAppBizEnabled = o.optBoolean("otherAppsWhatsAppBizEnabled", base.otherAppsWhatsAppBizEnabled),
+        otherAppsTelegramEnabled = o.optBoolean("otherAppsTelegramEnabled", base.otherAppsTelegramEnabled),
+    )
+}

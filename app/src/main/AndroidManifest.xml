@@ -32,6 +32,7 @@
     <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission android:name="android.permission.WRITE_SETTINGS" tools:ignore="ProtectedPermissions" />
 
     <uses-feature android:name="android.hardware.telephony" android:required="false" />
     <uses-feature android:name="android.hardware.camera.flash" android:required="false" />
@@ -180,6 +181,15 @@
             android:exported="false">
             <intent-filter>
                 <action android:name="com.example.ACTION_RESTORE_PRAYER_MODE" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Scheduled Fake Call Receiver -->
+        <receiver
+            android:name=".system.FakeCallReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.example.ACTION_FIRE_FAKE_CALL" />
             </intent-filter>
         </receiver>
 

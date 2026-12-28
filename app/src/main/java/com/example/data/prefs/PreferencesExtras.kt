@@ -1,0 +1,194 @@
+package com.example.data.prefs
+
+import androidx.datastore.preferences.core.MutablePreferences
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import com.example.data.model.AnswerStyle
+import com.example.data.model.AppSettings
+import com.example.data.model.DEFAULT_INCALL_BTN_ORDER_CSV
+
+internal object PreferencesExtraKeys {
+    val ANSWER_STYLE = stringPreferencesKey("answer_style")
+    val ANSWER_BAR_SIZE = stringPreferencesKey("answer_bar_size")
+    val ANSWER_GREEN_HANDLE = booleanPreferencesKey("answer_green_handle")
+    val ANSWER_HUAWEI_STYLE = booleanPreferencesKey("answer_huawei_style")
+    val ANSWER_DOTTED_RING_TRACK = booleanPreferencesKey("answer_dotted_ring_track")
+    val ANSWER_GOLD_HANDLE = booleanPreferencesKey("answer_gold_handle")
+    val ANSWER_CIRCLE_MUST_REACH = booleanPreferencesKey("answer_circle_must_reach")
+    val ANSWER_LONGER_CIRCLE_DRAG = booleanPreferencesKey("answer_longer_circle_drag")
+    val ANSWER_SHOW_SILENCE_BTN = booleanPreferencesKey("answer_show_silence_btn")
+    val ANSWER_HIDE_MSG_BTN = booleanPreferencesKey("answer_hide_msg_btn")
+    val POCKET_MODE = booleanPreferencesKey("pocket_mode_enabled")
+
+    val STRONG_RING_VIBRATION = booleanPreferencesKey("strong_ring_vibration")
+    val INCOMING_CALL_ANIM = booleanPreferencesKey("incoming_call_anim")
+    val HIDE_VIBRATION_TIP = booleanPreferencesKey("hide_vibration_tip")
+    val CUSTOM_RINGTONE_URI = stringPreferencesKey("custom_ringtone_uri")
+
+    val INCALL_PHOTO_SIZE = stringPreferencesKey("incall_photo_size")
+    val INCALL_GLASS_BORDER = booleanPreferencesKey("incall_glass_border")
+    val INCALL_END_IN_ROW = booleanPreferencesKey("incall_end_in_row")
+    val INCALL_HIDE_CONTACTS = booleanPreferencesKey("incall_hide_contacts")
+    val INCALL_REORDER_BTNS = booleanPreferencesKey("incall_reorder_btns")
+    val INCALL_BTN_ORDER_CSV = stringPreferencesKey("incall_btn_order_csv")
+    val INCALL_SHOW_NAV = booleanPreferencesKey("incall_show_nav")
+    val INCALL_BUBBLE = booleanPreferencesKey("incall_bubble")
+    val INCALL_PROXIMITY_OFF = booleanPreferencesKey("incall_proximity_off")
+    val INCALL_PORTRAIT_LOCK = booleanPreferencesKey("incall_portrait_lock")
+    val INCALL_BTNS_POS = stringPreferencesKey("incall_btns_pos")
+    val INCALL_SHOW_NUM_UNDER_NAME = booleanPreferencesKey("incall_show_num_under_name")
+    val INCALL_END_DUR_SEC = intPreferencesKey("incall_end_dur_sec")
+    val INCALL_POST_CALL_BTNS = booleanPreferencesKey("incall_post_call_btns")
+    val INCALL_HIDE_AVATAR_OVER_PHOTO = booleanPreferencesKey("incall_hide_avatar_over_photo")
+    val INCALL_DARK_SCRIM = booleanPreferencesKey("incall_dark_scrim")
+
+    val RECENTS_SHOW_CARRIER = booleanPreferencesKey("recents_show_carrier")
+    val RECENTS_LAST_NAME_FIRST = booleanPreferencesKey("recents_last_name_first")
+    val RECENTS_SHOW_COUNT = booleanPreferencesKey("recents_show_count")
+    val RECENTS_SHOW_DURATION = booleanPreferencesKey("recents_show_duration")
+    val RECENTS_SHOW_TIME_OLDER = booleanPreferencesKey("recents_show_time_older")
+    val RECENTS_LIGHTER_NAMES = booleanPreferencesKey("recents_lighter_names")
+    val RECENTS_SHOW_SIM_BADGE = booleanPreferencesKey("recents_show_sim_badge")
+    val MISSED_REMINDER_60M = booleanPreferencesKey("missed_reminder_60m")
+    val CONFIRM_SWIPE_DELETE = booleanPreferencesKey("confirm_swipe_delete")
+    val SWIPE_CALLBACK_ENABLED = booleanPreferencesKey("swipe_callback_enabled")
+    val GROUP_CALLS_BY_PERSON = booleanPreferencesKey("group_calls_by_person")
+
+    val KEYPAD_SHOW_PASTE = booleanPreferencesKey("keypad_show_paste")
+    val INCALL_DIALPAD_TONES = booleanPreferencesKey("incall_dialpad_tones")
+    val KEYPAD_FORCE_VIBRATE = booleanPreferencesKey("keypad_force_vibrate")
+    val KEYPAD_CALL_BTN_MODE = stringPreferencesKey("keypad_call_btn_mode")
+    val KEYPAD_VIB_STRENGTH = intPreferencesKey("keypad_vib_strength")
+    val RECENTS_SHOW_KEYPAD_FAB = booleanPreferencesKey("recents_show_keypad_fab")
+    val RECENTS_KEEP_KEYPAD_OPEN = booleanPreferencesKey("recents_keep_keypad_open")
+
+    val SMS_SIM_PICKER_PER_MSG = booleanPreferencesKey("sms_sim_picker_per_msg")
+    val SMS_CHAT_BUBBLE_NOTIFS = booleanPreferencesKey("sms_chat_bubble_notifs")
+    val KEYPAD_DUAL_SIM_CALL_BTNS = booleanPreferencesKey("keypad_dual_sim_call_btns")
+
+    val OTHER_APPS_WA = booleanPreferencesKey("other_apps_wa")
+    val OTHER_APPS_WAB = booleanPreferencesKey("other_apps_wab")
+    val OTHER_APPS_TG = booleanPreferencesKey("other_apps_tg")
+}
+
+internal fun MutablePreferences.writeSettingsExtras(updated: AppSettings) {
+    val k = PreferencesExtraKeys
+    this[k.ANSWER_STYLE] = updated.answerStyle.name
+    this[k.ANSWER_BAR_SIZE] = updated.answerBarSize
+    this[k.ANSWER_GREEN_HANDLE] = updated.answerGreenHandle
+    this[k.ANSWER_HUAWEI_STYLE] = updated.answerHuaweiStyle
+    this[k.ANSWER_DOTTED_RING_TRACK] = updated.answerDottedRingTrack
+    this[k.ANSWER_GOLD_HANDLE] = updated.answerGoldHandle
+    this[k.ANSWER_CIRCLE_MUST_REACH] = updated.answerCircleMustReachBtn
+    this[k.ANSWER_LONGER_CIRCLE_DRAG] = updated.answerLongerCircleDrag
+    this[k.ANSWER_SHOW_SILENCE_BTN] = updated.answerShowSilenceBtn
+    this[k.ANSWER_HIDE_MSG_BTN] = updated.answerHideMsgBtn
+    this[k.POCKET_MODE] = updated.pocketModeEnabled
+    this[k.STRONG_RING_VIBRATION] = updated.strongRingVibration
+    this[k.INCOMING_CALL_ANIM] = updated.incomingCallAnimation
+    this[k.HIDE_VIBRATION_TIP] = updated.hideVibrationTip
+    this[k.CUSTOM_RINGTONE_URI] = updated.customRingtoneUri
+    this[k.INCALL_PHOTO_SIZE] = updated.inCallPhotoSize
+    this[k.INCALL_GLASS_BORDER] = updated.inCallGlassBorder
+    this[k.INCALL_END_IN_ROW] = updated.inCallEndInButtonRow
+    this[k.INCALL_HIDE_CONTACTS] = updated.inCallHideContactsBtn
+    this[k.INCALL_REORDER_BTNS] = updated.inCallReorderButtons
+    this[k.INCALL_BTN_ORDER_CSV] = updated.inCallButtonOrderCsv
+    this[k.INCALL_SHOW_NAV] = updated.inCallShowNavButtons
+    this[k.INCALL_BUBBLE] = updated.inCallBubbleEnabled
+    this[k.INCALL_PROXIMITY_OFF] = updated.inCallProximityScreenOff
+    this[k.INCALL_PORTRAIT_LOCK] = updated.inCallPortraitLock
+    this[k.INCALL_BTNS_POS] = updated.inCallButtonsPosition
+    this[k.INCALL_SHOW_NUM_UNDER_NAME] = updated.inCallShowNumberUnderName
+    this[k.INCALL_END_DUR_SEC] = updated.inCallEndScreenDurationSec
+    this[k.INCALL_POST_CALL_BTNS] = updated.inCallPostCallButtons
+    this[k.INCALL_HIDE_AVATAR_OVER_PHOTO] = updated.inCallHideAvatarOverPhoto
+    this[k.INCALL_DARK_SCRIM] = updated.inCallDarkScrimBehindButtons
+    this[k.RECENTS_SHOW_CARRIER] = updated.recentsShowCarrierName
+    this[k.RECENTS_LAST_NAME_FIRST] = updated.recentsLastNameFirst
+    this[k.RECENTS_SHOW_COUNT] = updated.recentsShowCallCount
+    this[k.RECENTS_SHOW_DURATION] = updated.recentsShowDuration
+    this[k.RECENTS_SHOW_TIME_OLDER] = updated.recentsShowTimeForOlder
+    this[k.RECENTS_LIGHTER_NAMES] = updated.recentsLighterNames
+    this[k.RECENTS_SHOW_SIM_BADGE] = updated.recentsShowSimBadge
+    this[k.MISSED_REMINDER_60M] = updated.missedCallReminder60Min
+    this[k.CONFIRM_SWIPE_DELETE] = updated.confirmSwipeDelete
+    this[k.SWIPE_CALLBACK_ENABLED] = updated.swipeCallBackEnabled
+    this[k.GROUP_CALLS_BY_PERSON] = updated.groupCallsByPerson
+    this[k.KEYPAD_SHOW_PASTE] = updated.keypadShowPasteButton
+    this[k.INCALL_DIALPAD_TONES] = updated.inCallDialpadTones
+    this[k.KEYPAD_FORCE_VIBRATE] = updated.keypadForceVibrate
+    this[k.KEYPAD_CALL_BTN_MODE] = updated.keypadCallButtonMode
+    this[k.KEYPAD_VIB_STRENGTH] = updated.keypadVibrationStrength
+    this[k.RECENTS_SHOW_KEYPAD_FAB] = updated.recentsShowKeypadFab
+    this[k.RECENTS_KEEP_KEYPAD_OPEN] = updated.recentsKeepKeypadOpen
+    this[k.SMS_SIM_PICKER_PER_MSG] = updated.smsShowSimPickerPerMsg
+    this[k.SMS_CHAT_BUBBLE_NOTIFS] = updated.smsChatBubbleNotifs
+    this[k.KEYPAD_DUAL_SIM_CALL_BTNS] = updated.keypadDualSimCallButtons
+    this[k.OTHER_APPS_WA] = updated.otherAppsWhatsAppEnabled
+    this[k.OTHER_APPS_WAB] = updated.otherAppsWhatsAppBizEnabled
+    this[k.OTHER_APPS_TG] = updated.otherAppsTelegramEnabled
+}
+
+internal fun Preferences.applySettingsExtras(base: AppSettings): AppSettings {
+    val k = PreferencesExtraKeys
+    return base.copy(
+        answerStyle = runCatching { AnswerStyle.valueOf(this[k.ANSWER_STYLE] ?: "") }.getOrDefault(AnswerStyle.SLIDE),
+        answerBarSize = this[k.ANSWER_BAR_SIZE] ?: "NORMAL",
+        answerGreenHandle = this[k.ANSWER_GREEN_HANDLE] ?: false,
+        answerHuaweiStyle = this[k.ANSWER_HUAWEI_STYLE] ?: false,
+        answerDottedRingTrack = this[k.ANSWER_DOTTED_RING_TRACK] ?: false,
+        answerGoldHandle = this[k.ANSWER_GOLD_HANDLE] ?: false,
+        answerCircleMustReachBtn = this[k.ANSWER_CIRCLE_MUST_REACH] ?: false,
+        answerLongerCircleDrag = this[k.ANSWER_LONGER_CIRCLE_DRAG] ?: false,
+        answerShowSilenceBtn = this[k.ANSWER_SHOW_SILENCE_BTN] ?: false,
+        answerHideMsgBtn = this[k.ANSWER_HIDE_MSG_BTN] ?: false,
+        pocketModeEnabled = this[k.POCKET_MODE] ?: false,
+        strongRingVibration = this[k.STRONG_RING_VIBRATION] ?: false,
+        incomingCallAnimation = this[k.INCOMING_CALL_ANIM] ?: true,
+        hideVibrationTip = this[k.HIDE_VIBRATION_TIP] ?: false,
+        customRingtoneUri = this[k.CUSTOM_RINGTONE_URI] ?: "",
+        inCallPhotoSize = this[k.INCALL_PHOTO_SIZE] ?: "NORMAL",
+        inCallGlassBorder = this[k.INCALL_GLASS_BORDER] ?: false,
+        inCallEndInButtonRow = this[k.INCALL_END_IN_ROW] ?: false,
+        inCallHideContactsBtn = this[k.INCALL_HIDE_CONTACTS] ?: false,
+        inCallReorderButtons = this[k.INCALL_REORDER_BTNS] ?: false,
+        inCallButtonOrderCsv = this[k.INCALL_BTN_ORDER_CSV] ?: DEFAULT_INCALL_BTN_ORDER_CSV,
+        inCallShowNavButtons = this[k.INCALL_SHOW_NAV] ?: false,
+        inCallBubbleEnabled = this[k.INCALL_BUBBLE] ?: true,
+        inCallProximityScreenOff = this[k.INCALL_PROXIMITY_OFF] ?: true,
+        inCallPortraitLock = this[k.INCALL_PORTRAIT_LOCK] ?: true,
+        inCallButtonsPosition = this[k.INCALL_BTNS_POS] ?: "DEFAULT",
+        inCallShowNumberUnderName = this[k.INCALL_SHOW_NUM_UNDER_NAME] ?: true,
+        inCallEndScreenDurationSec = this[k.INCALL_END_DUR_SEC] ?: 1,
+        inCallPostCallButtons = this[k.INCALL_POST_CALL_BTNS] ?: true,
+        inCallHideAvatarOverPhoto = this[k.INCALL_HIDE_AVATAR_OVER_PHOTO] ?: false,
+        inCallDarkScrimBehindButtons = this[k.INCALL_DARK_SCRIM] ?: true,
+        recentsShowCarrierName = this[k.RECENTS_SHOW_CARRIER] ?: false,
+        recentsLastNameFirst = this[k.RECENTS_LAST_NAME_FIRST] ?: false,
+        recentsShowCallCount = this[k.RECENTS_SHOW_COUNT] ?: true,
+        recentsShowDuration = this[k.RECENTS_SHOW_DURATION] ?: false,
+        recentsShowTimeForOlder = this[k.RECENTS_SHOW_TIME_OLDER] ?: false,
+        recentsLighterNames = this[k.RECENTS_LIGHTER_NAMES] ?: false,
+        recentsShowSimBadge = this[k.RECENTS_SHOW_SIM_BADGE] ?: true,
+        missedCallReminder60Min = this[k.MISSED_REMINDER_60M] ?: false,
+        confirmSwipeDelete = this[k.CONFIRM_SWIPE_DELETE] ?: false,
+        swipeCallBackEnabled = this[k.SWIPE_CALLBACK_ENABLED] ?: true,
+        groupCallsByPerson = this[k.GROUP_CALLS_BY_PERSON] ?: false,
+        keypadShowPasteButton = this[k.KEYPAD_SHOW_PASTE] ?: true,
+        inCallDialpadTones = this[k.INCALL_DIALPAD_TONES] ?: true,
+        keypadForceVibrate = this[k.KEYPAD_FORCE_VIBRATE] ?: false,
+        keypadCallButtonMode = this[k.KEYPAD_CALL_BTN_MODE] ?: "TAP",
+        keypadVibrationStrength = this[k.KEYPAD_VIB_STRENGTH] ?: 1,
+        recentsShowKeypadFab = this[k.RECENTS_SHOW_KEYPAD_FAB] ?: false,
+        recentsKeepKeypadOpen = this[k.RECENTS_KEEP_KEYPAD_OPEN] ?: false,
+        smsShowSimPickerPerMsg = this[k.SMS_SIM_PICKER_PER_MSG] ?: true,
+        smsChatBubbleNotifs = this[k.SMS_CHAT_BUBBLE_NOTIFS] ?: false,
+        keypadDualSimCallButtons = this[k.KEYPAD_DUAL_SIM_CALL_BTNS] ?: false,
+        otherAppsWhatsAppEnabled = this[k.OTHER_APPS_WA] ?: true,
+        otherAppsWhatsAppBizEnabled = this[k.OTHER_APPS_WAB] ?: true,
+        otherAppsTelegramEnabled = this[k.OTHER_APPS_TG] ?: true,
+    )
+}

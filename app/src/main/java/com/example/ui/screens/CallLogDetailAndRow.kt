@@ -263,10 +263,15 @@ internal fun SwipeableCallLogRow(
         }
     )
 
+    val allowStart = settings.swipeRightAction != SwipeAction.NONE &&
+        (settings.swipeRightAction != SwipeAction.CALL || settings.swipeCallBackEnabled)
+    val allowEnd = settings.swipeLeftAction != SwipeAction.NONE &&
+        (settings.swipeLeftAction != SwipeAction.CALL || settings.swipeCallBackEnabled)
+
     SwipeToDismissBox(
         state = dismissState,
-        enableDismissFromStartToEnd = settings.swipeRightAction != SwipeAction.NONE,
-        enableDismissFromEndToStart = settings.swipeLeftAction != SwipeAction.NONE,
+        enableDismissFromStartToEnd = allowStart,
+        enableDismissFromEndToStart = allowEnd,
         backgroundContent = {
             val dir = dismissState.dismissDirection
             val color by animateColorAsState(
@@ -295,6 +300,11 @@ internal fun SwipeableCallLogRow(
             val cardCorner = settings.cardCornerRadiusDp.coerceIn(8, 28).dp
             val rowVert = if (settings.compactDensity) (settings.listRowPaddingDp - 3).coerceAtLeast(5).dp else settings.listRowPaddingDp.coerceIn(6, 22).dp
             val avatarDp = settings.avatarSizeDp.coerceIn(32, 64).dp
+            val rawName = log.cachedName?.let { if (settings.recentsLastNameFirst) com.example.data.model.formatLastNameFirst(it) else it }
+            val carrierHint = remember(log.number, settings.recentsShowCarrierName) {
+                if (settings.recentsShowCarrierName) ArabicPhoneUtils.detectCarrierHint(log.number) else ""
+            }
+            val countSuffix = if (settings.recentsShowCallCount && log.count > 1) " (${log.count})" else ""
             Card(
                 onClick = onClick,
                 modifier = Modifier.fillMaxWidth(),
@@ -315,8 +325,10 @@ internal fun SwipeableCallLogRow(
                                 Icon(Icons.Default.PushPin, contentDescription = "مثبت", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(14.dp))
                             }
                             CopyableText(
-                                text = (log.cachedName ?: log.number) + if (log.count > 1) " (${log.count})" else "",
-                                style = MaterialTheme.typography.titleSmall,
+                                text = (rawName ?: log.number) + countSuffix,
+                                style = MaterialTheme.typography.titleSmall.copy(
+                                    fontWeight = if (settings.recentsLighterNames) FontWeight.Normal else FontWeight.SemiBold
+                                ),
                                 color = if (log.direction == CallDirection.MISSED) CallMissedRed else MaterialTheme.colorScheme.onSurface,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -335,7 +347,13 @@ internal fun SwipeableCallLogRow(
                             } else {
                                 Text(ArabicPhoneUtils.formatRelativeTime(log.timestamp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            if (log.simSlot in 1..2) {
+                            if (carrierHint.isNotBlank()) {
+                                Text("• $carrierHint", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, maxLines = 1)
+                            }
+                            if (settings.recentsShowDuration && log.durationSec > 0L) {
+                                Text("• ${ArabicPhoneUtils.formatDuration(log.durationSec)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                            }
+                            if (settings.recentsShowSimBadge && log.simSlot in 1..2) {
                                 val simColor = simColorFor(
                                     if (log.simSlot == 1) settings.sim1ColorHex else settings.sim2ColorHex,
                                     log.simSlot,
@@ -365,7 +383,12 @@ internal fun SwipeableCallLogRow(
                         }
                     }
                     Column(horizontalAlignment = Alignment.End) {
-                        Text(ArabicPhoneUtils.formatExactTime(log.timestamp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        val timeText = if (settings.recentsShowTimeForOlder) {
+                            "${ArabicPhoneUtils.formatDayHeader(log.timestamp)} ${ArabicPhoneUtils.formatExactTime(log.timestamp)}"
+                        } else {
+                            ArabicPhoneUtils.formatExactTime(log.timestamp)
+                        }
+                        Text(timeText, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                         IconButton(onClick = onCallClick) {
                             Icon(Icons.Default.Call, contentDescription = "اتصال", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(21.dp))
                         }

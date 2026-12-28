@@ -4,6 +4,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -35,8 +37,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -44,10 +49,15 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
+import kotlin.math.roundToInt
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -203,6 +213,7 @@ internal fun KeypadGridSection(
     }
     val rowGap = settings.keypadRowSpacingDp.coerceIn(4, 24).dp
 
+    val keyCtx = LocalContext.current
     Box(modifier = Modifier.fillMaxWidth(), contentAlignment = if (horizontalAlign == Alignment.End) Alignment.CenterEnd else if (horizontalAlign == Alignment.Start) Alignment.CenterStart else Alignment.Center) {
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
             Column(
@@ -223,7 +234,12 @@ internal fun KeypadGridSection(
                                 hasSpeedDial = sdSlot != null,
                                 speedLabel = sdSlot?.label.orEmpty(),
                                 modifier = Modifier.weight(1f).height(keyHeight),
-                                onClick = { onAppend(key.digit) },
+                                onClick = {
+                                    if (settings.keypadForceVibrate || settings.hapticFeedback) {
+                                        com.example.util.SystemSettingsHelper.vibrateWithStrength(keyCtx, settings.keypadVibrationStrength, settings.keypadForceVibrate)
+                                    }
+                                    onAppend(key.digit)
+                                },
                                 onLongClick = {
                                     when {
                                         key.digit == '0' -> onAppend('+')
@@ -368,6 +384,53 @@ internal fun KeypadCallActionButton(
         2 -> simIconFor(settings.sim2IconName)
         else -> Icons.Default.Call
     }
+    if (settings.keypadCallButtonMode == "SWIPE") {
+        val density = LocalDensity.current
+        var trackW by remember { mutableFloatStateOf(0f) }
+        var dragX by remember { mutableFloatStateOf(0f) }
+        val knobSize = (heightDp.coerceIn(48, 84) - 8).dp
+        val maxDrag = (trackW - with(density) { (knobSize + 10.dp).toPx() }).coerceAtLeast(1f)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth(widthPercent.coerceIn(0.55f, 0.92f))
+                .height(heightDp.coerceIn(48, 84).dp)
+                .onSizeChanged { trackW = it.width.toFloat() }
+                .clip(CircleShape)
+                .background(btnBrush)
+                .testTag("dial_call_button"),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            Text(
+                text = if (hasInput || lastCallNumber.isBlank()) "اسحب للاتصال" else "اسحب لآخر رقم",
+                color = Color.White,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.align(Alignment.Center),
+            )
+            Box(
+                modifier = Modifier
+                    .padding(horizontal = 4.dp)
+                    .offset { IntOffset(dragX.roundToInt(), 0) }
+                    .size(knobSize)
+                    .pointerInput(maxDrag) {
+                        detectHorizontalDragGestures(
+                            onDragEnd = {
+                                if (dragX >= maxDrag * 0.65f) onClick()
+                                dragX = 0f
+                            },
+                            onDragCancel = { dragX = 0f },
+                            onHorizontalDrag = { _, d -> dragX = (dragX + d).coerceIn(0f, maxDrag) },
+                        )
+                    }
+                    .clip(CircleShape)
+                    .background(Color.White),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(btnIcon, contentDescription = "اسحب للاتصال", tint = SalmonDeep, modifier = Modifier.size(24.dp))
+            }
+        }
+        return
+    }
     Button(
         onClick = onClick,
         shape = CircleShape,
@@ -386,5 +449,33 @@ internal fun KeypadCallActionButton(
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
         )
+    }
+}
+
+@Composable
+internal fun KeypadDualSimCallRow(
+    hasInput: Boolean,
+    lastCallNumber: String,
+    heightDp: Int = 60,
+    settings: AppSettings,
+    onCallSim: (Int) -> Unit,
+) {
+    val slots = if (settings.simButtonsSwapped) listOf(2, 1) else listOf(1, 2)
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        slots.forEach { slot ->
+            val c = simColorFor(if (slot == 1) settings.sim1ColorHex else settings.sim2ColorHex, slot)
+            val icon = simIconFor(if (slot == 1) settings.sim1IconName else settings.sim2IconName)
+            val label = if (slot == 1) settings.sim1Label.ifBlank { "SIM 1" } else settings.sim2Label.ifBlank { "SIM 2" }
+            Button(
+                onClick = { onCallSim(slot) },
+                shape = CircleShape,
+                colors = ButtonDefaults.buttonColors(containerColor = c),
+                modifier = Modifier.weight(1f).height(heightDp.coerceIn(48, 84).dp),
+            ) {
+                Icon(icon, contentDescription = label, tint = Color.White, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(if (hasInput || lastCallNumber.isBlank()) label.take(8) else "آخر رقم", color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1)
+            }
+        }
     }
 }

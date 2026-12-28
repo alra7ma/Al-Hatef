@@ -1,36 +1,63 @@
 package com.example.call
 
+import android.annotation.SuppressLint
 import android.content.Context
+import android.content.pm.ActivityInfo
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.media.AudioManager
+import android.media.Ringtone
+import android.media.RingtoneManager
 import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
+import android.telecom.Call
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Text
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.core.net.toUri
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.AlHatefApp
 import com.example.data.model.AppSettings
+import com.example.system.FakeCallReceiver
 import com.example.ui.theme.AlHatefTheme
+import com.example.util.SystemSettingsHelper
+import kotlinx.coroutines.delay
 
 class InCallActivity : ComponentActivity(), SensorEventListener {
 
     private var sensorManager: SensorManager? = null
     private var accelSensor: Sensor? = null
     private var proximitySensor: Sensor? = null
+    private var proximityWakeLock: PowerManager.WakeLock? = null
+    private var fakeRingtone: Ringtone? = null
     @Volatile private var flipSilenceEnabled = true
     @Volatile private var autoSpeakerOnMove = false
+    @Volatile private var pocketModeEnabled = false
+    @Volatile private var isProximityNear = false
     @Volatile private var flipSilenced = false
     @Volatile private var weMutedRing = false
+    private val proximityNearState = mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -40,39 +67,93 @@ class InCallActivity : ComponentActivity(), SensorEventListener {
         accelSensor = sensorManager?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
         proximitySensor = sensorManager?.getDefaultSensor(Sensor.TYPE_PROXIMITY)
 
+        val isFakeCall = intent.getBooleanExtra(FakeCallReceiver.EXTRA_FAKE_CALL, false)
+        val fakeName = intent.getStringExtra(FakeCallReceiver.EXTRA_FAKE_NAME).orEmpty().ifBlank { "مكالمة واردة" }
+        val fakePhone = intent.getStringExtra(FakeCallReceiver.EXTRA_FAKE_PHONE).orEmpty()
+
         val app = application as AlHatefApp
         setContent {
             val settings by app.preferences.settingsFlow.collectAsStateWithLifecycle(initialValue = AppSettings())
-            val callState by CallManager.state.collectAsStateWithLifecycle()
+            val realCallState by CallManager.state.collectAsStateWithLifecycle()
+            var fakeAnswered by remember { mutableStateOf(false) }
+            var fakeConnectedAt by remember { mutableLongStateOf(0L) }
 
-            LaunchedEffect(settings.flipToSilence, settings.autoSpeakerOnMove) {
-                flipSilenceEnabled = settings.flipToSilence
-                autoSpeakerOnMove = settings.autoSpeakerOnMove
-            }
-            LaunchedEffect(callState.isIncoming, callState.hasCall) {
-                if (!callState.isIncoming) {
-                    flipSilenced = false
-                    restoreRingMuteIfNeeded()
+            LaunchedEffect(settings.inCallPortraitLock) {
+                requestedOrientation = if (settings.inCallPortraitLock) {
+                    ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                } else {
+                    ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
                 }
             }
+            LaunchedEffect(settings.inCallShowNavButtons) {
+                val controller = WindowCompat.getInsetsController(window, window.decorView)
+                if (settings.inCallShowNavButtons) {
+                    controller.show(WindowInsetsCompat.Type.navigationBars())
+                } else {
+                    controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                    controller.hide(WindowInsetsCompat.Type.navigationBars())
+                }
+            }
+            LaunchedEffect(settings.flipToSilence, settings.autoSpeakerOnMove, settings.pocketModeEnabled) {
+                flipSilenceEnabled = settings.flipToSilence
+                autoSpeakerOnMove = settings.autoSpeakerOnMove
+                pocketModeEnabled = settings.pocketModeEnabled
+            }
+            LaunchedEffect(settings.inCallProximityScreenOff, realCallState.callState, fakeAnswered) {
+                val active = realCallState.callState == Call.STATE_ACTIVE || fakeAnswered
+                if (settings.inCallProximityScreenOff && active) acquireProximityLock() else releaseProximityLock()
+            }
 
-            var sawCall by remember { mutableStateOf(callState.hasCall) }
-            LaunchedEffect(callState.hasCall) {
-                if (callState.hasCall) {
-                    sawCall = true
-                } else if (!sawCall && callState.endedSummaryNumber == null) {
-                    kotlinx.coroutines.delay(1500)
-                    if (!CallManager.state.value.hasCall && CallManager.state.value.endedSummaryNumber == null) {
+            if (isFakeCall) {
+                LaunchedEffect(fakeAnswered, settings.customRingtoneUri, settings.strongRingVibration) {
+                    if (!fakeAnswered) {
+                        startFakeRingtone(settings.customRingtoneUri)
+                        if (settings.strongRingVibration) {
+                            while (!fakeAnswered) {
+                                SystemSettingsHelper.vibrateStrongRingPulse(this@InCallActivity)
+                                delay(2200)
+                            }
+                        }
+                    } else {
+                        stopFakeRingtone()
+                    }
+                }
+            } else {
+                LaunchedEffect(realCallState.isIncoming, realCallState.hasCall) {
+                    if (!realCallState.isIncoming) {
+                        flipSilenced = false
+                        restoreRingMuteIfNeeded()
+                    }
+                }
+                var sawCall by remember { mutableStateOf(realCallState.hasCall) }
+                LaunchedEffect(realCallState.hasCall) {
+                    if (realCallState.hasCall) {
+                        sawCall = true
+                    } else if (!sawCall && realCallState.endedSummaryNumber == null) {
+                        delay(1500)
+                        if (!CallManager.state.value.hasCall && CallManager.state.value.endedSummaryNumber == null) {
+                            finish()
+                        }
+                    }
+                }
+                LaunchedEffect(sawCall, realCallState.hasCall, realCallState.endedSummaryNumber, settings.showPostCallSummary) {
+                    if (sawCall && !realCallState.hasCall && (realCallState.endedSummaryNumber == null || !settings.showPostCallSummary)) {
+                        CallManager.clearEndedSummary()
                         finish()
                     }
                 }
             }
-            LaunchedEffect(sawCall, callState.hasCall, callState.endedSummaryNumber, settings.showPostCallSummary) {
-                if (sawCall && !callState.hasCall && (callState.endedSummaryNumber == null || !settings.showPostCallSummary)) {
-                    CallManager.clearEndedSummary()
-                    finish()
-                }
-            }
+
+            val uiState = if (isFakeCall) {
+                ActiveCallUiState(
+                    hasCall = true,
+                    number = fakePhone,
+                    callerName = fakeName,
+                    callState = if (fakeAnswered) Call.STATE_ACTIVE else Call.STATE_RINGING,
+                    isIncoming = !fakeAnswered,
+                    connectedAtMillis = fakeConnectedAt,
+                )
+            } else realCallState
 
             AlHatefTheme(
                 themeMode = settings.themeMode,
@@ -80,18 +161,100 @@ class InCallActivity : ComponentActivity(), SensorEventListener {
                 elderlyMode = settings.elderlyMode,
                 highContrast = settings.highContrast,
             ) {
-                InCallScreen(
-                    state = callState,
-                    isPreview = false,
-                    app = app,
-                    settings = settings,
-                    onClose = {
-                        CallManager.clearEndedSummary()
-                        finish()
-                    },
-                )
+                Box(modifier = Modifier.fillMaxSize()) {
+                    InCallScreen(
+                        state = uiState,
+                        isPreview = false,
+                        app = app,
+                        settings = settings,
+                        isFakeCall = isFakeCall,
+                        onFakeAnswer = {
+                            fakeAnswered = true
+                            fakeConnectedAt = System.currentTimeMillis()
+                            stopFakeRingtone()
+                        },
+                        onFakeReject = {
+                            stopFakeRingtone()
+                            FakeCallReceiver.cancel(this@InCallActivity)
+                            finish()
+                        },
+                        onSilenceRing = { silenceRingNow() },
+                        onClose = {
+                            stopFakeRingtone()
+                            if (!isFakeCall) CallManager.clearEndedSummary()
+                            finish()
+                        },
+                    )
+                    if (settings.pocketModeEnabled && proximityNearState.value && uiState.isIncoming) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(Color.Black.copy(alpha = 0.85f))
+                                .pointerInput(Unit) {
+                                    awaitPointerEventScope {
+                                        while (true) { awaitPointerEvent() }
+                                    }
+                                },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text("وضع الجيب نشط — تم قفل اللمس مؤقتاً", color = Color.White)
+                        }
+                    }
+                }
             }
         }
+    }
+
+    private fun startFakeRingtone(customUriStr: String) {
+        stopFakeRingtone()
+        runCatching {
+            val uri = customUriStr.takeIf { it.isNotBlank() }?.let { it.toUri() }
+                ?: RingtoneManager.getActualDefaultRingtoneUri(this, RingtoneManager.TYPE_RINGTONE)
+                ?: return
+            fakeRingtone = RingtoneManager.getRingtone(this, uri)?.also {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) it.isLooping = true
+                it.play()
+            }
+        }
+    }
+
+    private fun stopFakeRingtone() {
+        runCatching { fakeRingtone?.stop() }
+        fakeRingtone = null
+    }
+
+    private fun silenceRingNow() {
+        stopFakeRingtone()
+        if (flipSilenced) return
+        flipSilenced = true
+        runCatching {
+            val am = getSystemService(AudioManager::class.java) ?: return@runCatching
+            if (am.ringerMode == AudioManager.RINGER_MODE_NORMAL && am.getStreamVolume(AudioManager.STREAM_RING) > 0) {
+                am.adjustStreamVolume(AudioManager.STREAM_RING, AudioManager.ADJUST_MUTE, 0)
+                weMutedRing = true
+            }
+        }
+    }
+
+    @SuppressLint("WakelockTimeout")
+    private fun acquireProximityLock() {
+        if (proximityWakeLock?.isHeld == true) return
+        runCatching {
+            val pm = getSystemService(PowerManager::class.java) ?: return
+            if (pm.isWakeLockLevelSupported(PowerManager.PROXIMITY_SCREEN_OFF_WAKE_LOCK)) {
+                proximityWakeLock = pm.newWakeLock(PowerManager.PROXIMITY_SCREEN_OFF_WAKE_LOCK, "alhatef:proximity_lock").also {
+                    it.setReferenceCounted(false)
+                    it.acquire(60 * 60 * 1000L)
+                }
+            }
+        }
+    }
+
+    private fun releaseProximityLock() {
+        runCatching {
+            if (proximityWakeLock?.isHeld == true) proximityWakeLock?.release()
+        }
+        proximityWakeLock = null
     }
 
     private fun configureLockScreenFlags() {
@@ -118,9 +281,12 @@ class InCallActivity : ComponentActivity(), SensorEventListener {
     override fun onPause() {
         super.onPause()
         sensorManager?.unregisterListener(this)
+        releaseProximityLock()
     }
 
     override fun onDestroy() {
+        stopFakeRingtone()
+        releaseProximityLock()
         restoreRingMuteIfNeeded()
         super.onDestroy()
     }
@@ -129,8 +295,7 @@ class InCallActivity : ComponentActivity(), SensorEventListener {
         if (!weMutedRing) return
         weMutedRing = false
         runCatching {
-            val am = getSystemService(AudioManager::class.java)
-            am?.adjustStreamVolume(AudioManager.STREAM_RING, AudioManager.ADJUST_UNMUTE, 0)
+            getSystemService(AudioManager::class.java)?.adjustStreamVolume(AudioManager.STREAM_RING, AudioManager.ADJUST_UNMUTE, 0)
         }
     }
 
@@ -139,23 +304,18 @@ class InCallActivity : ComponentActivity(), SensorEventListener {
         when (event.sensor.type) {
             Sensor.TYPE_ACCELEROMETER -> {
                 if (!flipSilenceEnabled || flipSilenced || event.values.size < 3) return
-                if (CallManager.state.value.isIncoming && event.values[2] < -8.0f) {
-                    flipSilenced = true
-                    runCatching {
-                        val am = getSystemService(AudioManager::class.java) ?: return@runCatching
-                        if (am.ringerMode == AudioManager.RINGER_MODE_NORMAL && am.getStreamVolume(AudioManager.STREAM_RING) > 0) {
-                            am.adjustStreamVolume(AudioManager.STREAM_RING, AudioManager.ADJUST_MUTE, 0)
-                            weMutedRing = true
-                        }
-                    }
+                if ((CallManager.state.value.isIncoming || fakeRingtone?.isPlaying == true) && event.values[2] < -8.0f) {
+                    silenceRingNow()
                 }
             }
             Sensor.TYPE_PROXIMITY -> {
+                val maxRange = event.sensor.maximumRange.coerceAtLeast(1f).coerceAtMost(5f)
+                val isFar = event.values[0] >= maxRange
+                isProximityNear = !isFar
+                proximityNearState.value = isProximityNear && pocketModeEnabled
                 if (!autoSpeakerOnMove) return
                 val st = CallManager.state.value
-                if (!st.hasCall || st.callState != android.telecom.Call.STATE_ACTIVE || st.isBluetooth) return
-                val maxRange = (event.sensor.maximumRange).coerceAtLeast(1f).coerceAtMost(5f)
-                val isFar = event.values[0] >= maxRange
+                if (!st.hasCall || st.callState != Call.STATE_ACTIVE || st.isBluetooth) return
                 CallManager.setSpeaker(isFar)
             }
         }

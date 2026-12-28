@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Dialpad
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Search
@@ -121,10 +122,14 @@ fun RecentsScreen(
     onClearAll: () -> Unit,
     onExportCsv: () -> Unit,
     onMarkAllMissedDone: () -> Unit = {},
+    onOpenKeypad: () -> Unit = {},
 ) {
     var detailLog by remember { mutableStateOf<CallLogEntry?>(null) }
     var noteText by remember { mutableStateOf("") }
     var showClearConfirm by remember { mutableStateOf(false) }
+    var pendingDeleteLog by remember { mutableStateOf<CallLogEntry?>(null) }
+    var miniPadExpanded by remember(settings.recentsKeepKeypadOpen) { mutableStateOf(settings.recentsKeepKeypadOpen) }
+    var miniPadInput by remember { mutableStateOf("") }
 
     val hasQuery = query.isNotBlank()
     val groupedByDay by produceState(
@@ -134,6 +139,7 @@ fun RecentsScreen(
         query,
         settings.homeCountryCode,
         settings.groupCallLog,
+        settings.groupCallsByPerson,
     ) {
         value = withContext(Dispatchers.Default) {
             val cal = Calendar.getInstance()
@@ -169,7 +175,7 @@ fun RecentsScreen(
                 base.add(log)
             }
             val ordered = base.sortedWith(compareByDescending<CallLogEntry> { it.isPinned }.thenByDescending { it.timestamp })
-            val finalEntries = if (!settings.groupCallLog) {
+            val finalEntries = if (!settings.groupCallLog && !settings.groupCallsByPerson) {
                 ordered
             } else {
                 val groupedMap = LinkedHashMap<String, CallLogEntry>(minOf(ordered.size, 2048))
@@ -180,10 +186,10 @@ fun RecentsScreen(
                     val suffix = suffixCache[entry.number] ?: ArabicPhoneUtils.digitsOnly(entry.number).takeLast(9).also {
                         if (suffixCache.size < 4096) suffixCache[entry.number] = it
                     }
-                    val dayKey = "${bucket}_${suffix}_${entry.direction.ordinal}"
-                    val prev = counts[dayKey] ?: 0
-                    counts[dayKey] = prev + 1
-                    if (prev == 0) groupedMap[dayKey] = entry
+                    val groupKey = if (settings.groupCallsByPerson) suffix else "${bucket}_${suffix}_${entry.direction.ordinal}"
+                    val prev = counts[groupKey] ?: 0
+                    counts[groupKey] = prev + 1
+                    if (prev == 0) groupedMap[groupKey] = entry
                 }
                 groupedMap.entries.map { (key, entry) ->
                     val c = counts[key] ?: 1
@@ -197,8 +203,35 @@ fun RecentsScreen(
             }
             byDay
         }
+        if (settings.recentsKeepKeypadOpen) {
+            RecentsMiniKeypad(
+                input = miniPadInput,
+                expanded = miniPadExpanded,
+                onToggleExpanded = { miniPadExpanded = !miniPadExpanded },
+                onDigit = { miniPadInput += it },
+                onBackspace = { miniPadInput = miniPadInput.dropLast(1) },
+                onCall = {
+                    val target = miniPadInput.ifBlank { settings.lastCallNumber }
+                    if (target.isNotBlank()) onCall(target, settings.defaultSim)
+                },
+            )
+        }
+    }
+    if (settings.recentsShowKeypadFab && !settings.recentsKeepKeypadOpen) {
+        androidx.compose.material3.FloatingActionButton(
+            onClick = onOpenKeypad,
+            shape = CircleShape,
+            modifier = Modifier.align(Alignment.BottomEnd).padding(18.dp),
+        ) {
+            Icon(
+                androidx.compose.material.icons.Icons.Default.Dialpad,
+                contentDescription = "فتح لوحة الأرقام",
+            )
+        }
+    }
     }
 
+    Box(modifier = Modifier.fillMaxSize()) {
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp)) {
         // Header
         Row(
@@ -334,7 +367,23 @@ fun RecentsScreen(
             onAddNote = onAddNote,
             onAddReminder = onAddReminder,
             onBlock = onBlock,
-            onDeleteLog = onDeleteLog,
+            onDeleteLog = { target ->
+                if (settings.confirmSwipeDelete) pendingDeleteLog = target else onDeleteLog(target)
+            },
+        )
+    }
+
+    pendingDeleteLog?.let { target ->
+        AlertDialog(
+            onDismissRequest = { pendingDeleteLog = null },
+            title = { Text("تأكيد الحذف") },
+            text = { Text("هل تريد حذف هذا السجل (${target.cachedName ?: target.number})؟") },
+            confirmButton = {
+                Button(onClick = { onDeleteLog(target); pendingDeleteLog = null }) { Text("حذف") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDeleteLog = null }) { Text("إلغاء") }
+            },
         )
     }
 
@@ -350,5 +399,53 @@ fun RecentsScreen(
                 TextButton(onClick = { showClearConfirm = false }) { Text("إلغاء") }
             },
         )
+    }
+}
+
+@Composable
+private fun RecentsMiniKeypad(
+    input: String,
+    expanded: Boolean,
+    onToggleExpanded: () -> Unit,
+    onDigit: (Char) -> Unit,
+    onBackspace: () -> Unit,
+    onCall: () -> Unit,
+) {
+    Surface(
+        shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shadowElevation = 4.dp,
+        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                TextButton(onClick = onToggleExpanded) {
+                    Text(if (expanded) "إخفاء لوحة الأرقام ▼" else "إظهار لوحة الأرقام ▲")
+                }
+                if (input.isNotBlank()) {
+                    LtrPhoneText(input, style = MaterialTheme.typography.titleMedium)
+                    IconButton(onClick = onBackspace) { Icon(Icons.Default.Close, contentDescription = "حذف") }
+                }
+                IconButton(onClick = onCall) { Icon(Icons.Default.Call, contentDescription = "اتصال", tint = CallIncomingGreen) }
+            }
+            if (expanded) {
+                listOf("123", "456", "789", "*0#").forEach { rowStr ->
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        rowStr.forEach { d ->
+                            Surface(
+                                onClick = { onDigit(d) },
+                                shape = RoundedCornerShape(12.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                                modifier = Modifier.weight(1f).height(44.dp),
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(d.toString(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }

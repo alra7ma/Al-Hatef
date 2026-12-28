@@ -192,7 +192,7 @@ fun KeypadScreen(
         }
 
         // Clipboard Auto-detect Chip (single or multi-number picker!)
-        AnimatedVisibility(visible = clipboardPhone != null && input.isEmpty()) {
+        AnimatedVisibility(visible = settings.keypadShowPasteButton && clipboardPhone != null && input.isEmpty()) {
             val allClips = if (clipboardPhones.isNotEmpty()) clipboardPhones else listOfNotNull(clipboardPhone)
             KeypadClipboardBanner(
                 allClips = allClips,
@@ -400,21 +400,26 @@ fun KeypadScreen(
 
         Spacer(Modifier.height(12.dp))
 
-        KeypadCallActionButton(
-            hasInput = input.isNotBlank(),
-            lastCallNumber = settings.lastCallNumber,
-            heightDp = settings.callButtonHeightDp,
-            widthPercent = settings.callButtonWidthPercent,
-            activeSim = activeSim,
-            settings = settings,
-            onClick = {
-                val target = input.ifBlank { settings.lastCallNumber }
-                if (target.isNotBlank()) {
-                    if (input.isBlank()) onReplaceInput(target)
-                    else onCall(target, activeSim)
-                }
-            },
-        )
+        if (settings.keypadDualSimCallButtons) {
+            KeypadDualSimCallRow(
+                hasInput = input.isNotBlank(), lastCallNumber = settings.lastCallNumber,
+                heightDp = settings.callButtonHeightDp, settings = settings,
+                onCallSim = { simSlot ->
+                    val target = input.ifBlank { settings.lastCallNumber }
+                    if (target.isNotBlank()) { if (input.isBlank()) onReplaceInput(target) else onCall(target, simSlot) }
+                },
+            )
+        } else {
+            KeypadCallActionButton(
+                hasInput = input.isNotBlank(), lastCallNumber = settings.lastCallNumber,
+                heightDp = settings.callButtonHeightDp, widthPercent = settings.callButtonWidthPercent,
+                activeSim = activeSim, settings = settings,
+                onClick = {
+                    val target = input.ifBlank { settings.lastCallNumber }
+                    if (target.isNotBlank()) { if (input.isBlank()) onReplaceInput(target) else onCall(target, activeSim) }
+                },
+            )
+        }
     }
 
     if (showPrayerDialog) {

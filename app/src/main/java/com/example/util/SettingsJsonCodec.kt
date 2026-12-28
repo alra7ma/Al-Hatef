@@ -118,6 +118,7 @@ internal object SettingsJsonCodec {
         put("sim2IconName", s.sim2IconName)
         put("prayerModeOnHashLongPress", s.prayerModeOnHashLongPress)
         put("prayerModeDurationMin", s.prayerModeDurationMin)
+        SettingsJsonExtras.encodeInto(this, s)
     }
 
     private fun JSONObject.safeFloat(key: String, default: Float, min: Float, max: Float): Float =
@@ -126,7 +127,7 @@ internal object SettingsJsonCodec {
     private fun JSONObject.safeDouble(key: String, default: Double, min: Double, max: Double): Double =
         optDouble(key, default).takeIf { it.isFinite() }?.coerceIn(min, max) ?: default
 
-    fun decode(o: JSONObject, base: AppSettings): AppSettings = base.copy(
+    fun decode(o: JSONObject, base: AppSettings): AppSettings = SettingsJsonExtras.decodeFrom(o, base.copy(
         onboardingDone = o.optBoolean("onboardingDone", base.onboardingDone),
         themeMode = runCatching { AppThemeMode.valueOf(o.optString("themeMode")) }.getOrDefault(base.themeMode),
         fontScale = o.safeFloat("fontScale", base.fontScale, 0.8f, 1.4f),
@@ -235,6 +236,6 @@ internal object SettingsJsonCodec {
         sim2IconName = o.optString("sim2IconName", base.sim2IconName),
         prayerModeOnHashLongPress = o.optBoolean("prayerModeOnHashLongPress", base.prayerModeOnHashLongPress),
         prayerModeDurationMin = o.optInt("prayerModeDurationMin", base.prayerModeDurationMin).let { if (it <= 0) 0 else it.coerceIn(5, 240) },
-    )
+    ))
 }
 

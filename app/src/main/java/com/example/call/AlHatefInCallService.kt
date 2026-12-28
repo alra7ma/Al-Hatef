@@ -118,6 +118,14 @@ class AlHatefInCallService : InCallService() {
                     if (settings.flashAlertEnabled) {
                         launch { app.telecomHelper.blinkFlash(times = 4) }
                     }
+                    if (settings.strongRingVibration) {
+                        launch {
+                            repeat(12) {
+                                com.example.util.SystemSettingsHelper.vibrateStrongRingPulse(this@AlHatefInCallService)
+                                delay(2200)
+                            }
+                        }
+                    }
                     if (settings.announceCallerEnabled) {
                         val phrase = if (settings.hideCallerOnLockscreen) {
                             "مكالمة واردة"
@@ -137,13 +145,33 @@ class AlHatefInCallService : InCallService() {
 
     override fun onCallRemoved(call: Call) {
         super.onCallRemoved(call)
+        val wasIncomingBefore = CallManager.state.value.isIncoming
+        val callerNum = runCatching { call.details?.handle?.schemeSpecificPart.orEmpty() }.getOrDefault("")
+        val callerName = runCatching { call.details?.callerDisplayName.orEmpty() }.getOrDefault(callerNum)
         ringingAlertJob?.cancel()
         ringingAlertJob = null
         CallManager.onCallRemoved(call)
-        if (!CallManager.state.value.hasCall) {
-            (application as? AlHatefApp)?.telecomHelper?.let { helper ->
+        val after = CallManager.state.value
+        if (!after.hasCall) {
+            val app = application as? AlHatefApp
+            app?.telecomHelper?.let { helper ->
                 helper.stopSpeaking()
                 helper.vibrateTap(enabled = disconnectVibrate, strong = true)
+            }
+            if (wasIncomingBefore && after.endedDurationSec == 0L && callerNum.isNotBlank() && app != null) {
+                serviceScope.launch(Dispatchers.IO) {
+                    val s = runCatching { app.preferences.current() }.getOrNull()
+                    if (s?.missedCallReminder60Min == true) {
+                        val entity = com.example.data.local.ReminderEntity(
+                            contactName = callerName.ifBlank { callerNum },
+                            phoneNumber = callerNum,
+                            title = "تذكير بمكالمة فائتة",
+                            dueAt = System.currentTimeMillis() + 60 * 60_000L,
+                        )
+                        val id = app.database.dao().upsertReminder(entity)
+                        com.example.system.CallReminderScheduler.schedule(app, entity.copy(id = id))
+                    }
+                }
             }
             val nm = getSystemService(NotificationManager::class.java)
             nm?.cancel(NOTIFICATION_ID)

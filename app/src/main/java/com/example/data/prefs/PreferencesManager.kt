@@ -272,6 +272,7 @@ class PreferencesManager(private val context: Context) {
             prefs[Keys.SIM2_ICON_NAME] = updated.sim2IconName
             prefs[Keys.PRAYER_ON_HASH] = updated.prayerModeOnHashLongPress
             prefs[Keys.PRAYER_DURATION_MIN] = updated.prayerModeDurationMin
+            prefs.writeSettingsExtras(updated)
         }
         committed?.let { updated ->
             cachedSettings = updated
@@ -296,7 +297,7 @@ class PreferencesManager(private val context: Context) {
         cachedSettings = AppSettings(onboardingDone = onboarded)
     }
 
-    private fun Preferences.toSettings(): AppSettings = AppSettings(
+    private fun Preferences.toSettings(): AppSettings = applySettingsExtras(AppSettings(
         onboardingDone = this[Keys.ONBOARDING_DONE] ?: false,
         themeMode = runCatching { AppThemeMode.valueOf(this[Keys.THEME_MODE] ?: "") }.getOrDefault(AppThemeMode.SALMON_LIGHT),
         fontScale = (this[Keys.FONT_SCALE] ?: 1.0f).takeIf { it.isFinite() } ?: 1.0f,
@@ -406,5 +407,5 @@ class PreferencesManager(private val context: Context) {
         sim2IconName = this[Keys.SIM2_ICON_NAME] ?: "SIM",
         prayerModeOnHashLongPress = this[Keys.PRAYER_ON_HASH] ?: true,
         prayerModeDurationMin = this[Keys.PRAYER_DURATION_MIN] ?: 30,
-    )
+    ))
 }

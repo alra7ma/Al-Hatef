@@ -129,10 +129,18 @@ internal fun SmsConversationThreadScreen(
     photoUri: String?,
     messages: List<SmsMessageItem>,
     simSlot: Int,
+    showSimPickerPerMsg: Boolean = true,
+    sim1Label: String = "SIM 1",
+    sim2Label: String = "SIM 2",
     onBack: () -> Unit,
     onCall: (String) -> Unit,
     onSend: (address: String, body: String, simSlot: Int) -> Unit,
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val simPrefs = remember { context.getSharedPreferences("alhatef_sms_thread_sim", android.content.Context.MODE_PRIVATE) }
+    var threadSim by remember(address, simSlot) {
+        androidx.compose.runtime.mutableIntStateOf(simPrefs.getInt(address, simSlot))
+    }
     var draft by remember { mutableStateOf("") }
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 6.dp)) {
         Row(
@@ -192,12 +200,30 @@ internal fun SmsConversationThreadScreen(
                 shape = RoundedCornerShape(22.dp),
                 modifier = Modifier.weight(1f),
             )
+            if (showSimPickerPerMsg) {
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    onClick = {
+                        val next = when (threadSim) { 1 -> 2; 2 -> 0; else -> 1 }
+                        threadSim = next
+                        simPrefs.edit().putInt(address, next).apply()
+                    },
+                ) {
+                    Text(
+                        text = when (threadSim) { 1 -> sim1Label.take(4); 2 -> sim2Label.take(4); else -> "SIM" },
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 14.dp),
+                    )
+                }
+            }
             Surface(
                 shape = RoundedCornerShape(50),
                 color = if (draft.isNotBlank()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
                 onClick = {
                     if (draft.isNotBlank()) {
-                        onSend(address, draft, simSlot)
+                        onSend(address, draft, threadSim)
                         draft = ""
                     }
                 },

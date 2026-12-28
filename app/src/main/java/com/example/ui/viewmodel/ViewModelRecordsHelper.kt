@@ -377,6 +377,21 @@ internal class ViewModelRecordsHelper(
 
     fun deleteQuickReply(id: Long) { scope.launch { dao.deleteQuickReply(id) } }
 
+    fun saveQuickRejectReplies(bodies: List<String>) {
+        scope.launch {
+            val existing = dao.dumpQuickReplies().filter { it.category == "رفض" }
+            existing.forEach { dao.deleteQuickReply(it.id) }
+            val cleaned = bodies.map { it.trim() }.filter { it.isNotEmpty() }.take(3)
+            if (cleaned.isNotEmpty()) {
+                dao.insertQuickReplies(
+                    cleaned.mapIndexed { idx, body ->
+                        QuickReplyEntity(title = "رد سريع ${idx + 1}", body = body, category = "رفض")
+                    }
+                )
+            }
+        }
+    }
+
     fun addUssdCode(title: String, code: String, carrier: String) {
         if (title.isBlank() || code.isBlank()) return
         scope.launch {

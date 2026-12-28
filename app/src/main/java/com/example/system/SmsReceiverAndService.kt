@@ -101,7 +101,7 @@ class SmsDeliverReceiver : BroadcastReceiver() {
         }
     }
 
-    private fun showIncomingSmsNotification(context: Context, address: String, body: String) {
+    private suspend fun showIncomingSmsNotification(context: Context, address: String, body: String) {
         val nm = context.getSystemService(NotificationManager::class.java) ?: return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val ch = NotificationChannel(CHANNEL_ID, "الرسائل النصية SMS", NotificationManager.IMPORTANCE_HIGH).apply {
@@ -120,11 +120,22 @@ class SmsDeliverReceiver : BroadcastReceiver() {
             openIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
+        val useChatStyle = runCatching {
+            (context.applicationContext as? com.example.AlHatefApp)?.preferences?.current()?.smsChatBubbleNotifs
+        }.getOrNull() ?: false
+        val style = if (useChatStyle) {
+            val sender = androidx.core.app.Person.Builder().setName(address).build()
+            val me = androidx.core.app.Person.Builder().setName("أنت").build()
+            NotificationCompat.MessagingStyle(me).addMessage(body, System.currentTimeMillis(), sender)
+        } else {
+            NotificationCompat.BigTextStyle().bigText(body)
+        }
         val notif = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_phone)
             .setContentTitle(address)
             .setContentText(body)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setStyle(style)
+            .setCategory(if (useChatStyle) NotificationCompat.CATEGORY_MESSAGE else null)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
             .setContentIntent(pi)

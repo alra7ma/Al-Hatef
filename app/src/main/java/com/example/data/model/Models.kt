@@ -299,6 +299,68 @@ data class AppSettings(
     val sim2IconName: String = "SIM",
     val prayerModeOnHashLongPress: Boolean = true,
     val prayerModeDurationMin: Int = 30, // 0 = ask every time
+    // Answering & Answer Style
+    val answerStyle: AnswerStyle = AnswerStyle.SLIDE,
+    val answerBarSize: String = "NORMAL", // NORMAL, LARGE
+    val answerGreenHandle: Boolean = false,
+    val answerHuaweiStyle: Boolean = false,
+    val answerDottedRingTrack: Boolean = false,
+    val answerGoldHandle: Boolean = false,
+    val answerCircleMustReachBtn: Boolean = false,
+    val answerLongerCircleDrag: Boolean = false,
+    val answerShowSilenceBtn: Boolean = false,
+    val answerHideMsgBtn: Boolean = false,
+    val pocketModeEnabled: Boolean = false,
+    // Ringtone & Vibration
+    val strongRingVibration: Boolean = false,
+    val incomingCallAnimation: Boolean = true,
+    val hideVibrationTip: Boolean = false,
+    val customRingtoneUri: String = "",
+    // Call Screen & Button Layout
+    val inCallPhotoSize: String = "NORMAL", // NORMAL, LARGE, XLARGE
+    val inCallGlassBorder: Boolean = false,
+    val inCallEndInButtonRow: Boolean = false,
+    val inCallHideContactsBtn: Boolean = false,
+    val inCallReorderButtons: Boolean = false,
+    val inCallButtonOrderCsv: String = DEFAULT_INCALL_BTN_ORDER_CSV,
+    val inCallShowNavButtons: Boolean = false,
+    val inCallBubbleEnabled: Boolean = true,
+    val inCallProximityScreenOff: Boolean = true,
+    val inCallPortraitLock: Boolean = true,
+    val inCallButtonsPosition: String = "DEFAULT", // DEFAULT, LOWER, BOTTOM
+    val inCallShowNumberUnderName: Boolean = true,
+    val inCallEndScreenDurationSec: Int = 1, // 1, 3, 5, -1 (until tap)
+    val inCallPostCallButtons: Boolean = true,
+    val inCallHideAvatarOverPhoto: Boolean = false,
+    val inCallDarkScrimBehindButtons: Boolean = true,
+    // Recents & Calling
+    val recentsShowCarrierName: Boolean = false,
+    val recentsLastNameFirst: Boolean = false,
+    val recentsShowCallCount: Boolean = true,
+    val recentsShowDuration: Boolean = false,
+    val recentsShowTimeForOlder: Boolean = false,
+    val recentsLighterNames: Boolean = false,
+    val recentsShowSimBadge: Boolean = true,
+    val missedCallReminder60Min: Boolean = false,
+    val confirmSwipeDelete: Boolean = false,
+    val swipeCallBackEnabled: Boolean = true,
+    val groupCallsByPerson: Boolean = false,
+    // Keypad Extras
+    val keypadShowPasteButton: Boolean = true,
+    val inCallDialpadTones: Boolean = true,
+    val keypadForceVibrate: Boolean = false,
+    val keypadCallButtonMode: String = "TAP", // TAP, SWIPE
+    val keypadVibrationStrength: Int = 1, // 0=light, 1=medium, 2=strong
+    val recentsShowKeypadFab: Boolean = false,
+    val recentsKeepKeypadOpen: Boolean = false,
+    // Tools & SIMs & Messages
+    val smsShowSimPickerPerMsg: Boolean = true,
+    val smsChatBubbleNotifs: Boolean = false,
+    val keypadDualSimCallButtons: Boolean = false,
+    // Other-app calling shortcuts
+    val otherAppsWhatsAppEnabled: Boolean = true,
+    val otherAppsWhatsAppBizEnabled: Boolean = true,
+    val otherAppsTelegramEnabled: Boolean = true,
 ) {
     fun orderedTabs(): List<AppTab> {
         val parsed = tabOrderCsv

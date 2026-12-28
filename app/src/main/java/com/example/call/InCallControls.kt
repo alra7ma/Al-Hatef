@@ -1,6 +1,7 @@
 package com.example.call
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,8 +21,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.CallMerge
-import androidx.compose.material.icons.automirrored.filled.Message
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.AddCall
 import androidx.compose.material.icons.filled.Calculate
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.CallEnd
@@ -32,6 +33,7 @@ import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MicOff
 import androidx.compose.material.icons.filled.NoteAlt
 import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SwapCalls
 import androidx.compose.material.icons.outlined.AccessAlarm
@@ -45,13 +47,16 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.example.ui.theme.CallIncomingGreen
+import com.example.data.model.AppSettings
+import com.example.data.model.InCallActionKey
+import com.example.data.model.parseInCallButtonOrder
 import com.example.ui.theme.CallMissedRed
 import com.example.ui.theme.SalmonDeep
 import com.example.util.ArabicPhoneUtils
@@ -62,6 +67,7 @@ internal fun PostCallSummaryCard(
     endedName: String? = null,
     durationSec: Long,
     quickNote: String,
+    showPostCallButtons: Boolean = true,
     onQuickNoteChange: (String) -> Unit,
     onCallBack: (() -> Unit)? = null,
     onOpenWhatsApp: () -> Unit,
@@ -94,11 +100,11 @@ internal fun PostCallSummaryCard(
                 Text("المدة: ${ArabicPhoneUtils.formatDuration(durationSec)}", style = MaterialTheme.typography.bodyMedium)
                 Spacer(Modifier.height(20.dp))
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (onCallBack != null) {
+                    if (showPostCallButtons && onCallBack != null) {
                         Button(onClick = onCallBack, modifier = Modifier.weight(1f)) {
                             Icon(Icons.Default.Call, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text(if (durationSec == 0L) "إعادة" else "اتصال")
+                            Text(if (durationSec == 0L) "معاودة" else "اتصال")
                         }
                     }
                     OutlinedButton(onClick = onOpenWhatsApp, modifier = Modifier.weight(1f)) { Text("واتساب") }
@@ -119,7 +125,9 @@ internal fun PostCallSummaryCard(
                 Spacer(Modifier.height(12.dp))
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Button(onClick = onSaveAndClose, modifier = Modifier.weight(1f)) { Text("حفظ وإغلاق") }
-                    OutlinedButton(onClick = onClose, modifier = Modifier.weight(1f)) { Text("إغلاق") }
+                    if (showPostCallButtons) {
+                        OutlinedButton(onClick = onClose, modifier = Modifier.weight(1f)) { Text("إغلاق") }
+                    }
                 }
             }
         }
@@ -127,40 +135,9 @@ internal fun PostCallSummaryCard(
 }
 
 @Composable
-internal fun InCallIncomingControls(
-    onToggleQuickReply: () -> Unit,
-    onRemindLater: () -> Unit,
-) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            OutlinedButton(onClick = onToggleQuickReply) {
-                Icon(Icons.AutoMirrored.Filled.Message, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text("رد برسالة", color = Color.White)
-            }
-            OutlinedButton(onClick = onRemindLater) {
-                Icon(Icons.Outlined.AccessAlarm, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text("تذكير لاحقاً", color = Color.White)
-            }
-        }
-        Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            Box(
-                modifier = Modifier.size(76.dp).clip(CircleShape).background(CallMissedRed).clickable { CallManager.rejectOrHangup() },
-                contentAlignment = Alignment.Center,
-            ) { Icon(Icons.Default.CallEnd, contentDescription = "رفض", tint = Color.White, modifier = Modifier.size(34.dp)) }
-            Box(
-                modifier = Modifier.size(76.dp).clip(CircleShape).background(CallIncomingGreen).clickable { CallManager.answer() },
-                contentAlignment = Alignment.Center,
-            ) { Icon(Icons.Default.Call, contentDescription = "رد", tint = Color.White, modifier = Modifier.size(34.dp)) }
-        }
-    }
-}
-
-@Composable
 internal fun InCallActiveControls(
     state: ActiveCallUiState,
-    settings: com.example.data.model.AppSettings,
+    settings: AppSettings,
     isPreview: Boolean,
     showDtmf: Boolean,
     showNote: Boolean,
@@ -169,29 +146,67 @@ internal fun InCallActiveControls(
     torchOn: Boolean,
     onTogglePanel: (String) -> Unit,
     onToggleTorch: () -> Unit,
+    onOpenContacts: () -> Unit = {},
     onEnd: () -> Unit,
 ) {
     val btnSz = settings.inCallButtonSizeDp.coerceIn(48, 84)
     val endSz = settings.inCallEndButtonSizeDp.coerceIn(56, 98).dp
-    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-            InCallActionButton(if (state.isMuted) Icons.Default.MicOff else Icons.Default.Mic, "كتم", state.isMuted, btnSz) {
-                if (!isPreview) CallManager.toggleMute()
-            }
-            InCallActionButton(Icons.Default.Dialpad, "الأرقام", showDtmf, btnSz) { onTogglePanel("dtmf") }
-            InCallActionButton(Icons.AutoMirrored.Filled.VolumeUp, "مكبر", state.isSpeaker, btnSz) {
-                if (!isPreview) CallManager.toggleSpeaker()
+    val glassMod = if (settings.inCallGlassBorder) {
+        Modifier.border(1.2.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(28.dp))
+    } else Modifier
+    val scrimColor = if (settings.inCallDarkScrimBehindButtons) Color.Black.copy(alpha = 0.32f) else Color.Transparent
+
+    val orderedKeys = remember(settings.inCallReorderButtons, settings.inCallButtonOrderCsv, settings.inCallHideContactsBtn) {
+        val base = if (settings.inCallReorderButtons) parseInCallButtonOrder(settings.inCallButtonOrderCsv) else parseInCallButtonOrder("")
+        if (settings.inCallHideContactsBtn) base.filter { it != InCallActionKey.CONTACTS } else base
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(28.dp))
+            .background(scrimColor)
+            .then(glassMod)
+            .padding(vertical = 14.dp, horizontal = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        orderedKeys.chunked(3).forEach { rowKeys ->
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                rowKeys.forEach { key ->
+                    when (key) {
+                        InCallActionKey.MUTE -> InCallActionButton(if (state.isMuted) Icons.Default.MicOff else Icons.Default.Mic, "كتم", state.isMuted, btnSz) {
+                            if (!isPreview) CallManager.toggleMute()
+                        }
+                        InCallActionKey.KEYPAD -> InCallActionButton(Icons.Default.Dialpad, "الأرقام", showDtmf, btnSz) { onTogglePanel("dtmf") }
+                        InCallActionKey.SPEAKER -> InCallActionButton(Icons.AutoMirrored.Filled.VolumeUp, "مكبر", state.isSpeaker, btnSz) {
+                            if (!isPreview) CallManager.toggleSpeaker()
+                        }
+                        InCallActionKey.ADD -> InCallActionButton(Icons.Default.AddCall, "إضافة", false, btnSz) { onOpenContacts() }
+                        InCallActionKey.HOLD -> InCallActionButton(if (state.isHeld) Icons.Default.PlayArrow else Icons.Default.Pause, if (state.isHeld) "استئناف" else "تعليق", state.isHeld, btnSz) {
+                            if (!isPreview) CallManager.toggleHold()
+                        }
+                        InCallActionKey.CONTACTS -> InCallActionButton(Icons.Default.People, "جهات الاتصال", false, btnSz) { onOpenContacts() }
+                    }
+                }
             }
         }
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-            InCallActionButton(if (state.isHeld) Icons.Default.PlayArrow else Icons.Default.Pause, if (state.isHeld) "استئناف" else "تعليق", state.isHeld, btnSz) {
-                if (!isPreview) CallManager.toggleHold()
-            }
-            if (settings.inCallShowNoteButton) {
-                InCallActionButton(Icons.Default.NoteAlt, "ملاحظة", showNote, btnSz) { onTogglePanel("note") }
-            }
-            if (settings.inCallShowTorchButton) {
-                InCallActionButton(Icons.Default.FlashlightOn, "كشاف", torchOn, btnSz, onToggleTorch)
+        if (settings.inCallShowNoteButton || settings.inCallShowTorchButton || settings.inCallEndInButtonRow) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                if (settings.inCallShowNoteButton) {
+                    InCallActionButton(Icons.Default.NoteAlt, "ملاحظة", showNote, btnSz) { onTogglePanel("note") }
+                }
+                if (settings.inCallShowTorchButton) {
+                    InCallActionButton(Icons.Default.FlashlightOn, "كشاف", torchOn, btnSz, onToggleTorch)
+                }
+                if (settings.inCallEndInButtonRow) {
+                    Box(
+                        modifier = Modifier.size(btnSz.dp).clip(CircleShape).background(CallMissedRed).clickable(onClick = onEnd),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(Icons.Default.CallEnd, contentDescription = "إنهاء المكالمة", tint = Color.White, modifier = Modifier.size((btnSz * 0.45f).dp))
+                    }
+                }
             }
         }
         if (settings.inCallShowCalcButton || settings.inCallShowScriptButton) {
@@ -230,16 +245,18 @@ internal fun InCallActiveControls(
                 }
             }
         }
-        Box(
-            modifier = Modifier.size(endSz).clip(CircleShape).background(CallMissedRed).clickable(onClick = onEnd),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                Icons.Default.CallEnd,
-                contentDescription = "إنهاء المكالمة",
-                tint = Color.White,
-                modifier = Modifier.size((settings.inCallEndButtonSizeDp.coerceIn(56, 98) * 0.44f).dp),
-            )
+        if (!settings.inCallEndInButtonRow) {
+            Box(
+                modifier = Modifier.size(endSz).clip(CircleShape).background(CallMissedRed).clickable(onClick = onEnd),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Icons.Default.CallEnd,
+                    contentDescription = "إنهاء المكالمة",
+                    tint = Color.White,
+                    modifier = Modifier.size((settings.inCallEndButtonSizeDp.coerceIn(56, 98) * 0.44f).dp),
+                )
+            }
         }
         if (isPreview) {
             Text("اضغط زر الإنهاء للخروج من المعاينة", color = Color(0xFFDDC5BE), style = MaterialTheme.typography.bodySmall)

@@ -368,7 +368,7 @@ internal fun AlHatefRoot(
                                     onAddReminder = { n, p, t, due -> scheduleReminderSafe(n, p, t, due) },
                                     onClearAll = { viewModel.clearAllCallLogs() },
                                     onExportCsv = { scope.launch { pendingExportContent = withContext(Dispatchers.IO) { viewModel.buildCsvExport() }; createDocLauncher.launch("alhatef_call_log.csv") } },
-                                    onMarkAllMissedDone = { viewModel.markAllMissedDone() },
+                                    onMarkAllMissedDone = { viewModel.markAllMissedDone() }, onOpenKeypad = { viewModel.setTab(AppTab.KEYPAD) },
                                 )
                                 AppTab.CONTACTS -> ContactsScreen(
                                     contacts = allContacts, callCounts = callCounts, hasPermission = hasContactsPerm,
@@ -433,25 +433,23 @@ internal fun AlHatefRoot(
                                         settings = settings, hasContactsPerm = hasContactsPerm, hasCallLogPerm = hasCallLogPerm,
                                         hasCallPhonePerm = hasCallPhonePerm, isDefaultDialer = isDefaultDialer, isDefaultSms = isDefaultSms,
                                         isScreeningHolder = isScreeningHolder, hasOverlayPerm = overlayPerm.hasPermission, onRequestOverlayPerm = overlayPerm.request,
-                                    onUpdateSettings = { viewModel.updateSettings(it) },
-                                    onPinTab = { viewModel.pinTabToHome(it) },
-                                    onAddTag = { viewModel.addCustomTag(it) },
-                                    onRenameTag = { o, n -> viewModel.renameCustomTag(o, n) },
-                                    onDeleteTag = { viewModel.deleteCustomTag(it) },
-                                    onOpenCallPreview = { viewModel.openTools(ToolsDestination.CALL_PREVIEW) },
-                                    onOpenPrivacyVault = { viewModel.openTools(ToolsDestination.PRIVACY_VAULT) },
-                                    onRequestPerms = { permLauncher.launch(corePermissions) },
-                                    onRequestDialerRole = requestDialerRole, onRequestSmsRole = requestSmsRole,
-                                    onRequestScreeningRole = {
-                                        viewModel.telecom.createRequestCallScreeningIntent()?.let { roleLauncher.launch(it) }
-                                            ?: viewModel.showMessage("تعذر فتح طلب خدمة الحظر")
-                                    },
-                                    onTestFlash = { scope.launch(Dispatchers.IO) { viewModel.telecom.blinkFlash(3) } },
-                                    onTestTts = { viewModel.telecom.speakArabic("تجربة نطق اسم المتصل من تطبيق الهاتف") },
-                                    onExportBackup = { scope.launch { val out = viewModel.buildJsonBackup(""); if (out.isNotBlank()) { pendingExportContent = out; createDocLauncher.launch("alhatef_backup.json") } } },
-                                    onImportBackup = { importMode = "json"; pendingBackupPassword = ""; openDocLauncher.launch(arrayOf("application/json", "*/*")) },
-                                    onExportVcf = { scope.launch { val out = withContext(Dispatchers.IO) { viewModel.buildVcfExport() }; if (out.isNotBlank()) { pendingExportContent = out; createDocLauncher.launch("alhatef_contacts.vcf") } } },
-                                    onResetSettings = { viewModel.resetSettingsOnly() },
+                                        quickReplies = quickReplies.filter { it.category == "رفض" }.map { it.body },
+                                        onSaveQuickRejectReplies = { viewModel.saveQuickRejectReplies(it) },
+                                        onOpenBlocklist = { viewModel.openTools(ToolsDestination.BLOCKLIST) },
+                                        onOpenSpeedDial = { viewModel.setTab(AppTab.FAVORITES) },
+                                        onOpenNotesHub = { viewModel.openTools(ToolsDestination.NOTES_HUB) },
+                                        onOpenDiagnostics = { viewModel.openTools(ToolsDestination.DIAGNOSTICS_BACKUP) },
+                                        onClearCallLogs = { viewModel.clearAllCallLogs() }, onShowMessage = { viewModel.showMessage(it) },
+                                        onUpdateSettings = { viewModel.updateSettings(it) }, onPinTab = { viewModel.pinTabToHome(it) },
+                                        onAddTag = { viewModel.addCustomTag(it) }, onRenameTag = { o, n -> viewModel.renameCustomTag(o, n) }, onDeleteTag = { viewModel.deleteCustomTag(it) },
+                                        onOpenCallPreview = { viewModel.openTools(ToolsDestination.CALL_PREVIEW) }, onOpenPrivacyVault = { viewModel.openTools(ToolsDestination.PRIVACY_VAULT) },
+                                        onRequestPerms = { permLauncher.launch(corePermissions) }, onRequestDialerRole = requestDialerRole, onRequestSmsRole = requestSmsRole,
+                                        onRequestScreeningRole = { viewModel.telecom.createRequestCallScreeningIntent()?.let { roleLauncher.launch(it) } ?: viewModel.showMessage("تعذر فتح طلب خدمة الحظر") },
+                                        onTestFlash = { scope.launch(Dispatchers.IO) { viewModel.telecom.blinkFlash(3) } }, onTestTts = { viewModel.telecom.speakArabic("تجربة نطق اسم المتصل من تطبيق الهاتف") },
+                                        onExportBackup = { scope.launch { val out = viewModel.buildJsonBackup(""); if (out.isNotBlank()) { pendingExportContent = out; createDocLauncher.launch("alhatef_backup.json") } } },
+                                        onImportBackup = { importMode = "json"; pendingBackupPassword = ""; openDocLauncher.launch(arrayOf("application/json", "*/*")) },
+                                        onExportVcf = { scope.launch { val out = withContext(Dispatchers.IO) { viewModel.buildVcfExport() }; if (out.isNotBlank()) { pendingExportContent = out; createDocLauncher.launch("alhatef_contacts.vcf") } } },
+                                        onResetSettings = { viewModel.resetSettingsOnly() },
                                     )
                                 }
                                 AppTab.TOOLS -> ToolsDestinationRouter(
