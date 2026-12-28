@@ -91,10 +91,10 @@ internal fun CallsHubPage(
         item {
             SettingsSectionHeader("السجل ولوحة الأرقام والأدوات")
             SettingsGroupedCard {
-                SettingsNavRow("الأخيرة والاتصال", subtitle = "الاتصال المباشر أو عرض التفاصيل، العرض والتذكيرات", icon = Icons.Default.History, iconColor = SettingsBadgeColors.Teal, showDividerAfter = true) {
+                SettingsNavRow("سجل المكالمات ومظهره", subtitle = "تجميع المكالمات، التفاصيل، السحب والأحجام مع معاينة Vivo V25e حية", icon = Icons.Default.History, iconColor = SettingsBadgeColors.Teal, showDividerAfter = true) {
                     onNavigate(SettingsRoute.RECENTS_CALLING)
                 }
-                SettingsNavRow("لوحة الأرقام", subtitle = "النغمات، اهتزاز الأزرار، اللصق وزر الاتصال", icon = Icons.Default.Dialpad, iconColor = SettingsBadgeColors.Blue, showDividerAfter = true) {
+                SettingsNavRow("لوحة الأرقام ومظهرها", subtitle = "تخصيص الأزرار والأحرف والشرائح والصوت مع معاينة Vivo V25e حية", icon = Icons.Default.Dialpad, iconColor = SettingsBadgeColors.Blue, showDividerAfter = true) {
                     onNavigate(SettingsRoute.KEYPAD)
                 }
                 SettingsNavRow("الأدوات وشرائح SIM", subtitle = "التسجيل، الاتصال السريع، ردود الرفض والشرائح", icon = Icons.Default.Build, iconColor = SettingsBadgeColors.Slate, showDividerAfter = false) {

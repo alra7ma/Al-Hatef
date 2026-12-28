@@ -22,6 +22,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -47,6 +48,7 @@ import com.example.data.model.AppTab
 internal fun SettingsTabsManagerCard(
     settings: AppSettings,
     cornerDp: Dp,
+    initiallyExpanded: Boolean = true,
     expanded: Boolean? = null,
     onExpandedChange: ((Boolean) -> Unit)? = null,
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
@@ -69,16 +71,25 @@ internal fun SettingsTabsManagerCard(
         subtitle = "اضغط مطولاً ثانيتين على أي تبويب بالأسفل لتحريكه فوراً. صفحات المفضلة الحالية: ${settings.favoritePagesCount} (حتى 10 من علامة +).",
         cornerDp = cornerDp,
         icon = Icons.Default.ViewCarousel,
+        initiallyExpanded = initiallyExpanded,
         expanded = expanded,
         onExpandedChange = onExpandedChange,
     ) {
         Text("التبويب الافتراضي عند فتح التطبيق:", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             items(orderedTabs.filter { it !in hiddenTabs }) { tab ->
+                val sel = settings.startTab == tab
                 FilterChip(
-                    selected = settings.startTab == tab,
+                    selected = sel,
                     onClick = { onUpdateSettings { it.copy(startTab = tab) } },
-                    label = { Text(tab.labelAr) },
+                    label = { Text(tab.labelAr, fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium) },
+                    shape = RoundedCornerShape(50),
+                    border = null,
+                    colors = FilterChipDefaults.filterChipColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        selectedContainerColor = settingsAccent(),
+                        selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                    ),
                 )
             }
         }
@@ -141,6 +152,7 @@ internal fun SettingsTabsManagerCard(
 internal fun SettingsTagsManagerCard(
     settings: AppSettings,
     cornerDp: Dp,
+    initiallyExpanded: Boolean = true,
     expanded: Boolean? = null,
     onExpandedChange: ((Boolean) -> Unit)? = null,
     onAddTag: (String) -> Unit,
@@ -157,6 +169,7 @@ internal fun SettingsTagsManagerCard(
         subtitle = "أضف وسوماً جديدة، أو عدّل اسم أي وسم، أو احذفه مع تحديث جهات الاتصال تلقائياً.",
         cornerDp = cornerDp,
         icon = Icons.AutoMirrored.Filled.Label,
+        initiallyExpanded = initiallyExpanded,
         expanded = expanded,
         onExpandedChange = onExpandedChange,
     ) {

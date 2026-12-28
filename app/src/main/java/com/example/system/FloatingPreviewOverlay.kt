@@ -49,7 +49,7 @@ import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.example.data.model.AppSettings
 import com.example.ui.screens.settings.LiveContactsPreview
 import com.example.ui.screens.settings.LiveInCallPreview
-import com.example.ui.screens.settings.LiveKeypadPreview
+import com.example.ui.screens.settings.VivoV25eKeypadPreview
 import com.example.ui.theme.AlHatefTheme
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -294,7 +294,7 @@ private fun FloatingPhonePreview(
     ) {
         Box(modifier = Modifier.padding(top = 12.dp, end = 12.dp, start = 4.dp, bottom = 6.dp)) {
             when (mode) {
-                FloatingPreviewMode.KEYPAD -> LiveKeypadPreview(settings = settings, scale = scale, showLabel = false)
+                FloatingPreviewMode.KEYPAD -> VivoV25eKeypadPreview(settings = settings, scale = scale, interactive = true, showLabel = false)
                 FloatingPreviewMode.INCALL -> LiveInCallPreview(settings = settings, scale = scale, showLabel = false)
                 FloatingPreviewMode.CONTACTS -> LiveContactsPreview(settings = settings, scale = scale, showLabel = false)
             }

@@ -46,6 +46,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -429,7 +430,7 @@ internal fun FakeCallPage(
     var name by remember { mutableStateOf("") }
     var phone by remember { mutableStateOf("") }
     var delaySec by remember { mutableIntStateOf(30) }
-    val delays = listOf(5 to "5s", 30 to "30s", 60 to "1m", 180 to "3m")
+    val delays = listOf(5 to "5 ث", 30 to "30 ث", 60 to "1 د", 180 to "3 د")
 
     Column(
         modifier = Modifier
@@ -440,8 +441,8 @@ internal fun FakeCallPage(
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         SettingsPageHeader(title = "مكالمة وهمية", subtitle = "جدولة مكالمة واردة وهمية كوسيلة خروج مهذبة", showBack = true, onBack = onBack)
-        Surface(shape = RoundedCornerShape(24.dp), color = settingsCardBg(), tonalElevation = 1.dp, shadowElevation = 1.dp, modifier = Modifier.fillMaxWidth()) {
-            OutlinedTextField(
+        Surface(shape = RoundedCornerShape(22.dp), color = settingsCardBg(), tonalElevation = 1.dp, shadowElevation = 1.dp, modifier = Modifier.fillMaxWidth()) {
+            TextField(
                 value = name,
                 onValueChange = { name = it },
                 placeholder = { Text("اسم المتصل") },
@@ -452,11 +453,11 @@ internal fun FakeCallPage(
                     focusedIndicatorColor = Color.Transparent,
                     unfocusedIndicatorColor = Color.Transparent,
                 ),
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
             )
         }
-        Surface(shape = RoundedCornerShape(24.dp), color = settingsCardBg(), tonalElevation = 1.dp, shadowElevation = 1.dp, modifier = Modifier.fillMaxWidth()) {
-            OutlinedTextField(
+        Surface(shape = RoundedCornerShape(22.dp), color = settingsCardBg(), tonalElevation = 1.dp, shadowElevation = 1.dp, modifier = Modifier.fillMaxWidth()) {
+            TextField(
                 value = phone,
                 onValueChange = { phone = it },
                 placeholder = { Text("رقم الهاتف (اختياري)") },
@@ -467,7 +468,7 @@ internal fun FakeCallPage(
                     focusedIndicatorColor = Color.Transparent,
                     unfocusedIndicatorColor = Color.Transparent,
                 ),
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
             )
         }
         Text("الرنين بعد", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 4.dp))
@@ -563,20 +564,36 @@ internal fun QuickRejectRepliesPage(
             },
         )
         listOf(r1 to { v: String -> r1 = v }, r2 to { v: String -> r2 = v }, r3 to { v: String -> r3 = v }).forEachIndexed { idx, (value, setter) ->
-            Surface(shape = RoundedCornerShape(24.dp), color = settingsCardBg(), tonalElevation = 1.dp, shadowElevation = 1.dp, modifier = Modifier.fillMaxWidth()) {
-                OutlinedTextField(
-                    value = value,
-                    onValueChange = setter,
-                    placeholder = { Text("الرسالة ${idx + 1}") },
-                    singleLine = true,
-                    colors = TextFieldDefaults.colors(
-                        focusedContainerColor = Color.Transparent,
-                        unfocusedContainerColor = Color.Transparent,
-                        focusedIndicatorColor = Color.Transparent,
-                        unfocusedIndicatorColor = Color.Transparent,
-                    ),
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp),
-                )
+            Surface(shape = RoundedCornerShape(22.dp), color = settingsCardBg(), tonalElevation = 1.dp, shadowElevation = 1.dp, modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        modifier = Modifier.size(28.dp).clip(CircleShape).background(settingsAccent().copy(alpha = 0.14f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            "${idx + 1}",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = settingsAccent(),
+                        )
+                    }
+                    TextField(
+                        value = value,
+                        onValueChange = setter,
+                        placeholder = { Text("الرسالة ${idx + 1}") },
+                        singleLine = true,
+                        colors = TextFieldDefaults.colors(
+                            focusedContainerColor = Color.Transparent,
+                            unfocusedContainerColor = Color.Transparent,
+                            focusedIndicatorColor = Color.Transparent,
+                            unfocusedIndicatorColor = Color.Transparent,
+                        ),
+                        modifier = Modifier.weight(1f),
+                    )
+                }
             }
         }
         Text(

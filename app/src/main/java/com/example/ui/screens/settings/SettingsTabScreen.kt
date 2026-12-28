@@ -35,6 +35,7 @@ import androidx.compose.material.icons.filled.PhoneInTalk
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SimCard
 import androidx.compose.material.icons.filled.Swipe
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -42,7 +43,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -160,8 +163,8 @@ fun SettingsTabScreen(
             SettingsSearchEntry("النغمة والاهتزاز", "نغمة الرنين، اهتزاز قوي، وميض، نطق الاسم", "نغمة رنين اهتزاز فلاش وميض نطق", SettingsRoute.RINGTONE_VIBRATION, Icons.Default.NotificationsActive, SettingsBadgeColors.Amber),
             SettingsSearchEntry("شاشة المكالمة", "خلفية الواردة والصادرة، صورة المتصل، أزرار، طريقة الرد", "شاشة مكالمة خلفية واردة صادرة صورة أزرار فقاعة عمودي", SettingsRoute.CALL_SCREEN, Icons.Default.PhoneInTalk, SettingsBadgeColors.Indigo),
             SettingsSearchEntry("ترتيب أزرار المكالمة", "إعادة ترتيب كتم الصوت ولوحة الأرقام والتعليق", "ترتيب أزرار شاشة المكالمة", SettingsRoute.CALL_BUTTON_ORDER, Icons.Default.PhoneInTalk, SettingsBadgeColors.Teal),
-            SettingsSearchEntry("الأخيرة والاتصال", "الضغط المباشر، عرض التفاصيل، اسم الشبكة، المدة", "الأخيرة سجل مكالمات ضغط اتصال مباشر عرض تفاصيل شبكة تذكير فائتة", SettingsRoute.RECENTS_CALLING, Icons.Default.History, SettingsBadgeColors.Blue),
-            SettingsSearchEntry("لوحة الأرقام", "اللصق، النغمات، قوة الاهتزاز، وضع زر الاتصال", "لوحة أرقام لصق اهتزاز T9 نغمات", SettingsRoute.KEYPAD, Icons.Default.Dialpad, SettingsBadgeColors.Teal),
+            SettingsSearchEntry("سجل المكالمات ومظهره", "تجميع المكالمات، التفاصيل، السحب والأحجام مع معاينة Vivo V25e الحية", "الأخيرة سجل مكالمات مظهر ضغط اتصال مباشر عرض تفاصيل شبكة تذكير فائتة سحب تجميع كثافة معاينة حية vivo v25e", SettingsRoute.RECENTS_CALLING, Icons.Default.History, SettingsBadgeColors.Blue),
+            SettingsSearchEntry("لوحة الأرقام ومظهرها", "تخصيص الأزرار والأحرف والشرائح مع معاينة Vivo V25e الحية", "لوحة أرقام مظهر لصق اهتزاز T9 نغمات شرائح SIM صلاة معاينة حية vivo v25e", SettingsRoute.KEYPAD, Icons.Default.Dialpad, SettingsBadgeColors.Teal),
             SettingsSearchEntry("الأدوات وشرائح SIM", "التسجيل، مكالمة وهمية، ردود الرفض، تسميات الشرائح، مسح السجل", "أدوات شريحة SIM رسائل مسح اتصال سريع تسجيل", SettingsRoute.TOOLS_SIMS, Icons.Default.SimCard, SettingsBadgeColors.Slate),
             SettingsSearchEntry("التسجيل عبر مكبر الصوت", "تسجيل المكالمات وتشغيلها وحذفها محلياً", "تسجيل صوت مكبر الصوت مكالمات", SettingsRoute.CALL_RECORDINGS, Icons.Default.Mic, SettingsBadgeColors.Red),
             SettingsSearchEntry("مكالمة وهمية", "جدولة مكالمة واردة وهمية", "وهمية مزيفة خروج جدولة", SettingsRoute.FAKE_CALL, Icons.Default.Call, SettingsBadgeColors.Orange),
@@ -354,8 +357,26 @@ private fun SettingsMainHomePage(
     onNavigate: (SettingsRoute) -> Unit,
 ) {
     val context = LocalContext.current
+    var showAboutDialog by remember { mutableStateOf(false) }
     val versionName = remember {
         runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull().orEmpty().ifBlank { "1.0" }
+    }
+    if (showAboutDialog) {
+        AlertDialog(
+            onDismissRequest = { showAboutDialog = false },
+            title = { Text("حول تطبيق الهاتف", fontWeight = FontWeight.Bold) },
+            text = {
+                Text(
+                    "الهاتف • الإصدار $versionName\n\n" +
+                        "تطبيق اتصال وإدارة مكالمات عربي متكامل يعمل محلياً بالكامل على جهازك لحماية خصوصيتك.\n\n" +
+                        "جميع المزايا والأدوات والتخصيصات مفعّلة بالكامل ومجانية تماماً بدون إعلانات أو اشتراكات.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { showAboutDialog = false }) { Text("حسناً") }
+            },
+        )
     }
     val q = query.trim().lowercase()
     val filtered = remember(q, searchIndex) {
@@ -411,7 +432,8 @@ private fun SettingsMainHomePage(
             }
         } else {
             item {
-                SettingsStatusSummaryCard(
+                SettingsHeroSummaryCard(
+                    versionName = versionName,
                     isDefaultDialer = isDefaultDialer,
                     isScreeningHolder = isScreeningHolder,
                     themeLabel = shortTheme,
@@ -421,24 +443,43 @@ private fun SettingsMainHomePage(
                 )
             }
             item {
-                SettingsSectionHeader("المكالمات والتخصيص")
+                SettingsSectionHeader("المكالمات وشاشة الاتصال")
                 SettingsGroupedCard {
                     SettingsNavRow(
-                        title = "المكالمات",
-                        subtitle = "طريقة الرد، الخلفيات، النغمة، السجل ولوحة الأرقام",
+                        title = "المكالمات والرد",
+                        subtitle = "الرد، النغمة والاهتزاز، السجل والضغط",
                         icon = Icons.Default.Call,
                         iconColor = SettingsBadgeColors.Green,
                         showDividerAfter = true,
                     ) { onNavigate(SettingsRoute.CALLS) }
                     SettingsNavRow(
+                        title = "سجل المكالمات ومظهره",
+                        subtitle = "تجميع المكالمات، التفاصيل، السحب والأحجام مع معاينة Vivo V25e حية",
+                        icon = Icons.Default.History,
+                        iconColor = SettingsBadgeColors.Blue,
+                        showDividerAfter = true,
+                    ) { onNavigate(SettingsRoute.RECENTS_CALLING) }
+                    SettingsNavRow(
+                        title = "لوحة الأرقام ومظهرها",
+                        subtitle = "تخصيص الأزرار والأحرف والشرائح مع معاينة Vivo V25e حية",
+                        icon = Icons.Default.Dialpad,
+                        iconColor = SettingsBadgeColors.Teal,
+                        showDividerAfter = true,
+                    ) { onNavigate(SettingsRoute.KEYPAD) }
+                    SettingsNavRow(
                         title = "شاشة المكالمة والخلفيات",
                         subtitle = "خلفية الواردة والصادرة، 11 طريقة رد، وردود الرفض",
                         icon = Icons.Default.PhoneInTalk,
                         iconColor = SettingsBadgeColors.Indigo,
-                        showDividerAfter = true,
+                        showDividerAfter = false,
                     ) { onNavigate(SettingsRoute.CALL_SCREEN) }
+                }
+            }
+            item {
+                SettingsSectionHeader("المظهر والتنظيم")
+                SettingsGroupedCard {
                     SettingsNavRow(
-                        title = "المظهر والتبويبات",
+                        title = "المظهر والتبويبات والوسوم",
                         subtitle = "السمة، الألوان، الخطوط، ترتيب التبويبات والوسوم",
                         icon = Icons.Default.Palette,
                         iconColor = SettingsBadgeColors.Purple,
@@ -447,7 +488,7 @@ private fun SettingsMainHomePage(
                 }
             }
             item {
-                SettingsSectionHeader("الحماية والتطبيقات")
+                SettingsSectionHeader("الحماية والتواصل")
                 SettingsGroupedCard {
                     SettingsNavRow(
                         title = "حظر المكالمات",
@@ -457,7 +498,7 @@ private fun SettingsMainHomePage(
                         showDividerAfter = true,
                     ) { onNavigate(SettingsRoute.CALL_BLOCKING) }
                     SettingsNavRow(
-                        title = "مكالمات من تطبيقات أخرى",
+                        title = "تطبيقات التواصل الأخرى",
                         subtitle = "اختصارات واتساب وواتساب أعمال وتيليجرام",
                         icon = Icons.Default.Apps,
                         iconColor = SettingsBadgeColors.Teal,
@@ -485,15 +526,15 @@ private fun SettingsMainHomePage(
                 }
             }
             item {
-                SettingsSectionHeader("حول التطبيق")
+                SettingsSectionHeader("معلومات التطبيق")
                 SettingsGroupedCard {
                     SettingsNavRow(
-                        title = "تطبيق الهاتف",
+                        title = "حول تطبيق الهاتف",
                         subtitle = "الإصدار $versionName • جميع المميزات مفتوحة ومجانية بالكامل",
                         icon = Icons.Default.Info,
                         iconColor = SettingsBadgeColors.Blue,
                         showDividerAfter = false,
-                        onClick = { onNavigate(SettingsRoute.SYSTEM) },
+                        onClick = { showAboutDialog = true },
                     )
                 }
             }
@@ -582,7 +623,18 @@ internal fun SettingsSwitchRow(
                 Text(subtitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            colors = SwitchDefaults.colors(
+                checkedTrackColor = settingsAccent(),
+                checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                checkedBorderColor = Color.Transparent,
+                uncheckedTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                uncheckedThumbColor = Color.White,
+                uncheckedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+            ),
+        )
     }
 }
 

@@ -17,12 +17,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -203,13 +205,21 @@ fun MessagesScreen(
             )
         }
 
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 6.dp)) {
+        val msgChipColors = FilterChipDefaults.filterChipColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            selectedContainerColor = MaterialTheme.colorScheme.primary,
+            selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+        )
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 8.dp)) {
             if (isDefaultSmsApp || smsThreads.isNotEmpty()) {
                 item {
                     FilterChip(
                         selected = mode == 3,
                         onClick = { userPickedMode = true; mode = 3 },
-                        label = { Text("صندوق الوارد (${smsThreads.size})") },
+                        label = { Text("صندوق الوارد (${smsThreads.size})", fontWeight = if (mode == 3) FontWeight.Bold else FontWeight.Medium) },
+                        shape = RoundedCornerShape(50),
+                        border = null,
+                        colors = msgChipColors,
                         modifier = Modifier.testTag("messages_tab_inbox"),
                     )
                 }
@@ -218,7 +228,10 @@ fun MessagesScreen(
                 FilterChip(
                     selected = mode == 0,
                     onClick = { userPickedMode = true; mode = 0 },
-                    label = { Text("مراسلة سريعة") },
+                    label = { Text("مراسلة سريعة", fontWeight = if (mode == 0) FontWeight.Bold else FontWeight.Medium) },
+                    shape = RoundedCornerShape(50),
+                    border = null,
+                    colors = msgChipColors,
                     modifier = Modifier.testTag("messages_tab_quick"),
                 )
             }
@@ -226,7 +239,10 @@ fun MessagesScreen(
                 FilterChip(
                     selected = mode == 1,
                     onClick = { userPickedMode = true; mode = 1 },
-                    label = { Text("إنشاء رسالة") },
+                    label = { Text("إنشاء رسالة", fontWeight = if (mode == 1) FontWeight.Bold else FontWeight.Medium) },
+                    shape = RoundedCornerShape(50),
+                    border = null,
+                    colors = msgChipColors,
                     modifier = Modifier.testTag("messages_tab_compose"),
                 )
             }
@@ -234,7 +250,10 @@ fun MessagesScreen(
                 FilterChip(
                     selected = mode == 2,
                     onClick = { userPickedMode = true; mode = 2 },
-                    label = { Text("القوالب والجماعي (${quickReplies.size})") },
+                    label = { Text("القوالب والجماعي (${quickReplies.size})", fontWeight = if (mode == 2) FontWeight.Bold else FontWeight.Medium) },
+                    shape = RoundedCornerShape(50),
+                    border = null,
+                    colors = msgChipColors,
                     modifier = Modifier.testTag("messages_tab_templates"),
                 )
             }
@@ -264,22 +283,35 @@ fun MessagesScreen(
             }
 
             0 -> {
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = { query = it },
-                    placeholder = null,
-                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = "بحث") },
-                    trailingIcon = {
-                        if (query.isNotEmpty()) {
-                            IconButton(onClick = { query = "" }) {
-                                Icon(Icons.Default.Close, contentDescription = "مسح البحث")
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                    tonalElevation = 1.dp,
+                    shadowElevation = 1.dp,
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                ) {
+                    TextField(
+                        value = query,
+                        onValueChange = { query = it },
+                        placeholder = { Text("ابحث بالاسم أو الرقم للمراسلة...") },
+                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = "بحث") },
+                        trailingIcon = {
+                            if (query.isNotEmpty()) {
+                                IconButton(onClick = { query = "" }) {
+                                    Icon(Icons.Default.Close, contentDescription = "مسح البحث")
+                                }
                             }
-                        }
-                    },
-                    singleLine = true,
-                    shape = RoundedCornerShape(cardCorner),
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
-                )
+                        },
+                        singleLine = true,
+                        colors = TextFieldDefaults.colors(
+                            focusedContainerColor = androidx.compose.ui.graphics.Color.Transparent,
+                            unfocusedContainerColor = androidx.compose.ui.graphics.Color.Transparent,
+                            focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
+                            unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
+                        ),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
 
                 if (recentNumbers.isEmpty() && visibleContacts.isEmpty()) {
                     EmptyCallsIllustration(

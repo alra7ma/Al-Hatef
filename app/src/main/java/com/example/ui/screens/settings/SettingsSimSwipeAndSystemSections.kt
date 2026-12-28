@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.Swipe
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -95,43 +96,71 @@ internal fun SettingsSimAndCallsCard(
             }
         }
 
+        Text("الأدوار والشريحة الافتراضية", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = settingsAccent())
         val simOptions = listOf(0 to "تلقائي / سؤال", 1 to settings.sim1Label.ifBlank { "الشريحة 1" }, 2 to settings.sim2Label.ifBlank { "الشريحة 2" })
 
-        Text("الشريحة المفضلة للاتصال:", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+        Text("الشريحة المفضلة للاتصال:", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             items(simOptions) { (slot, label) ->
+                val sel = settings.defaultSim == slot
                 FilterChip(
-                    selected = settings.defaultSim == slot,
+                    selected = sel,
                     onClick = { onUpdateSettings { it.copy(defaultSim = slot) } },
-                    label = { Text(label) },
+                    label = { Text(label, fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium) },
+                    shape = RoundedCornerShape(50),
+                    border = null,
+                    colors = FilterChipDefaults.filterChipColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        selectedContainerColor = settingsAccent(),
+                        selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                    ),
                 )
             }
         }
 
-        Text("الشريحة المفضلة لإرسال الرسائل SMS:", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+        Text("الشريحة المفضلة لإرسال الرسائل:", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             items(simOptions) { (slot, label) ->
+                val sel = settings.defaultSmsSim == slot
                 FilterChip(
-                    selected = settings.defaultSmsSim == slot,
+                    selected = sel,
                     onClick = { onUpdateSettings { it.copy(defaultSmsSim = slot) } },
-                    label = { Text(label) },
+                    label = { Text(label, fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium) },
+                    shape = RoundedCornerShape(50),
+                    border = null,
+                    colors = FilterChipDefaults.filterChipColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        selectedContainerColor = settingsAccent(),
+                        selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                    ),
                 )
             }
         }
 
-        Text("مكان أزرار الشرائح في لوحة الأرقام:", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+        Text("مكان أزرار الشرائح في لوحة الأرقام:", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("RIGHT" to "يمين", "CENTER" to "وسط", "LEFT" to "يسار").forEach { (key, label) ->
+                val sel = settings.simButtonsAlign == key
                 FilterChip(
-                    selected = settings.simButtonsAlign == key,
+                    selected = sel,
                     onClick = { onUpdateSettings { it.copy(simButtonsAlign = key) } },
-                    label = { Text(label) },
+                    label = { Text(label, fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium) },
+                    shape = RoundedCornerShape(50),
+                    border = null,
+                    colors = FilterChipDefaults.filterChipColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        selectedContainerColor = settingsAccent(),
+                        selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                    ),
                 )
             }
         }
         SettingsSwitchRow("تبديل ترتيب الشريحة 1 والشريحة 2", settings.simButtonsSwapped) { v ->
             onUpdateSettings { it.copy(simButtonsSwapped = v) }
         }
+
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+        Text("تخصيص الألوان والأيقونات والأسماء", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = settingsAccent())
 
         SimStylePicker(
             title = "لون وأيقونة الشريحة 1 (${settings.sim1Label})",
@@ -174,6 +203,9 @@ internal fun SettingsSimAndCallsCard(
             shape = RoundedCornerShape(16.dp),
             modifier = Modifier.fillMaxWidth(),
         )
+
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+        Text("التأكيد ومؤقتات الاتصال", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = settingsAccent())
 
         SettingsSwitchRow("تأكيد قبل إجراء أي مكالمة", settings.confirmBeforeCall) { v ->
             onUpdateSettings { it.copy(confirmBeforeCall = v) }
@@ -225,11 +257,20 @@ private fun SimStylePicker(
         }
         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             items(SIM_ICON_OPTIONS) { opt ->
+                val sel = selectedIconName == opt.key
                 FilterChip(
-                    selected = selectedIconName == opt.key,
+                    selected = sel,
                     onClick = { onIconPick(opt.key) },
                     leadingIcon = { Icon(opt.icon, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                    label = { Text(opt.labelAr) },
+                    label = { Text(opt.labelAr, fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium) },
+                    shape = RoundedCornerShape(50),
+                    border = null,
+                    colors = FilterChipDefaults.filterChipColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        selectedContainerColor = settingsAccent(),
+                        selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                        selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary,
+                    ),
                 )
             }
         }
@@ -254,23 +295,40 @@ internal fun SettingsSwipeCard(
         onExpandedChange = onExpandedChange,
         showHeader = showHeader,
     ) {
-        Text("عند السحب لليمين (بداية السطر):", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+        Text("إجراءات السحب", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = settingsAccent())
+        Text("عند السحب لليمين (بداية السطر):", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             items(SwipeAction.entries) { action ->
+                val sel = settings.swipeRightAction == action
                 FilterChip(
-                    selected = settings.swipeRightAction == action,
+                    selected = sel,
                     onClick = { onUpdateSettings { it.copy(swipeRightAction = action) } },
-                    label = { Text(action.labelAr) },
+                    label = { Text(action.labelAr, fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium) },
+                    shape = RoundedCornerShape(50),
+                    border = null,
+                    colors = FilterChipDefaults.filterChipColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        selectedContainerColor = settingsAccent(),
+                        selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                    ),
                 )
             }
         }
-        Text("عند السحب لليسار (نهاية السطر):", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+        Text("عند السحب لليسار (نهاية السطر):", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             items(SwipeAction.entries) { action ->
+                val sel = settings.swipeLeftAction == action
                 FilterChip(
-                    selected = settings.swipeLeftAction == action,
+                    selected = sel,
                     onClick = { onUpdateSettings { it.copy(swipeLeftAction = action) } },
-                    label = { Text(action.labelAr) },
+                    label = { Text(action.labelAr, fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium) },
+                    shape = RoundedCornerShape(50),
+                    border = null,
+                    colors = FilterChipDefaults.filterChipColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        selectedContainerColor = settingsAccent(),
+                        selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                    ),
                 )
             }
         }
@@ -280,6 +338,8 @@ internal fun SettingsSwipeCard(
         ) {
             Text("إيقاف السحب نهائياً")
         }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+        Text("التجميع ووضع الصلاة", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = settingsAccent())
         SettingsSwitchRow("تجميع المكالمات المتكررة في نفس اليوم", settings.groupCallLog) { v ->
             onUpdateSettings { it.copy(groupCallLog = v) }
         }
@@ -291,13 +351,21 @@ internal fun SettingsSwipeCard(
             onUpdateSettings { it.copy(prayerModeOnHashLongPress = v) }
         }
         if (settings.prayerModeOnHashLongPress) {
-            Text("مدة وضع الصلاة:", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+            Text("مدة وضع الصلاة:", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 items(listOf(0 to "اسأل كل مرة", 15 to "15 د", 20 to "20 د", 30 to "30 د", 45 to "45 د", 60 to "60 د", 90 to "90 د")) { (mins, label) ->
+                    val sel = settings.prayerModeDurationMin == mins
                     FilterChip(
-                        selected = settings.prayerModeDurationMin == mins,
+                        selected = sel,
                         onClick = { onUpdateSettings { it.copy(prayerModeDurationMin = mins) } },
-                        label = { Text(label) },
+                        label = { Text(label, fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium) },
+                        shape = RoundedCornerShape(50),
+                        border = null,
+                        colors = FilterChipDefaults.filterChipColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            selectedContainerColor = settingsAccent(),
+                            selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                        ),
                     )
                 }
             }
@@ -338,27 +406,51 @@ internal fun SettingsAppearanceCard(
         if (!isFloatingShowing) {
             LiveContactsPreview(settings)
         }
-        Text("العرض في تبويب الأسماء:", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+        Text("المعاينة وطريقة العرض", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = settingsAccent())
+        Text("العرض في تبويب الأسماء:", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(
                 selected = !settings.contactsShowNumber,
                 onClick = { onUpdateSettings { it.copy(contactsShowNumber = false) } },
-                label = { Text("الاسم فقط") },
+                label = { Text("الاسم فقط", fontWeight = if (!settings.contactsShowNumber) FontWeight.Bold else FontWeight.Medium) },
+                shape = RoundedCornerShape(50),
+                border = null,
+                colors = FilterChipDefaults.filterChipColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    selectedContainerColor = settingsAccent(),
+                    selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                ),
             )
             FilterChip(
                 selected = settings.contactsShowNumber,
                 onClick = { onUpdateSettings { it.copy(contactsShowNumber = true) } },
-                label = { Text("الاسم والرقم معاً") },
+                label = { Text("الاسم والرقم معاً", fontWeight = if (settings.contactsShowNumber) FontWeight.Bold else FontWeight.Medium) },
+                shape = RoundedCornerShape(50),
+                border = null,
+                colors = FilterChipDefaults.filterChipColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    selectedContainerColor = settingsAccent(),
+                    selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                ),
             )
         }
 
-        Text("السمة اللونية:", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+        Text("السمة اللونية والأحجام", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = settingsAccent())
         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             items(AppThemeMode.entries) { mode ->
+                val sel = settings.themeMode == mode
                 FilterChip(
-                    selected = settings.themeMode == mode,
+                    selected = sel,
                     onClick = { onUpdateSettings { it.copy(themeMode = mode) } },
-                    label = { Text(mode.labelAr) },
+                    label = { Text(mode.labelAr, fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium) },
+                    shape = RoundedCornerShape(50),
+                    border = null,
+                    colors = FilterChipDefaults.filterChipColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        selectedContainerColor = settingsAccent(),
+                        selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                    ),
                 )
             }
         }
@@ -382,6 +474,9 @@ internal fun SettingsAppearanceCard(
         SettingsIntSliderRow("استدارة البطاقات ومربعات البحث", settings.cardCornerRadiusDp, 8..28, "dp") { v ->
             onUpdateSettings { it.copy(cardCornerRadiusDp = v) }
         }
+
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+        Text("أوضاع القراءة والراحة", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = settingsAccent())
         SettingsSwitchRow("إظهار الصور الرمزية", settings.showAvatars) { v ->
             onUpdateSettings { it.copy(showAvatars = v) }
         }

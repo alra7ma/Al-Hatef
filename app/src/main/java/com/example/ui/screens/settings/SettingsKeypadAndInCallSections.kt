@@ -100,11 +100,18 @@ internal fun SettingsKeypadCustomizerCard(
         Text("الحروف تحت الأرقام", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = settingsAccent())
         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             items(KeypadLettersMode.entries) { mode ->
+                val sel = settings.keypadLettersMode == mode
                 FilterChip(
-                    selected = settings.keypadLettersMode == mode,
+                    selected = sel,
                     onClick = { onUpdateSettings { it.copy(keypadLettersMode = mode) } },
-                    label = { Text(mode.labelAr) },
+                    label = { Text(mode.labelAr, fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium) },
                     shape = RoundedCornerShape(50),
+                    border = null,
+                    colors = FilterChipDefaults.filterChipColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        selectedContainerColor = settingsAccent(),
+                        selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                    ),
                 )
             }
         }
@@ -112,11 +119,18 @@ internal fun SettingsKeypadCustomizerCard(
         Text("شكل أزرار الأرقام", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = settingsAccent())
         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             items(KeypadStyle.entries) { st ->
+                val sel = settings.keypadStyle == st
                 FilterChip(
-                    selected = settings.keypadStyle == st,
+                    selected = sel,
                     onClick = { onUpdateSettings { it.copy(keypadStyle = st) } },
-                    label = { Text(st.labelAr) },
+                    label = { Text(st.labelAr, fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium) },
                     shape = RoundedCornerShape(50),
+                    border = null,
+                    colors = FilterChipDefaults.filterChipColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        selectedContainerColor = settingsAccent(),
+                        selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                    ),
                 )
             }
         }
@@ -175,8 +189,30 @@ internal fun SettingsKeypadCustomizerCard(
         }
         if (settings.oneHandedMode) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(selected = settings.oneHandedRight, onClick = { onUpdateSettings { it.copy(oneHandedRight = true) } }, label = { Text("يمين") })
-                FilterChip(selected = !settings.oneHandedRight, onClick = { onUpdateSettings { it.copy(oneHandedRight = false) } }, label = { Text("يسار") })
+                FilterChip(
+                    selected = settings.oneHandedRight,
+                    onClick = { onUpdateSettings { it.copy(oneHandedRight = true) } },
+                    label = { Text("يمين", fontWeight = if (settings.oneHandedRight) FontWeight.Bold else FontWeight.Medium) },
+                    shape = RoundedCornerShape(50),
+                    border = null,
+                    colors = FilterChipDefaults.filterChipColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        selectedContainerColor = settingsAccent(),
+                        selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                    ),
+                )
+                FilterChip(
+                    selected = !settings.oneHandedRight,
+                    onClick = { onUpdateSettings { it.copy(oneHandedRight = false) } },
+                    label = { Text("يسار", fontWeight = if (!settings.oneHandedRight) FontWeight.Bold else FontWeight.Medium) },
+                    shape = RoundedCornerShape(50),
+                    border = null,
+                    colors = FilterChipDefaults.filterChipColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        selectedContainerColor = settingsAccent(),
+                        selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                    ),
+                )
             }
         }
         SettingsSwitchRow("تحويل الأرقام العربية الشرقية تلقائياً", settings.convertEasternDigits) { v ->
@@ -230,11 +266,18 @@ internal fun SettingsInCallCustomizerCard(
         Text("نمط الخلفية الافتراضية", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = settingsAccent())
         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             items(bgOptions) { (key, label) ->
+                val sel = settings.inCallBgStyle == key
                 FilterChip(
-                    selected = settings.inCallBgStyle == key,
+                    selected = sel,
                     onClick = { onUpdateSettings { it.copy(inCallBgStyle = key) } },
-                    label = { Text(label) },
+                    label = { Text(label, fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium) },
                     shape = RoundedCornerShape(50),
+                    border = null,
+                    colors = FilterChipDefaults.filterChipColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        selectedContainerColor = settingsAccent(),
+                        selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                    ),
                 )
             }
         }

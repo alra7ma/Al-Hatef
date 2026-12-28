@@ -42,13 +42,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.model.AppSettings
-import com.example.data.model.KeypadLettersMode
-import com.example.data.model.KeypadStyle
-import com.example.ui.components.simColorFor
-import com.example.ui.components.simIconFor
-import com.example.ui.screens.KEYPAD_ROWS
 import com.example.ui.theme.CallMissedRed
-import com.example.ui.theme.SalmonDeep
 import com.example.ui.theme.SalmonPrimary
 
 @Composable
@@ -172,108 +166,12 @@ fun LiveKeypadPreview(
     scale: Float = 1f,
     showLabel: Boolean = true,
 ) {
-    val s = scale.coerceIn(0.5f, 1.7f)
-    val keyHeight = ((settings.keypadButtonHeightDp * 0.44f).coerceIn(22f, 40f) * s).dp
-    val rowGap = ((settings.keypadRowSpacingDp * 0.42f).coerceIn(2f, 10f) * s).dp
-    val digitSp = ((settings.keypadDigitSizeSp * 0.48f).coerceIn(9f, 18f) * s).sp
-    val letterSp = ((settings.keypadLetterSizeSp * 0.62f).coerceIn(5f, 9f) * s).sp
-    val cornerDp = ((settings.keypadCornerRadiusDp * 0.55f).coerceIn(4f, 22f) * s).dp
-    val keyShape = when (settings.keypadStyle) {
-        KeypadStyle.MINIMAL -> RoundedCornerShape((8f * s).dp)
-        else -> RoundedCornerShape(cornerDp)
-    }
-    val keyBg = if (settings.keypadStyle == KeypadStyle.MINIMAL) Color.Transparent
-    else MaterialTheme.colorScheme.surfaceContainerHigh
-
-    val simAlign = when (settings.simButtonsAlign) {
-        "RIGHT" -> Arrangement.Start
-        "LEFT" -> Arrangement.End
-        else -> Arrangement.Center
-    }
-    val simOrder = if (settings.simButtonsSwapped) listOf(2, 1) else listOf(1, 2)
-
-    MiniPhoneFrame(
-        label = "معاينة حية للوحة الأرقام",
-        screenColor = MaterialTheme.colorScheme.surface,
-        scale = s,
+    VivoV25eKeypadPreview(
+        settings = settings,
+        scale = scale,
+        interactive = false,
         showLabel = showLabel,
-        isDarkScreen = false,
-    ) {
-        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-            Text(
-                text = "01022360003",
-                fontSize = ((settings.dialNumberSizeSp * 0.42f).coerceIn(10f, 19f) * s).sp,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-            )
-        }
-        Spacer(Modifier.height((6f * s).dp))
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(bottom = (6f * s).dp),
-            horizontalArrangement = simAlign,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            simOrder.forEachIndexed { idx, slot ->
-                if (idx > 0) Spacer(Modifier.width((6f * s).dp))
-                val c = simColorFor(if (slot == 1) settings.sim1ColorHex else settings.sim2ColorHex, slot)
-                val ic = simIconFor(if (slot == 1) settings.sim1IconName else settings.sim2IconName)
-                Surface(shape = CircleShape, color = c.copy(alpha = 0.16f)) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = (6f * s).dp, vertical = (2f * s).dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy((2f * s).dp),
-                    ) {
-                        Icon(ic, contentDescription = null, tint = c, modifier = Modifier.size((10f * s).dp))
-                        Text(
-                            if (slot == 1) settings.sim1Label.take(6) else settings.sim2Label.take(6),
-                            fontSize = (7f * s).sp,
-                            color = c,
-                        )
-                    }
-                }
-            }
-        }
-        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-            Column(verticalArrangement = Arrangement.spacedBy(rowGap), modifier = Modifier.fillMaxWidth()) {
-                KEYPAD_ROWS.forEach { row ->
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy((5f * s).dp)) {
-                        row.forEach { key ->
-                            val sub = when {
-                                key.digit == '0' -> "+"
-                                settings.keypadLettersMode == KeypadLettersMode.NONE -> ""
-                                settings.keypadLettersMode == KeypadLettersMode.ARABIC -> key.lettersAr
-                                settings.keypadLettersMode == KeypadLettersMode.ENGLISH -> key.lettersEn
-                                else -> if (key.lettersAr.isNotBlank()) key.lettersEn else ""
-                            }
-                            Box(
-                                modifier = Modifier.weight(1f).height(keyHeight).clip(keyShape).background(keyBg),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text(key.digit.toString(), fontSize = digitSp, fontWeight = FontWeight.SemiBold, lineHeight = digitSp)
-                                    if (sub.isNotEmpty() && key.digit != '1') {
-                                        Text(sub, fontSize = letterSp, maxLines = 1, lineHeight = letterSp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        Spacer(Modifier.height((6f * s).dp))
-        Box(
-            modifier = Modifier
-                .fillMaxWidth(settings.callButtonWidthPercent.coerceIn(0.32f, 0.90f))
-                .height(((settings.callButtonHeightDp * 0.42f).coerceIn(22f, 34f) * s).dp)
-                .clip(CircleShape)
-                .background(Brush.horizontalGradient(listOf(SalmonPrimary, SalmonDeep))),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(Icons.Default.Call, contentDescription = null, tint = Color.White, modifier = Modifier.size((13f * s).dp))
-        }
-    }
+    )
 }
 
 @Composable

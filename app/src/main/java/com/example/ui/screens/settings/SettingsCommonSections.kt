@@ -109,6 +109,74 @@ internal fun SettingsExpandableSectionCard(
 }
 
 @Composable
+internal fun SettingsHeroSummaryCard(
+    versionName: String,
+    isDefaultDialer: Boolean,
+    isScreeningHolder: Boolean,
+    themeLabel: String,
+    onOpenSystem: () -> Unit,
+    onOpenBlocking: () -> Unit,
+    onOpenAppearance: () -> Unit,
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
+        shape = RoundedCornerShape(24.dp),
+        color = settingsCardBg(),
+        tonalElevation = 2.dp,
+        shadowElevation = 2.dp,
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                SettingsIconBadge(
+                    icon = Icons.Default.PhoneAndroid,
+                    color = settingsAccent(),
+                )
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = "الهاتف",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = "حالة التشغيل والتخصيص السريع",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.75f),
+                ) {
+                    Text(
+                        text = "v$versionName",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                    )
+                }
+            }
+            SettingsStatusSummaryCard(
+                isDefaultDialer = isDefaultDialer,
+                isScreeningHolder = isScreeningHolder,
+                themeLabel = themeLabel,
+                onOpenSystem = onOpenSystem,
+                onOpenBlocking = onOpenBlocking,
+                onOpenAppearance = onOpenAppearance,
+            )
+        }
+    }
+}
+
+@Composable
 internal fun SettingsStatusSummaryCard(
     isDefaultDialer: Boolean,
     isScreeningHolder: Boolean,
@@ -157,22 +225,21 @@ private fun StatusPillCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val bg = if (active) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f) else settingsCardBg()
+    val bg = if (active) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.7f)
     val tint = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(16.dp),
         color = bg,
-        tonalElevation = 1.dp,
-        modifier = modifier.heightIn(min = 68.dp),
+        modifier = modifier.heightIn(min = 64.dp),
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(16.dp))
+                Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(15.dp))
                 Spacer(Modifier.width(4.dp))
                 Text(
                     text = label,

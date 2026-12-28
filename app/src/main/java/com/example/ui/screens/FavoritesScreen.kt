@@ -151,7 +151,15 @@ fun FavoritesScreen(
                     Text("المفضلة", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.ExtraBold)
                     Text("الأشخاص الأقرب والطلب السريع", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                Icon(Icons.Default.Star, contentDescription = null, tint = FavoriteGold)
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = FavoriteGold.copy(alpha = 0.16f),
+                    modifier = Modifier.size(44.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(Icons.Default.Star, contentDescription = null, tint = FavoriteGold, modifier = Modifier.size(22.dp))
+                    }
+                }
             }
         }
 
@@ -160,7 +168,8 @@ fun FavoritesScreen(
             Card(
                 onClick = onOpenEmergency,
                 shape = RoundedCornerShape(22.dp),
-                colors = CardDefaults.cardColors(containerColor = CallMissedRed.copy(alpha = 0.12f)),
+                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+                colors = CardDefaults.cardColors(containerColor = CallMissedRed.copy(alpha = 0.11f)),
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(14.dp),
