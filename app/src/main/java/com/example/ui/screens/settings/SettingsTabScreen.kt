@@ -181,6 +181,9 @@ fun SettingsTabScreen(
         ) { route ->
         when (route) {
             SettingsRoute.MAIN -> SettingsMainHomePage(
+                settings = settings,
+                isDefaultDialer = isDefaultDialer,
+                isScreeningHolder = isScreeningHolder,
                 query = searchQuery,
                 onQueryChange = { searchQuery = it },
                 searchIndex = searchIndex,
@@ -342,6 +345,9 @@ fun SettingsTabScreen(
 
 @Composable
 private fun SettingsMainHomePage(
+    settings: AppSettings,
+    isDefaultDialer: Boolean,
+    isScreeningHolder: Boolean,
     query: String,
     onQueryChange: (String) -> Unit,
     searchIndex: List<SettingsSearchEntry>,
@@ -358,13 +364,25 @@ private fun SettingsMainHomePage(
             it.title.lowercase().contains(q) || it.subtitle.lowercase().contains(q) || it.keywords.lowercase().contains(q)
         }
     }
+    val shortTheme = remember(settings.themeMode) {
+        when (settings.themeMode.name) {
+            "SALMON_LIGHT" -> "سيموني"
+            "SALMON_DARK" -> "داكن"
+            "AMOLED" -> "AMOLED"
+            "SYSTEM" -> "النظام"
+            "EMERALD" -> "زمردي"
+            "OCEAN" -> "بحري"
+            "ROYAL_GOLD" -> "ذهبي"
+            else -> "ديناميكي"
+        }
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
         contentPadding = PaddingValues(bottom = 28.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        item { SettingsPageHeader(title = "الإعدادات") }
+        item { SettingsPageHeader(title = "الإعدادات", subtitle = "تحكم كامل ومرتب في المكالمات والمظهر والحماية") }
         item { SettingsSearchBar(query = query, onQueryChange = onQueryChange) }
         if (q.isNotEmpty()) {
             item {
@@ -376,6 +394,7 @@ private fun SettingsMainHomePage(
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 16.dp),
                     )
                 } else {
+                    SettingsSectionHeader("نتائج البحث (${filtered.size})")
                     SettingsGroupedCard {
                         filtered.forEachIndexed { idx, entry ->
                             SettingsNavRow(
@@ -392,36 +411,85 @@ private fun SettingsMainHomePage(
             }
         } else {
             item {
+                SettingsStatusSummaryCard(
+                    isDefaultDialer = isDefaultDialer,
+                    isScreeningHolder = isScreeningHolder,
+                    themeLabel = shortTheme,
+                    onOpenSystem = { onNavigate(SettingsRoute.SYSTEM) },
+                    onOpenBlocking = { onNavigate(SettingsRoute.CALL_BLOCKING) },
+                    onOpenAppearance = { onNavigate(SettingsRoute.APPEARANCE) },
+                )
+            }
+            item {
+                SettingsSectionHeader("المكالمات والتخصيص")
                 SettingsGroupedCard {
-                    SettingsNavRow("المكالمات", icon = Icons.Default.Call, iconColor = SettingsBadgeColors.Green, showDividerAfter = true) {
-                        onNavigate(SettingsRoute.CALLS)
-                    }
-                    SettingsNavRow("المظهر", icon = Icons.Default.Palette, iconColor = SettingsBadgeColors.Indigo, showDividerAfter = true) {
-                        onNavigate(SettingsRoute.APPEARANCE)
-                    }
-                    SettingsNavRow("حظر المكالمات", icon = Icons.Default.Block, iconColor = SettingsBadgeColors.Red, showDividerAfter = true) {
-                        onNavigate(SettingsRoute.CALL_BLOCKING)
-                    }
-                    SettingsNavRow("مكالمات من تطبيقات أخرى", icon = Icons.Default.Apps, iconColor = SettingsBadgeColors.Teal, showDividerAfter = true) {
-                        onNavigate(SettingsRoute.OTHER_APPS)
-                    }
-                    SettingsNavRow("النظام", icon = Icons.Default.Settings, iconColor = SettingsBadgeColors.Slate, showDividerAfter = false) {
-                        onNavigate(SettingsRoute.SYSTEM)
-                    }
+                    SettingsNavRow(
+                        title = "المكالمات",
+                        subtitle = "طريقة الرد، الخلفيات، النغمة، السجل ولوحة الأرقام",
+                        icon = Icons.Default.Call,
+                        iconColor = SettingsBadgeColors.Green,
+                        showDividerAfter = true,
+                    ) { onNavigate(SettingsRoute.CALLS) }
+                    SettingsNavRow(
+                        title = "شاشة المكالمة والخلفيات",
+                        subtitle = "خلفية الواردة والصادرة، 11 طريقة رد، وردود الرفض",
+                        icon = Icons.Default.PhoneInTalk,
+                        iconColor = SettingsBadgeColors.Indigo,
+                        showDividerAfter = true,
+                    ) { onNavigate(SettingsRoute.CALL_SCREEN) }
+                    SettingsNavRow(
+                        title = "المظهر والتبويبات",
+                        subtitle = "السمة، الألوان، الخطوط، ترتيب التبويبات والوسوم",
+                        icon = Icons.Default.Palette,
+                        iconColor = SettingsBadgeColors.Purple,
+                        showDividerAfter = false,
+                    ) { onNavigate(SettingsRoute.APPEARANCE) }
                 }
             }
             item {
-                Text(
-                    text = "حول",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 8.dp, top = 8.dp, bottom = 2.dp),
-                )
+                SettingsSectionHeader("الحماية والتطبيقات")
+                SettingsGroupedCard {
+                    SettingsNavRow(
+                        title = "حظر المكالمات",
+                        subtitle = "قائمة الحظر، فحص الإزعاج، المخفية والدولية",
+                        icon = Icons.Default.Block,
+                        iconColor = SettingsBadgeColors.Red,
+                        showDividerAfter = true,
+                    ) { onNavigate(SettingsRoute.CALL_BLOCKING) }
+                    SettingsNavRow(
+                        title = "مكالمات من تطبيقات أخرى",
+                        subtitle = "اختصارات واتساب وواتساب أعمال وتيليجرام",
+                        icon = Icons.Default.Apps,
+                        iconColor = SettingsBadgeColors.Teal,
+                        showDividerAfter = false,
+                    ) { onNavigate(SettingsRoute.OTHER_APPS) }
+                }
+            }
+            item {
+                SettingsSectionHeader("الأدوات والنظام")
+                SettingsGroupedCard {
+                    SettingsNavRow(
+                        title = "الأدوات وشرائح SIM",
+                        subtitle = "التسجيل، مكالمة وهمية، ردود الرفض، والرسائل",
+                        icon = Icons.Default.SimCard,
+                        iconColor = SettingsBadgeColors.Amber,
+                        showDividerAfter = true,
+                    ) { onNavigate(SettingsRoute.TOOLS_SIMS) }
+                    SettingsNavRow(
+                        title = "النظام والخصوصية",
+                        subtitle = "الصلاحيات، القفل، النسخ الاحتياطي والتشخيص",
+                        icon = Icons.Default.Settings,
+                        iconColor = SettingsBadgeColors.Slate,
+                        showDividerAfter = false,
+                    ) { onNavigate(SettingsRoute.SYSTEM) }
+                }
+            }
+            item {
+                SettingsSectionHeader("حول التطبيق")
                 SettingsGroupedCard {
                     SettingsNavRow(
                         title = "تطبيق الهاتف",
-                        subtitle = "الإصدار $versionName • كل المميزات مفعّلة بالكامل.",
+                        subtitle = "الإصدار $versionName • جميع المميزات مفتوحة ومجانية بالكامل",
                         icon = Icons.Default.Info,
                         iconColor = SettingsBadgeColors.Blue,
                         showDividerAfter = false,
@@ -442,45 +510,50 @@ internal fun SettingsSectionCard(
     initiallyExpanded: Boolean = true,
     expanded: Boolean? = null,
     onExpandedChange: ((Boolean) -> Unit)? = null,
+    showHeader: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     var localExpanded by remember { mutableStateOf(initiallyExpanded) }
-    val isExpanded = expanded ?: localExpanded
+    val isExpanded = if (!showHeader) true else (expanded ?: localExpanded)
+    val canToggle = expanded == null || onExpandedChange != null
     fun toggle() {
+        if (!canToggle) return
         val next = !isExpanded
         if (onExpandedChange != null) onExpandedChange(next) else localExpanded = next
     }
-    Card(
+    Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(cornerDp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        shape = RoundedCornerShape(cornerDp.coerceIn(18.dp, 26.dp)),
+        color = settingsCardBg(),
+        tonalElevation = 1.dp,
+        shadowElevation = 1.dp,
     ) {
-        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth().clickable { toggle() },
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                if (icon != null) {
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
-                        modifier = Modifier.size(38.dp),
-                    ) {
-                        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(8.dp))
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (showHeader) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .then(if (canToggle) Modifier.clickable { toggle() } else Modifier),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    if (icon != null) {
+                        SettingsIconBadge(icon = icon, color = settingsAccent())
+                    }
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        if (!subtitle.isNullOrBlank()) {
+                            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                    if (canToggle) {
+                        Icon(
+                            if (isExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                            contentDescription = if (isExpanded) "طي القسم" else "توسيع القسم",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 }
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    if (!subtitle.isNullOrBlank()) {
-                        Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-                Icon(
-                    if (isExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                    contentDescription = if (isExpanded) "طي القسم" else "توسيع القسم",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
             }
             AnimatedVisibility(visible = isExpanded) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {

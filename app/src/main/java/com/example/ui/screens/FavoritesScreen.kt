@@ -141,13 +141,16 @@ fun FavoritesScreen(
     }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp),
+        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
-        contentPadding = PaddingValues(vertical = 10.dp),
+        contentPadding = PaddingValues(top = 10.dp, bottom = 20.dp),
     ) {
         item {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("المفضلة والطلب السريع", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                Column {
+                    Text("المفضلة", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.ExtraBold)
+                    Text("الأشخاص الأقرب والطلب السريع", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 Icon(Icons.Default.Star, contentDescription = null, tint = FavoriteGold)
             }
         }

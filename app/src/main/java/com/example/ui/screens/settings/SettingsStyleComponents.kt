@@ -88,13 +88,16 @@ internal object SettingsBadgeColors {
 
 @Composable
 internal fun settingsScreenBg(): Color =
-    if (MaterialTheme.colorScheme.background.luminance() > 0.5f) SettingsBadgeColors.ScreenBgLight
+    if (MaterialTheme.colorScheme.background.luminance() > 0.5f) MaterialTheme.colorScheme.surfaceContainerLow
     else MaterialTheme.colorScheme.background
 
 @Composable
 internal fun settingsCardBg(): Color =
-    if (MaterialTheme.colorScheme.background.luminance() > 0.5f) Color.White
-    else MaterialTheme.colorScheme.surfaceContainerLowest
+    if (MaterialTheme.colorScheme.background.luminance() > 0.5f) MaterialTheme.colorScheme.surfaceContainerLowest
+    else MaterialTheme.colorScheme.surfaceContainerLow
+
+@Composable
+internal fun settingsAccent(): Color = MaterialTheme.colorScheme.primary
 
 @Composable
 internal fun SettingsPageHeader(
@@ -124,7 +127,7 @@ internal fun SettingsPageHeader(
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
-                                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                Icons.AutoMirrored.Filled.KeyboardArrowLeft,
                                 contentDescription = "رجوع",
                                 tint = MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.size(26.dp),
@@ -200,9 +203,10 @@ internal fun SettingsGroupedCard(
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(26.dp),
+        shape = RoundedCornerShape(24.dp),
         color = settingsCardBg(),
-        shadowElevation = 2.dp,
+        tonalElevation = 1.dp,
+        shadowElevation = 1.dp,
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             content()
@@ -281,8 +285,10 @@ internal fun SettingsNavRow(
                     Text(
                         text = valueText,
                         style = MaterialTheme.typography.labelLarge,
-                        color = SettingsBadgeColors.Indigo,
+                        color = settingsAccent(),
                         fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
@@ -338,12 +344,12 @@ internal fun SettingsToggleItem(
                 checked = checked,
                 onCheckedChange = onCheckedChange,
                 colors = SwitchDefaults.colors(
-                    checkedTrackColor = SettingsBadgeColors.Indigo,
-                    checkedThumbColor = Color.White,
+                    checkedTrackColor = settingsAccent(),
+                    checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
                     checkedBorderColor = Color.Transparent,
-                    uncheckedTrackColor = if (isLight) SettingsBadgeColors.SwitchOffTrackLight else MaterialTheme.colorScheme.surfaceContainerHighest,
+                    uncheckedTrackColor = if (isLight) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.surfaceContainerHighest,
                     uncheckedThumbColor = Color.White,
-                    uncheckedBorderColor = if (isLight) SettingsBadgeColors.SwitchOffBorderLight else MaterialTheme.colorScheme.outlineVariant,
+                    uncheckedBorderColor = MaterialTheme.colorScheme.outlineVariant,
                 ),
             )
         }
@@ -393,8 +399,10 @@ internal fun <T> SettingsDropdownItem(
                     Text(
                         text = selectedLabel,
                         style = MaterialTheme.typography.labelLarge,
-                        color = SettingsBadgeColors.Indigo,
+                        color = settingsAccent(),
                         fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
                 Icon(
@@ -426,7 +434,7 @@ internal fun <T> SettingsDropdownItem(
                                 )
                                 if (isSelected) {
                                     Spacer(Modifier.width(10.dp))
-                                    Icon(Icons.Default.Check, contentDescription = null, tint = SettingsBadgeColors.Indigo, modifier = Modifier.size(18.dp))
+                                    Icon(Icons.Default.Check, contentDescription = null, tint = settingsAccent(), modifier = Modifier.size(18.dp))
                                 }
                             }
                         },

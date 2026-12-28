@@ -19,7 +19,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Message
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.AccessAlarm
 import androidx.compose.material.icons.filled.AddIcCall
@@ -29,7 +32,6 @@ import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.CallEnd
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Dialpad
-import androidx.compose.material.icons.filled.Message
 import androidx.compose.material.icons.filled.MicOff
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.People
@@ -133,7 +135,7 @@ internal fun AnswerStylePickerPage(
                                     Icon(Icons.Default.CallEnd, null, tint = Color.White, modifier = Modifier.size(13.dp))
                                 }
                                 Box(Modifier.size(22.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.24f)), contentAlignment = Alignment.Center) {
-                                    Icon(Icons.Default.Message, null, tint = Color.White, modifier = Modifier.size(12.dp))
+                                    Icon(Icons.AutoMirrored.Filled.Message, null, tint = Color.White, modifier = Modifier.size(12.dp))
                                 }
                             }
                             AnswerStyleMiniPreviewBar(settings.answerStyle, settings.answerGoldHandle, settings.answerGreenHandle)
@@ -143,23 +145,30 @@ internal fun AnswerStylePickerPage(
             }
         }
         item {
+            SettingsSectionHeader("اختر طريقة الرد (${AnswerStyle.entries.size} طريقة)")
             SettingsGroupedCard {
                 AnswerStyle.entries.forEachIndexed { idx, style ->
                     val selected = settings.answerStyle == style
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(min = 58.dp)
+                            .heightIn(min = 60.dp)
+                            .background(if (selected) settingsAccent().copy(alpha = 0.08f) else Color.Transparent)
                             .clickable { onUpdateSettings { it.copy(answerStyle = style) } }
                             .padding(horizontal = 16.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(style.labelAr, style = MaterialTheme.typography.titleMedium, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
+                            Text(
+                                style.labelAr,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                color = if (selected) settingsAccent() else MaterialTheme.colorScheme.onSurface,
+                            )
                             Text(style.subtitleAr, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         if (selected) {
-                            Icon(Icons.Default.Check, contentDescription = "مختار", tint = SettingsBadgeColors.Indigo, modifier = Modifier.size(22.dp))
+                            Icon(Icons.Default.Check, contentDescription = "مختار", tint = settingsAccent(), modifier = Modifier.size(22.dp))
                         }
                     }
                     if (idx < AnswerStyle.entries.lastIndex) SettingsRowDivider()
@@ -423,11 +432,15 @@ internal fun FakeCallPage(
     val delays = listOf(5 to "5s", 30 to "30s", 60 to "1m", 180 to "3m")
 
     Column(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp)
+            .padding(bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        SettingsPageHeader(title = "مكالمة وهمية", showBack = true, onBack = onBack)
-        Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerLowest, shadowElevation = 1.dp, modifier = Modifier.fillMaxWidth()) {
+        SettingsPageHeader(title = "مكالمة وهمية", subtitle = "جدولة مكالمة واردة وهمية كوسيلة خروج مهذبة", showBack = true, onBack = onBack)
+        Surface(shape = RoundedCornerShape(24.dp), color = settingsCardBg(), tonalElevation = 1.dp, shadowElevation = 1.dp, modifier = Modifier.fillMaxWidth()) {
             OutlinedTextField(
                 value = name,
                 onValueChange = { name = it },
@@ -442,7 +455,7 @@ internal fun FakeCallPage(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp),
             )
         }
-        Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerLowest, shadowElevation = 1.dp, modifier = Modifier.fillMaxWidth()) {
+        Surface(shape = RoundedCornerShape(24.dp), color = settingsCardBg(), tonalElevation = 1.dp, shadowElevation = 1.dp, modifier = Modifier.fillMaxWidth()) {
             OutlinedTextField(
                 value = phone,
                 onValueChange = { phone = it },
@@ -470,8 +483,8 @@ internal fun FakeCallPage(
                     colors = FilterChipDefaults.filterChipColors(
                         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                         labelColor = MaterialTheme.colorScheme.onSurface,
-                        selectedContainerColor = SettingsBadgeColors.Indigo,
-                        selectedLabelColor = Color.White,
+                        selectedContainerColor = settingsAccent(),
+                        selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
                     ),
                 )
             }
@@ -481,8 +494,8 @@ internal fun FakeCallPage(
             Button(
                 onClick = { onSchedule(name.ifBlank { "مكالمة واردة" }, phone, delaySec) },
                 shape = RoundedCornerShape(50),
-                colors = ButtonDefaults.buttonColors(containerColor = SettingsBadgeColors.Indigo, contentColor = Color.White),
-                modifier = Modifier.height(50.dp).width(140.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = settingsAccent(), contentColor = MaterialTheme.colorScheme.onPrimary),
+                modifier = Modifier.height(50.dp).width(160.dp),
             ) {
                 Text("جدولة", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             }
@@ -522,11 +535,16 @@ internal fun QuickRejectRepliesPage(
     }
 
     Column(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp)
+            .padding(bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         SettingsPageHeader(
             title = "ردود الرفض السريعة",
+            subtitle = "تظهر جاهزة عند رفض مكالمة واردة برسالة",
             showBack = true,
             onBack = onBack,
             trailingAction = {
@@ -537,17 +555,19 @@ internal fun QuickRejectRepliesPage(
                         onBack()
                     },
                     shape = RoundedCornerShape(50),
-                    colors = ButtonDefaults.buttonColors(containerColor = SettingsBadgeColors.Indigo, contentColor = Color.White),
+                    colors = ButtonDefaults.buttonColors(containerColor = settingsAccent(), contentColor = MaterialTheme.colorScheme.onPrimary),
+                    modifier = Modifier.heightIn(min = 48.dp),
                 ) {
                     Text("حفظ", fontWeight = FontWeight.Bold)
                 }
             },
         )
-        listOf(r1 to { v: String -> r1 = v }, r2 to { v: String -> r2 = v }, r3 to { v: String -> r3 = v }).forEach { (value, setter) ->
-            Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerLowest, shadowElevation = 1.dp, modifier = Modifier.fillMaxWidth()) {
+        listOf(r1 to { v: String -> r1 = v }, r2 to { v: String -> r2 = v }, r3 to { v: String -> r3 = v }).forEachIndexed { idx, (value, setter) ->
+            Surface(shape = RoundedCornerShape(24.dp), color = settingsCardBg(), tonalElevation = 1.dp, shadowElevation = 1.dp, modifier = Modifier.fillMaxWidth()) {
                 OutlinedTextField(
                     value = value,
                     onValueChange = setter,
+                    placeholder = { Text("الرسالة ${idx + 1}") },
                     singleLine = true,
                     colors = TextFieldDefaults.colors(
                         focusedContainerColor = Color.Transparent,

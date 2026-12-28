@@ -15,9 +15,12 @@ import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.automirrored.filled.Label
 import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material.icons.filled.ViewCarousel
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -65,6 +68,7 @@ internal fun SettingsTabsManagerCard(
         title = "التبويبات السفلية وصفحات المفضلة",
         subtitle = "اضغط مطولاً ثانيتين على أي تبويب بالأسفل لتحريكه فوراً. صفحات المفضلة الحالية: ${settings.favoritePagesCount} (حتى 10 من علامة +).",
         cornerDp = cornerDp,
+        icon = Icons.Default.ViewCarousel,
         expanded = expanded,
         onExpandedChange = onExpandedChange,
     ) {
@@ -152,6 +156,7 @@ internal fun SettingsTagsManagerCard(
         title = "إدارة الوسوم والتصنيفات",
         subtitle = "أضف وسوماً جديدة، أو عدّل اسم أي وسم، أو احذفه مع تحديث جهات الاتصال تلقائياً.",
         cornerDp = cornerDp,
+        icon = Icons.AutoMirrored.Filled.Label,
         expanded = expanded,
         onExpandedChange = onExpandedChange,
     ) {
@@ -165,9 +170,10 @@ internal fun SettingsTagsManagerCard(
                 onValueChange = { newTagText = it.replace(",", " ") },
                 label = { Text("اسم الوسم الجديد") },
                 singleLine = true,
+                shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.weight(1f),
             )
-            IconButton(
+            FilledTonalIconButton(
                 onClick = {
                     if (newTagText.isNotBlank()) {
                         onAddTag(newTagText)
@@ -175,7 +181,7 @@ internal fun SettingsTagsManagerCard(
                     }
                 },
             ) {
-                Icon(Icons.Default.Add, contentDescription = "إضافة وسم", tint = MaterialTheme.colorScheme.primary)
+                Icon(Icons.Default.Add, contentDescription = "إضافة وسم")
             }
         }
 

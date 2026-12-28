@@ -58,10 +58,13 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -152,15 +155,15 @@ fun ContactsScreen(
         m
     }
 
-    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp)) {
+    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         // Header
         Row(
-            modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp),
+            modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 6.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column {
-                Text(if (showArchived) "الأرشيف" else "جهات الاتصال", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                Text(if (showArchived) "الأرشيف" else "جهات الاتصال", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.ExtraBold)
                 Text("${filtered.size} جهة اتصال", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Row {
@@ -191,30 +194,51 @@ fun ContactsScreen(
             )
         }
 
-        OutlinedTextField(
-            value = query,
-            onValueChange = onQueryChange,
-            placeholder = null,
-            leadingIcon = { Icon(Icons.Default.Search, contentDescription = "بحث") },
-            trailingIcon = {
-                if (query.isNotEmpty()) {
-                    IconButton(onClick = { onQueryChange("") }) {
-                        Icon(Icons.Default.Close, contentDescription = "مسح")
-                    }
-                }
-            },
-            singleLine = true,
-            shape = RoundedCornerShape(settings.cardCornerRadiusDp.coerceIn(8, 28).dp),
+        Surface(
+            shape = RoundedCornerShape(50),
+            color = MaterialTheme.colorScheme.surfaceContainerLowest,
+            tonalElevation = 1.dp,
+            shadowElevation = 1.dp,
             modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-        )
+        ) {
+            TextField(
+                value = query,
+                onValueChange = onQueryChange,
+                placeholder = { Text("ابحث بالاسم أو الرقم أو الشركة...") },
+                leadingIcon = { Icon(Icons.Default.Search, contentDescription = "بحث") },
+                trailingIcon = {
+                    if (query.isNotEmpty()) {
+                        IconButton(onClick = { onQueryChange("") }) {
+                            Icon(Icons.Default.Close, contentDescription = "مسح")
+                        }
+                    }
+                },
+                singleLine = true,
+                colors = TextFieldDefaults.colors(
+                    focusedContainerColor = androidx.compose.ui.graphics.Color.Transparent,
+                    unfocusedContainerColor = androidx.compose.ui.graphics.Color.Transparent,
+                    focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
+                    unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
+                ),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
 
         val customTags = remember(settings.customTagsCsv) { settings.customTags() }
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 6.dp)) {
             items(customTags) { tag ->
+                val selected = selectedTag == tag
                 FilterChip(
-                    selected = selectedTag == tag,
+                    selected = selected,
                     onClick = { onTagSelect(tag) },
-                    label = { Text(tag) },
+                    label = { Text(tag, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium) },
+                    shape = RoundedCornerShape(50),
+                    border = null,
+                    colors = FilterChipDefaults.filterChipColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        selectedContainerColor = MaterialTheme.colorScheme.primary,
+                        selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                    ),
                 )
             }
             item {
@@ -222,6 +246,11 @@ fun ContactsScreen(
                     selected = false,
                     onClick = onExportVcf,
                     label = { Text("تصدير VCF") },
+                    shape = RoundedCornerShape(50),
+                    border = null,
+                    colors = FilterChipDefaults.filterChipColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    ),
                 )
             }
         }

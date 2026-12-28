@@ -47,6 +47,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -58,6 +59,8 @@ import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -206,14 +209,17 @@ fun RecentsScreen(
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp)) {
+    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         // Header
         Row(
-            modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 6.dp),
+            modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 6.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("سجل المكالمات", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            Column(modifier = Modifier.weight(1f)) {
+                Text("سجل المكالمات", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.ExtraBold)
+                Text("${logs.size} مكالمة", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             Row {
                 IconButton(onClick = onExportCsv) {
                     Icon(Icons.Default.FileDownload, contentDescription = "تصدير CSV")
@@ -243,34 +249,54 @@ fun RecentsScreen(
             )
         }
 
-        // Search (magnifying glass icon only)
-        OutlinedTextField(
-            value = query,
-            onValueChange = onQueryChange,
-            placeholder = null,
-            leadingIcon = { Icon(Icons.Default.Search, contentDescription = "بحث") },
-            trailingIcon = {
-                if (query.isNotEmpty()) {
-                    IconButton(onClick = { onQueryChange("") }) {
-                        Icon(Icons.Default.Close, contentDescription = "مسح البحث")
+        Surface(
+            shape = RoundedCornerShape(50),
+            color = MaterialTheme.colorScheme.surfaceContainerLowest,
+            tonalElevation = 1.dp,
+            shadowElevation = 1.dp,
+            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        ) {
+            TextField(
+                value = query,
+                onValueChange = onQueryChange,
+                placeholder = { Text("ابحث في السجل بالاسم أو الرقم...") },
+                leadingIcon = { Icon(Icons.Default.Search, contentDescription = "بحث") },
+                trailingIcon = {
+                    if (query.isNotEmpty()) {
+                        IconButton(onClick = { onQueryChange("") }) {
+                            Icon(Icons.Default.Close, contentDescription = "مسح البحث")
+                        }
                     }
-                }
-            },
-            singleLine = true,
-            shape = RoundedCornerShape(settings.cardCornerRadiusDp.coerceIn(8, 28).dp),
-            modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
-        )
+                },
+                singleLine = true,
+                colors = TextFieldDefaults.colors(
+                    focusedContainerColor = androidx.compose.ui.graphics.Color.Transparent,
+                    unfocusedContainerColor = androidx.compose.ui.graphics.Color.Transparent,
+                    focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
+                    unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
+                ),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
 
         // Filter Chips
         LazyRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
-            contentPadding = PaddingValues(vertical = 4.dp),
+            contentPadding = PaddingValues(vertical = 6.dp),
         ) {
             items(CallFilter.entries) { f ->
+                val selected = filter == f
                 FilterChip(
-                    selected = filter == f,
+                    selected = selected,
                     onClick = { onFilterChange(f) },
-                    label = { Text(f.labelAr) },
+                    label = { Text(f.labelAr, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium) },
+                    shape = RoundedCornerShape(50),
+                    border = null,
+                    colors = FilterChipDefaults.filterChipColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        selectedContainerColor = MaterialTheme.colorScheme.primary,
+                        selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                    ),
                 )
             }
         }

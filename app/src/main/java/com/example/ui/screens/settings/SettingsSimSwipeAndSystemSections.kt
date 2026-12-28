@@ -13,19 +13,26 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Dialpad
 import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.SimCard
 import androidx.compose.material.icons.filled.Swipe
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -62,6 +69,7 @@ internal fun SettingsSimAndCallsCard(
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
     onRequestDialerRole: () -> Unit = {},
     onRequestSmsRole: () -> Unit = {},
+    showHeader: Boolean = true,
 ) {
     SettingsSectionCard(
         title = "الشرائح والاتصال والرسائل",
@@ -70,6 +78,7 @@ internal fun SettingsSimAndCallsCard(
         icon = Icons.Default.SimCard,
         expanded = expanded,
         onExpandedChange = onExpandedChange,
+        showHeader = showHeader,
     ) {
         if (!isDefaultDialer || !isDefaultSms) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -146,6 +155,7 @@ internal fun SettingsSimAndCallsCard(
             onValueChange = { v -> onUpdateSettings { it.copy(sim1Label = v) } },
             label = { Text("اسم الشريحة 1") },
             singleLine = true,
+            shape = RoundedCornerShape(16.dp),
             modifier = Modifier.fillMaxWidth(),
         )
         OutlinedTextField(
@@ -153,6 +163,7 @@ internal fun SettingsSimAndCallsCard(
             onValueChange = { v -> onUpdateSettings { it.copy(sim2Label = v) } },
             label = { Text("اسم الشريحة 2") },
             singleLine = true,
+            shape = RoundedCornerShape(16.dp),
             modifier = Modifier.fillMaxWidth(),
         )
         OutlinedTextField(
@@ -160,6 +171,7 @@ internal fun SettingsSimAndCallsCard(
             onValueChange = { v -> onUpdateSettings { it.copy(voicemailSim1 = v) } },
             label = { Text("رقم البريد الصوتي (ضغطة مطولة على 1)") },
             singleLine = true,
+            shape = RoundedCornerShape(16.dp),
             modifier = Modifier.fillMaxWidth(),
         )
 
@@ -231,6 +243,7 @@ internal fun SettingsSwipeCard(
     expanded: Boolean? = null,
     onExpandedChange: ((Boolean) -> Unit)? = null,
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
+    showHeader: Boolean = true,
 ) {
     SettingsSectionCard(
         title = "السحب في السجل ووضع الصلاة",
@@ -239,6 +252,7 @@ internal fun SettingsSwipeCard(
         icon = Icons.Default.Swipe,
         expanded = expanded,
         onExpandedChange = onExpandedChange,
+        showHeader = showHeader,
     ) {
         Text("عند السحب لليمين (بداية السطر):", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -303,6 +317,7 @@ internal fun SettingsAppearanceCard(
     onHideFloating: () -> Unit = {},
     onRequestOverlayPerm: () -> Unit = {},
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
+    showHeader: Boolean = true,
 ) {
     SettingsSectionCard(
         title = "المظهر العام وأحجام التطبيق",
@@ -311,6 +326,7 @@ internal fun SettingsAppearanceCard(
         icon = Icons.Default.Palette,
         expanded = expanded,
         onExpandedChange = onExpandedChange,
+        showHeader = showHeader,
     ) {
         FloatingPreviewControlBar(
             hasOverlayPerm = hasOverlayPerm,
@@ -413,6 +429,7 @@ internal fun SettingsSoundSecurityBackupCard(
     onImportBackup: () -> Unit,
     onExportVcf: () -> Unit,
     onResetSettings: () -> Unit,
+    showHeader: Boolean = true,
 ) {
     var showResetConfirm by remember { mutableStateOf(false) }
 
@@ -423,7 +440,9 @@ internal fun SettingsSoundSecurityBackupCard(
         icon = Icons.Default.Security,
         expanded = expanded,
         onExpandedChange = onExpandedChange,
+        showHeader = showHeader,
     ) {
+        Text("التنبيهات والحافظة", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = settingsAccent())
         SettingsSwitchRow("نغمة ضغط الأزرار (DTMF)", settings.keypadSound) { v ->
             onUpdateSettings { it.copy(keypadSound = v) }
         }
@@ -447,16 +466,48 @@ internal fun SettingsSoundSecurityBackupCard(
             OutlinedButton(onClick = onTestTts, modifier = Modifier.weight(1f)) { Text("تجربة النطق") }
         }
 
-        val permsSummary = buildString {
-            append("الأسماء: ").append(if (hasContactsPerm) "✓" else "✗")
-            append(" • السجل: ").append(if (hasCallLogPerm) "✓" else "✗")
-            append(" • الاتصال: ").append(if (hasCallPhonePerm) "✓" else "✗")
-            append(" • الهاتف الافتراضي: ").append(if (isDefaultDialer) "✓" else "✗")
-            append(" • الرسائل الافتراضي: ").append(if (isDefaultSms) "✓" else "✗")
-            append(" • الفحص: ").append(if (isScreeningHolder) "✓" else "✗")
-            append(" • فوق التطبيقات: ").append(if (hasOverlayPerm) "✓" else "✗")
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+        Text("حالة الصلاحيات والأدوار", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = settingsAccent())
+        @OptIn(ExperimentalLayoutApi::class)
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            listOf(
+                "الأسماء" to hasContactsPerm,
+                "السجل" to hasCallLogPerm,
+                "الاتصال" to hasCallPhonePerm,
+                "الهاتف الافتراضي" to isDefaultDialer,
+                "الرسائل" to isDefaultSms,
+                "الفحص" to isScreeningHolder,
+                "فوق التطبيقات" to hasOverlayPerm,
+            ).forEach { (label, granted) ->
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = if (granted) SettingsBadgeColors.Green.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh,
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Icon(
+                            imageVector = if (granted) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
+                            contentDescription = null,
+                            tint = if (granted) SettingsBadgeColors.Green else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(14.dp),
+                        )
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = if (granted) FontWeight.Bold else FontWeight.Normal,
+                            color = if (granted) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
         }
-        Text(permsSummary, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = onRequestPerms, modifier = Modifier.weight(1f)) { Text("الصلاحيات") }
@@ -467,8 +518,11 @@ internal fun SettingsSoundSecurityBackupCard(
             OutlinedButton(onClick = onRequestScreeningRole, modifier = Modifier.weight(1f)) { Text("حماية المكالمات") }
         }
         OutlinedButton(onClick = onRequestOverlayPerm, modifier = Modifier.fillMaxWidth()) {
-            Text(if (hasOverlayPerm) "إذن الظهور فوق التطبيقات مفعل ✓" else "تفعيل إذن الظهور فوق التطبيقات")
+            Text(if (hasOverlayPerm) "إذن الظهور فوق التطبيقات مفعل" else "تفعيل إذن الظهور فوق التطبيقات")
         }
+
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+        Text("الخصوصية والنسخ الاحتياطي", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = settingsAccent())
         OutlinedButton(onClick = onOpenPrivacyVault, modifier = Modifier.fillMaxWidth()) { Text("القفل والخزينة السرية") }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = onExportBackup, modifier = Modifier.weight(1f)) { Text("نسخ شامل لكل شيء") }

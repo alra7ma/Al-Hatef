@@ -139,18 +139,24 @@ fun MessagesScreen(
         out
     }
 
-    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp)) {
+    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 6.dp),
+            modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 6.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = "الرسائل",
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.weight(1f),
-            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "الرسائل",
+                    style = MaterialTheme.typography.headlineLarge,
+                    fontWeight = FontWeight.ExtraBold,
+                )
+                Text(
+                    text = if (smsThreads.isNotEmpty()) "${smsThreads.size} محادثة" else "رسائل سريعة وقوالب جاهزة",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             val simColor = when (settings.defaultSmsSim) {
                 1 -> simColorFor(settings.sim1ColorHex, 1)
                 2 -> simColorFor(settings.sim2ColorHex, 2)

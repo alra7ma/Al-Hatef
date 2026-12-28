@@ -168,7 +168,7 @@ private fun SingleCallBgPickerSection(
                             .background(Brush.verticalGradient(colors))
                             .border(
                                 width = if (isSelected) 2.5.dp else 1.dp,
-                                color = if (isSelected) SettingsBadgeColors.Indigo else Color.White.copy(alpha = 0.25f),
+                                color = if (isSelected) settingsAccent() else Color.White.copy(alpha = 0.25f),
                                 shape = RoundedCornerShape(14.dp),
                             ),
                         contentAlignment = Alignment.Center,

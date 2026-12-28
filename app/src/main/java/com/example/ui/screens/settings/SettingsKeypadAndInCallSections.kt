@@ -11,8 +11,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PictureInPictureAlt
 import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -73,6 +76,7 @@ internal fun SettingsKeypadCustomizerCard(
     onHideFloating: () -> Unit,
     onRequestOverlayPerm: () -> Unit,
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
+    showHeader: Boolean = true,
 ) {
     SettingsSectionCard(
         title = "تخصيص لوحة الأرقام والبحث T9",
@@ -80,6 +84,7 @@ internal fun SettingsKeypadCustomizerCard(
         cornerDp = cornerDp,
         expanded = expanded,
         onExpandedChange = onExpandedChange,
+        showHeader = showHeader,
     ) {
         FloatingPreviewControlBar(
             hasOverlayPerm = hasOverlayPerm,
@@ -91,27 +96,32 @@ internal fun SettingsKeypadCustomizerCard(
         if (!isFloatingShowing) {
             LiveKeypadPreview(settings)
         }
-        Text("الحروف تحت الأرقام:", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+        Text("الحروف تحت الأرقام", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = settingsAccent())
         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             items(KeypadLettersMode.entries) { mode ->
                 FilterChip(
                     selected = settings.keypadLettersMode == mode,
                     onClick = { onUpdateSettings { it.copy(keypadLettersMode = mode) } },
                     label = { Text(mode.labelAr) },
+                    shape = RoundedCornerShape(50),
                 )
             }
         }
 
-        Text("شكل أزرار الأرقام:", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+        Text("شكل أزرار الأرقام", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = settingsAccent())
         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             items(KeypadStyle.entries) { st ->
                 FilterChip(
                     selected = settings.keypadStyle == st,
                     onClick = { onUpdateSettings { it.copy(keypadStyle = st) } },
                     label = { Text(st.labelAr) },
+                    shape = RoundedCornerShape(50),
                 )
             }
         }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+        Text("الأحجام والمسافات", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = settingsAccent())
 
         SettingsIntSliderRow("ارتفاع زر الرقم", settings.keypadButtonHeightDp, 48..92, "dp") { v ->
             onUpdateSettings { it.copy(keypadButtonHeightDp = v) }
@@ -149,6 +159,8 @@ internal fun SettingsKeypadCustomizerCard(
             valueRange = 0.32f..0.92f,
         )
 
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+        Text("خيارات العرض والراحة", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = settingsAccent())
         SettingsSwitchRow("إظهار زر النسخ بجانب الرقم", settings.keypadShowCopyButton) { v ->
             onUpdateSettings { it.copy(keypadShowCopyButton = v) }
         }
@@ -186,6 +198,7 @@ internal fun SettingsInCallCustomizerCard(
     onRequestOverlayPerm: () -> Unit,
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
     onOpenCallPreview: () -> Unit,
+    showHeader: Boolean = true,
 ) {
     val bgOptions = listOf(
         "WARM_DARK" to "سيموني ليلي",
@@ -201,6 +214,7 @@ internal fun SettingsInCallCustomizerCard(
         cornerDp = cornerDp,
         expanded = expanded,
         onExpandedChange = onExpandedChange,
+        showHeader = showHeader,
     ) {
         FloatingPreviewControlBar(
             hasOverlayPerm = hasOverlayPerm,
@@ -212,16 +226,20 @@ internal fun SettingsInCallCustomizerCard(
         if (!isFloatingShowing) {
             LiveInCallPreview(settings)
         }
-        Text("نمط خلفية المكالمة:", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+        Text("نمط الخلفية الافتراضية", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = settingsAccent())
         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             items(bgOptions) { (key, label) ->
                 FilterChip(
                     selected = settings.inCallBgStyle == key,
                     onClick = { onUpdateSettings { it.copy(inCallBgStyle = key) } },
                     label = { Text(label) },
+                    shape = RoundedCornerShape(50),
                 )
             }
         }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+        Text("الأحجام", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = settingsAccent())
 
         SettingsIntSliderRow("حجم صورة/رمز المتصل", settings.inCallAvatarSizeDp, 72..160, "dp") { v ->
             onUpdateSettings { it.copy(inCallAvatarSizeDp = v) }
@@ -239,6 +257,8 @@ internal fun SettingsInCallCustomizerCard(
             onUpdateSettings { it.copy(inCallEndButtonSizeDp = v) }
         }
 
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+        Text("الأدوات والخصوصية", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = settingsAccent())
         SettingsSwitchRow("إظهار الدولة والعلم", settings.inCallShowCountryBadge) { v ->
             onUpdateSettings { it.copy(inCallShowCountryBadge = v) }
         }
