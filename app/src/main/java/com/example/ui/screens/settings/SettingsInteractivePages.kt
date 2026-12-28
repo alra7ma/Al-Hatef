@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.People
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -144,6 +145,15 @@ internal fun AnswerStylePickerPage(
             }
         }
         item {
+            Text(
+                "كيف تطلب منك المكالمة الواردة الرد، سواء كان الهاتف مقفلاً أم لا.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+            )
+        }
+        item {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 Button(
                     onClick = onTryNow,
@@ -166,15 +176,18 @@ private fun AnswerStyleMiniPreviewBar(style: AnswerStyle, gold: Boolean, green: 
     }
     val handleIconColor = if (gold || green) Color.White else Color(0xFF10B981)
     when (style) {
-        AnswerStyle.BUTTONS, AnswerStyle.CIRCLE_BUTTONS -> Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Box(Modifier.size(34.dp).clip(CircleShape).background(Color(0xFFEF4444)), contentAlignment = Alignment.Center) {
-                Icon(Icons.Default.CallEnd, null, tint = Color.White, modifier = Modifier.size(18.dp))
-            }
-            Box(Modifier.size(34.dp).clip(CircleShape).background(Color(0xFF10B981)), contentAlignment = Alignment.Center) {
-                Icon(Icons.Default.Call, null, tint = Color.White, modifier = Modifier.size(18.dp))
+        AnswerStyle.BUTTONS, AnswerStyle.CIRCLE_BUTTONS -> {
+            val sz = if (style == AnswerStyle.CIRCLE_BUTTONS) 40.dp else 32.dp
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Box(Modifier.size(sz).clip(CircleShape).background(Color(0xFFEF4444)), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Default.CallEnd, null, tint = Color.White, modifier = Modifier.size(18.dp))
+                }
+                Box(Modifier.size(sz).clip(CircleShape).background(Color(0xFF10B981)), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Default.Call, null, tint = Color.White, modifier = Modifier.size(18.dp))
+                }
             }
         }
         AnswerStyle.BIG_BUTTONS -> Row(
@@ -188,7 +201,69 @@ private fun AnswerStyleMiniPreviewBar(style: AnswerStyle, gold: Boolean, green: 
                 Text("رد", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             }
         }
-        else -> Surface(
+        AnswerStyle.SWIPE_UP_DOWN -> Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            Text("▲", color = Color(0xFF86EFAC), fontSize = 10.sp)
+            Box(
+                modifier = Modifier.width(34.dp).height(64.dp).clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.22f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(Modifier.size(26.dp).clip(CircleShape).background(handleColor), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Default.Call, null, tint = handleIconColor, modifier = Modifier.size(14.dp))
+                }
+            }
+            Text("▼", color = Color(0xFFFCA5A5), fontSize = 10.sp)
+        }
+        AnswerStyle.DUAL_SLIDERS, AnswerStyle.DUAL_TRACKS, AnswerStyle.CENTER_TRACKS -> Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            val h = if (style == AnswerStyle.DUAL_TRACKS) 20.dp else 24.dp
+            val reverse = style == AnswerStyle.CENTER_TRACKS
+            Surface(shape = RoundedCornerShape(50), color = Color(0xFF10B981).copy(alpha = 0.35f), modifier = Modifier.fillMaxWidth().height(h)) {
+                Box(Modifier.fillMaxSize().padding(horizontal = 3.dp), contentAlignment = Alignment.CenterStart) {
+                    Box(Modifier.size(h - 6.dp).clip(CircleShape).background(Color(0xFF10B981)))
+                    Text("رد", color = Color.White, fontSize = 9.sp, modifier = Modifier.align(Alignment.Center))
+                }
+            }
+            Surface(shape = RoundedCornerShape(50), color = Color(0xFFEF4444).copy(alpha = 0.35f), modifier = Modifier.fillMaxWidth().height(h)) {
+                Box(Modifier.fillMaxSize().padding(horizontal = 3.dp), contentAlignment = if (reverse) Alignment.CenterEnd else Alignment.CenterStart) {
+                    Box(Modifier.size(h - 6.dp).clip(CircleShape).background(Color(0xFFEF4444)))
+                    Text("رفض", color = Color.White, fontSize = 9.sp, modifier = Modifier.align(Alignment.Center))
+                }
+            }
+        }
+        AnswerStyle.CIRCLE_DRAG, AnswerStyle.SIDE_SWIPE, AnswerStyle.EMPTY_CIRCLE -> {
+            val isEmpty = style == AnswerStyle.EMPTY_CIRCLE
+            val isSide = style == AnswerStyle.SIDE_SWIPE
+            Row(
+                modifier = Modifier.fillMaxWidth().height(38.dp).then(
+                    if (isSide) Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.16f)).padding(horizontal = 6.dp) else Modifier,
+                ),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Box(Modifier.size(22.dp).clip(CircleShape).background(Color(0xFFEF4444).copy(alpha = 0.38f)), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Default.CallEnd, null, tint = Color(0xFFFCA5A5), modifier = Modifier.size(12.dp))
+                }
+                Box(
+                    Modifier
+                        .size(if (isSide) 26.dp else 32.dp)
+                        .clip(CircleShape)
+                        .background(if (isEmpty) Color.Transparent else handleColor)
+                        .then(if (isEmpty) Modifier.border(2.dp, Color.White, CircleShape) else Modifier),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(Icons.Default.Call, null, tint = if (isEmpty) Color.White else handleIconColor, modifier = Modifier.size(15.dp))
+                }
+                Box(Modifier.size(22.dp).clip(CircleShape).background(Color(0xFF10B981).copy(alpha = 0.38f)), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Default.Call, null, tint = Color(0xFF86EFAC), modifier = Modifier.size(12.dp))
+                }
+            }
+        }
+        AnswerStyle.SLIDE -> Surface(
             shape = RoundedCornerShape(50),
             color = Color.White.copy(alpha = 0.25f),
             modifier = Modifier.fillMaxWidth().height(36.dp),
@@ -363,11 +438,19 @@ internal fun FakeCallPage(
         Text("الرنين بعد", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 4.dp))
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             delays.forEach { (sec, label) ->
+                val isSelected = delaySec == sec
                 FilterChip(
-                    selected = delaySec == sec,
+                    selected = isSelected,
                     onClick = { delaySec = sec },
                     label = { Text(label, fontWeight = FontWeight.Bold) },
                     shape = RoundedCornerShape(50),
+                    border = null,
+                    colors = FilterChipDefaults.filterChipColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        labelColor = MaterialTheme.colorScheme.onSurface,
+                        selectedContainerColor = SettingsBadgeColors.Indigo,
+                        selectedLabelColor = Color.White,
+                    ),
                 )
             }
         }

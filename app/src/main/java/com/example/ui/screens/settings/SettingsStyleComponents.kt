@@ -58,6 +58,7 @@ internal enum class SettingsRoute {
     RECENTS_CALLING,
     KEYPAD,
     TOOLS_SIMS,
+    CALL_RECORDINGS,
     FAKE_CALL,
     QUICK_REJECT_REPLIES,
     APPEARANCE,

@@ -80,12 +80,18 @@ internal fun AlHatefOverlays(
     pendingConfirm: Pair<String, Int>?,
     redialCountdown: Pair<String, Int>?,
     lockedContactPrompt: ContactEntry?,
+    showWhatsApp: Boolean = true,
+    showWhatsAppBiz: Boolean = true,
+    showTelegram: Boolean = true,
     onAddReminder: (String, String, String, Long) -> Unit,
 ) {
     selectedContact?.let { contact ->
         ContactDetailSheet(
             contact = contact,
             availableTags = availableTags,
+            showWhatsApp = showWhatsApp,
+            showWhatsAppBiz = showWhatsAppBiz,
+            showTelegram = showTelegram,
             onDismiss = { viewModel.openContactDetail(null) },
             onCall = { num, sim -> viewModel.requestCall(num, sim) },
             onWhatsApp = { num, biz -> viewModel.telecom.openWhatsApp(num, business = biz) },

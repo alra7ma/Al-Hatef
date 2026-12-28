@@ -1,7 +1,10 @@
 package com.example.ui.screens
 
+import android.app.Activity
 import android.content.Intent
+import android.media.RingtoneManager
 import android.net.Uri
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -28,6 +31,7 @@ import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
@@ -78,7 +82,10 @@ import com.example.ui.theme.CallMissedRed
 import com.example.ui.theme.FavoriteGold
 import com.example.ui.theme.TelegramBlue
 import com.example.ui.theme.WhatsAppGreen
+import androidx.core.net.toUri
+import com.example.data.prefs.ContactRingtoneStore
 import com.example.util.ArabicPhoneUtils
+import com.example.util.SystemSettingsHelper
 import com.example.util.VcfCsvBackupUtils
 
 @Composable
@@ -167,6 +174,9 @@ internal fun AddContactDialog(
 fun ContactDetailSheet(
     contact: ContactEntry,
     availableTags: List<String> = ArabicPhoneUtils.PRESET_TAGS,
+    showWhatsApp: Boolean = true,
+    showWhatsAppBiz: Boolean = true,
+    showTelegram: Boolean = true,
     onDismiss: () -> Unit,
     onCall: (String, Int) -> Unit,
     onWhatsApp: (String, Boolean) -> Unit,
@@ -204,6 +214,24 @@ fun ContactDetailSheet(
     var periodicDays by remember(contact.id) { mutableIntStateOf(contact.periodicDays) }
     var showQr by remember { mutableStateOf(false) }
     var showReminderDialog by remember { mutableStateOf(false) }
+    val ctx = LocalContext.current
+    var contactToneUri by remember(contact.primaryNumber) { mutableStateOf(ContactRingtoneStore.getRingtoneUri(ctx, contact.primaryNumber)) }
+    val toneTitle = remember(contactToneUri) {
+        if (contactToneUri.isBlank()) "الافتراضية" else SystemSettingsHelper.getRingtoneTitle(ctx, contactToneUri)
+    }
+    val tonePicker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
+        if (res.resultCode == Activity.RESULT_OK) {
+            val uri: Uri? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                res.data?.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI, Uri::class.java)
+            } else {
+                @Suppress("DEPRECATION")
+                res.data?.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
+            }
+            val next = uri?.toString().orEmpty()
+            ContactRingtoneStore.setRingtoneUri(ctx, contact.primaryNumber, next)
+            contactToneUri = next
+        }
+    }
 
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
@@ -240,25 +268,43 @@ fun ContactDetailSheet(
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                 DetailCircleAction(Icons.Default.Call, "اتصال", CallIncomingGreen) { onCall(contact.primaryNumber, sim) }
-                DetailBrandAction("واتساب", WhatsAppGreen, { onWhatsApp(contact.primaryNumber, false) }) {
+                if (showWhatsApp) DetailBrandAction("واتساب", WhatsAppGreen, { onWhatsApp(contact.primaryNumber, false) }) {
                     WhatsAppBrandIcon(size = 26.dp, contentDescription = "واتساب")
                 }
-                DetailBrandAction("أعمال", Color(0xFF1E7E4C), { onWhatsApp(contact.primaryNumber, true) }) {
+                if (showWhatsAppBiz) DetailBrandAction("أعمال", Color(0xFF1E7E4C), { onWhatsApp(contact.primaryNumber, true) }) {
                     WhatsAppBusinessBrandIcon(size = 26.dp, contentDescription = "واتساب للأعمال")
                 }
                 DetailCircleAction(Icons.Outlined.Sms, "رسالة", MaterialTheme.colorScheme.primary) { onSms(contact.primaryNumber) }
-                DetailBrandAction("تيليجرام", TelegramBlue, { onTelegram(contact.primaryNumber) }) {
+                if (showTelegram) DetailBrandAction("تيليجرام", TelegramBlue, { onTelegram(contact.primaryNumber) }) {
                     TelegramBrandIcon(size = 26.dp, contentDescription = "تيليجرام")
                 }
             }
 
-            OutlinedButton(
-                onClick = { showReminderDialog = true },
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Icon(Icons.Outlined.AccessAlarm, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text("جدولة تذكير بالاتصال بهذا الرقم")
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { showReminderDialog = true }, modifier = Modifier.weight(1f)) {
+                    Icon(Icons.Outlined.AccessAlarm, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("تذكير بالاتصال")
+                }
+                OutlinedButton(onClick = {
+                    val intent = Intent(RingtoneManager.ACTION_RINGTONE_PICKER).apply {
+                        putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_RINGTONE)
+                        putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
+                        putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
+                        putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, "نغمة ${contact.displayName}")
+                        if (contactToneUri.isNotBlank()) runCatching { contactToneUri.toUri() }.getOrNull()?.let { putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, it) }
+                    }
+                    runCatching { tonePicker.launch(intent) }
+                }, modifier = Modifier.weight(1f)) {
+                    Icon(Icons.Default.MusicNote, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text(toneTitle, maxLines = 1)
+                }
+            }
+            if (contactToneUri.isNotBlank()) {
+                TextButton(onClick = { ContactRingtoneStore.setRingtoneUri(ctx, contact.primaryNumber, ""); contactToneUri = "" }) {
+                    Text("إعادة نغمة الرنين للافتراضية")
+                }
             }
 
             if (contact.numbers.size > 1) {

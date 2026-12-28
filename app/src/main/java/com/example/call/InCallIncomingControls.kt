@@ -1,5 +1,11 @@
 package com.example.call
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -38,6 +44,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -73,6 +80,25 @@ internal fun InCallIncomingControls(
     val barHeight = if (settings.answerBarSize == "LARGE") 78.dp else 64.dp
     val threshold = if (settings.answerCircleMustReachBtn) 0.85f else 0.60f
     val extraPad = if (settings.answerLongerCircleDrag) 4.dp else 20.dp
+    val animateIncoming = settings.incomingCallAnimation
+    val shimmerProgress = if (animateIncoming) {
+        val transition = rememberInfiniteTransition(label = "incoming_shimmer")
+        transition.animateFloat(
+            initialValue = -0.4f,
+            targetValue = 1.4f,
+            animationSpec = infiniteRepeatable(tween(1500, easing = LinearEasing), RepeatMode.Restart),
+            label = "shimmer_offset",
+        ).value
+    } else -1f
+    val pulseAlpha = if (animateIncoming) {
+        val transition = rememberInfiniteTransition(label = "incoming_pulse")
+        transition.animateFloat(
+            initialValue = 0.25f,
+            targetValue = 0.85f,
+            animationSpec = infiniteRepeatable(tween(900, easing = LinearEasing), RepeatMode.Reverse),
+            label = "pulse_alpha",
+        ).value
+    } else 0f
 
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -108,8 +134,8 @@ internal fun InCallIncomingControls(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    AnswerRoundButton(btnSize, CallMissedRed, settings.answerHuaweiStyle, isAnswer = false, onClick = onReject)
-                    AnswerRoundButton(btnSize, CallIncomingGreen, settings.answerHuaweiStyle, isAnswer = true, onClick = onAnswer)
+                    AnswerRoundButton(btnSize, CallMissedRed, settings.answerHuaweiStyle, isAnswer = false, glowAlpha = 0f, onClick = onReject)
+                    AnswerRoundButton(btnSize, CallIncomingGreen, settings.answerHuaweiStyle, isAnswer = true, glowAlpha = pulseAlpha, onClick = onAnswer)
                 }
             }
             AnswerStyle.BIG_BUTTONS -> Row(
@@ -132,12 +158,24 @@ internal fun InCallIncomingControls(
                     onClick = onAnswer,
                     shape = RoundedCornerShape(20.dp),
                     color = CallIncomingGreen,
-                    modifier = Modifier.weight(1f).height(barHeight),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(barHeight)
+                        .then(
+                            if (pulseAlpha > 0f) {
+                                Modifier.border(3.dp, Color.White.copy(alpha = pulseAlpha * 0.85f), RoundedCornerShape(20.dp))
+                            } else Modifier,
+                        ),
                 ) {
-                    Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.Call, null, tint = Color.White)
-                        Spacer(Modifier.width(8.dp))
-                        Text("رد", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                    Box(contentAlignment = Alignment.Center) {
+                        if (shimmerProgress >= -0.4f) {
+                            TrackShimmerOverlay(shimmerProgress, RoundedCornerShape(20.dp))
+                        }
+                        Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.Call, null, tint = Color.White)
+                            Spacer(Modifier.width(8.dp))
+                            Text("رد", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                        }
                     }
                 }
             }
@@ -146,6 +184,7 @@ internal fun InCallIncomingControls(
                 handleTint = handleTint,
                 dotted = settings.answerDottedRingTrack,
                 threshold = threshold,
+                glowAlpha = pulseAlpha,
                 onAnswer = onAnswer,
                 onReject = onReject,
             )
@@ -163,6 +202,8 @@ internal fun InCallIncomingControls(
                     threshold = threshold,
                     dotted = settings.answerDottedRingTrack,
                     reverseDir = false,
+                    shimmerProgress = shimmerProgress,
+                    glowAlpha = pulseAlpha,
                     onTriggered = onAnswer,
                 )
                 SingleHorizontalSlider(
@@ -175,6 +216,8 @@ internal fun InCallIncomingControls(
                     threshold = threshold,
                     dotted = settings.answerDottedRingTrack,
                     reverseDir = settings.answerStyle == AnswerStyle.CENTER_TRACKS,
+                    shimmerProgress = -1f,
+                    glowAlpha = 0f,
                     onTriggered = onReject,
                 )
             }
@@ -185,6 +228,7 @@ internal fun InCallIncomingControls(
                 handleTint = handleTint,
                 threshold = threshold,
                 horizontalPad = extraPad,
+                glowAlpha = pulseAlpha,
                 onAnswer = onAnswer,
                 onReject = onReject,
             )
@@ -198,6 +242,8 @@ internal fun InCallIncomingControls(
                 threshold = threshold,
                 dotted = settings.answerDottedRingTrack,
                 reverseDir = false,
+                shimmerProgress = shimmerProgress,
+                glowAlpha = pulseAlpha,
                 onTriggered = onAnswer,
                 modifier = Modifier.padding(horizontal = extraPad),
             ).also {
@@ -219,23 +265,34 @@ private fun AnswerRoundButton(
     bg: Color,
     huaweiStyle: Boolean,
     isAnswer: Boolean,
+    glowAlpha: Float,
     onClick: () -> Unit,
 ) {
-    Box(
-        modifier = Modifier
-            .size(size)
-            .clip(CircleShape)
-            .background(if (huaweiStyle) Color.White.copy(alpha = 0.16f) else bg)
-            .then(if (huaweiStyle) Modifier.border(2.5.dp, bg, CircleShape) else Modifier)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            if (isAnswer) Icons.Default.Call else Icons.Default.CallEnd,
-            contentDescription = if (isAnswer) "رد" else "رفض",
-            tint = if (huaweiStyle) bg else Color.White,
-            modifier = Modifier.size(size * 0.44f),
-        )
+    Box(contentAlignment = Alignment.Center) {
+        if (glowAlpha > 0f && isAnswer) {
+            Box(
+                modifier = Modifier
+                    .size(size + 14.dp)
+                    .clip(CircleShape)
+                    .border(3.dp, bg.copy(alpha = glowAlpha), CircleShape),
+            )
+        }
+        Box(
+            modifier = Modifier
+                .size(size)
+                .clip(CircleShape)
+                .background(if (huaweiStyle) Color.White.copy(alpha = 0.16f) else bg)
+                .then(if (huaweiStyle) Modifier.border(2.5.dp, bg, CircleShape) else Modifier)
+                .clickable(onClick = onClick),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                if (isAnswer) Icons.Default.Call else Icons.Default.CallEnd,
+                contentDescription = if (isAnswer) "رد" else "رفض",
+                tint = if (huaweiStyle) bg else Color.White,
+                modifier = Modifier.size(size * 0.44f),
+            )
+        }
     }
 }
 
@@ -250,6 +307,8 @@ private fun SingleHorizontalSlider(
     threshold: Float,
     dotted: Boolean,
     reverseDir: Boolean,
+    shimmerProgress: Float,
+    glowAlpha: Float,
     onTriggered: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -269,6 +328,9 @@ private fun SingleHorizontalSlider(
             .background(trackColor),
         contentAlignment = if (reverseDir) Alignment.CenterEnd else Alignment.CenterStart,
     ) {
+        if (shimmerProgress >= -0.4f) {
+            TrackShimmerOverlay(shimmerProgress, RoundedCornerShape(50))
+        }
         Text(
             label,
             color = Color.White.copy(alpha = 0.85f),
@@ -298,7 +360,8 @@ private fun SingleHorizontalSlider(
                     )
                 }
                 .clip(CircleShape)
-                .background(handleBg),
+                .background(handleBg)
+                .then(if (glowAlpha > 0f) Modifier.border(2.5.dp, Color.White.copy(alpha = glowAlpha), CircleShape) else Modifier),
             contentAlignment = Alignment.Center,
         ) {
             if (dotted) DottedCircleOverlay()
@@ -315,6 +378,7 @@ private fun CenterBidirectionalDrag(
     handleTint: Color,
     threshold: Float,
     horizontalPad: androidx.compose.ui.unit.Dp,
+    glowAlpha: Float,
     onAnswer: () -> Unit,
     onReject: () -> Unit,
 ) {
@@ -358,7 +422,13 @@ private fun CenterBidirectionalDrag(
                 }
                 .clip(CircleShape)
                 .background(if (emptyRing) Color.Transparent else handleBg)
-                .then(if (emptyRing) Modifier.border(3.dp, Color.White, CircleShape) else Modifier),
+                .then(
+                    when {
+                        emptyRing -> Modifier.border(3.dp, Color.White, CircleShape)
+                        glowAlpha > 0f -> Modifier.border(3.dp, CallIncomingGreen.copy(alpha = glowAlpha), CircleShape)
+                        else -> Modifier
+                    },
+                ),
             contentAlignment = Alignment.Center,
         ) {
             if (dotted) DottedCircleOverlay()
@@ -373,6 +443,7 @@ private fun VerticalSwipeAnswerPad(
     handleTint: Color,
     dotted: Boolean,
     threshold: Float,
+    glowAlpha: Float,
     onAnswer: () -> Unit,
     onReject: () -> Unit,
 ) {
@@ -406,7 +477,8 @@ private fun VerticalSwipeAnswerPad(
                         )
                     }
                     .clip(CircleShape)
-                    .background(handleBg),
+                    .background(handleBg)
+                    .then(if (glowAlpha > 0f) Modifier.border(3.dp, CallIncomingGreen.copy(alpha = glowAlpha), CircleShape) else Modifier),
                 contentAlignment = Alignment.Center,
             ) {
                 if (dotted) DottedCircleOverlay()
@@ -414,6 +486,21 @@ private fun VerticalSwipeAnswerPad(
             }
         }
         Text("▼ اسحب لأسفل للرفض", color = CallMissedRed, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
+private fun TrackShimmerOverlay(progress: Float, shape: androidx.compose.ui.graphics.Shape) {
+    Canvas(modifier = Modifier.fillMaxWidth().height(78.dp).clip(shape)) {
+        val band = size.width * 0.35f
+        val startX = progress * size.width - band
+        drawRect(
+            brush = Brush.linearGradient(
+                colors = listOf(Color.Transparent, Color.White.copy(alpha = 0.28f), Color.Transparent),
+                start = Offset(startX, 0f),
+                end = Offset(startX + band, size.height),
+            ),
+        )
     }
 }
 

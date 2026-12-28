@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Forum
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PhoneInTalk
@@ -160,7 +161,8 @@ fun SettingsTabScreen(
             SettingsSearchEntry("ترتيب أزرار المكالمة", "إعادة ترتيب كتم الصوت ولوحة الأرقام والتعليق", "ترتيب أزرار شاشة المكالمة", SettingsRoute.CALL_BUTTON_ORDER, Icons.Default.PhoneInTalk, SettingsBadgeColors.Teal),
             SettingsSearchEntry("الأخيرة والاتصال", "اسم الشبكة، المدة، تجميع، التأكيد قبل الاتصال", "الأخيرة سجل مكالمات شبكة تذكير فائتة", SettingsRoute.RECENTS_CALLING, Icons.Default.History, SettingsBadgeColors.Blue),
             SettingsSearchEntry("لوحة الأرقام", "اللصق، النغمات، قوة الاهتزاز، وضع زر الاتصال", "لوحة أرقام لصق اهتزاز T9 نغمات", SettingsRoute.KEYPAD, Icons.Default.Dialpad, SettingsBadgeColors.Teal),
-            SettingsSearchEntry("الأدوات وشرائح SIM", "مكالمة وهمية، ردود الرفض، تسميات الشرائح، مسح السجل", "أدوات شريحة SIM رسائل مسح اتصال سريع", SettingsRoute.TOOLS_SIMS, Icons.Default.SimCard, SettingsBadgeColors.Slate),
+            SettingsSearchEntry("الأدوات وشرائح SIM", "التسجيل، مكالمة وهمية، ردود الرفض، تسميات الشرائح، مسح السجل", "أدوات شريحة SIM رسائل مسح اتصال سريع تسجيل", SettingsRoute.TOOLS_SIMS, Icons.Default.SimCard, SettingsBadgeColors.Slate),
+            SettingsSearchEntry("التسجيل عبر مكبر الصوت", "تسجيل المكالمات وتشغيلها وحذفها محلياً", "تسجيل صوت مكبر الصوت مكالمات", SettingsRoute.CALL_RECORDINGS, Icons.Default.Mic, SettingsBadgeColors.Red),
             SettingsSearchEntry("مكالمة وهمية", "جدولة مكالمة واردة وهمية", "وهمية مزيفة خروج جدولة", SettingsRoute.FAKE_CALL, Icons.Default.Call, SettingsBadgeColors.Orange),
             SettingsSearchEntry("ردود الرفض السريعة", "تخصيص الرسائل عند رفض المكالمة", "رفض سريعة رسائل رد", SettingsRoute.QUICK_REJECT_REPLIES, Icons.Default.Forum, SettingsBadgeColors.Blue),
             SettingsSearchEntry("المظهر", "السمة والألوان والتبويبات والوسوم", "مظهر ألوان داكن فاتح خط تبويبات وسوم", SettingsRoute.APPEARANCE, Icons.Default.Palette, SettingsBadgeColors.Indigo),
@@ -248,11 +250,15 @@ fun SettingsTabScreen(
                 onOpenQuickReject = { navigate(SettingsRoute.QUICK_REJECT_REPLIES) },
                 onOpenFakeCall = { navigate(SettingsRoute.FAKE_CALL) },
                 onOpenSpeedDial = onOpenSpeedDial,
-                onOpenNotesHub = onOpenNotesHub,
+                onOpenCallRecordings = { navigate(SettingsRoute.CALL_RECORDINGS) },
                 onClearCallLogs = onClearCallLogs,
                 onShowMessage = onShowMessage,
                 onBack = ::goBack,
                 onUpdateSettings = onUpdateSettings,
+            )
+            SettingsRoute.CALL_RECORDINGS -> CallRecordingsPage(
+                onBack = ::goBack,
+                onShowMessage = onShowMessage,
             )
             SettingsRoute.FAKE_CALL -> FakeCallPage(
                 onBack = ::goBack,

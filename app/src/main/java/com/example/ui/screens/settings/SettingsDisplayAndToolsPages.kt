@@ -257,7 +257,7 @@ internal fun ToolsAndSimsPage(
     onOpenQuickReject: () -> Unit,
     onOpenFakeCall: () -> Unit,
     onOpenSpeedDial: () -> Unit,
-    onOpenNotesHub: () -> Unit,
+    onOpenCallRecordings: () -> Unit,
     onClearCallLogs: () -> Unit,
     onShowMessage: (String) -> Unit,
     onBack: () -> Unit,
@@ -315,7 +315,7 @@ internal fun ToolsAndSimsPage(
         item { SettingsPageHeader(title = "الأدوات وشرائح SIM", showBack = true, onBack = onBack) }
         item {
             SettingsGroupedCard {
-                SettingsNavRow("التسجيل عبر مكبر الصوت", subtitle = "تدوين وملاحظات صوتية للمكالمات.", icon = Icons.Default.Mic, iconColor = SettingsBadgeColors.Red, showDividerAfter = true, onClick = onOpenNotesHub)
+                SettingsNavRow("التسجيل عبر مكبر الصوت", subtitle = "تسجيل المكالمات عبر مكبر الصوت وتشغيلها محلياً.", icon = Icons.Default.Mic, iconColor = SettingsBadgeColors.Red, showDividerAfter = true, onClick = onOpenCallRecordings)
                 SettingsNavRow("الاتصال السريع", icon = Icons.Default.Speed, iconColor = SettingsBadgeColors.Amber, showDividerAfter = true, onClick = onOpenSpeedDial)
                 SettingsNavRow("ردود الرفض السريعة", icon = Icons.Default.Quickreply, iconColor = SettingsBadgeColors.Blue, showDividerAfter = true, onClick = onOpenQuickReject)
                 SettingsToggleItem("اختيار شريحة SIM للرسائل", "إظهار زر تبديل الشريحة داخل المحادثة.", icon = Icons.Default.SimCard, iconColor = SettingsBadgeColors.Teal, checked = settings.smsShowSimPickerPerMsg, showDividerAfter = true) { v ->

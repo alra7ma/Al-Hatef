@@ -54,6 +54,7 @@ class InCallActivity : ComponentActivity(), SensorEventListener {
     @Volatile private var flipSilenceEnabled = true
     @Volatile private var autoSpeakerOnMove = false
     @Volatile private var pocketModeEnabled = false
+    @Volatile private var bubbleEnabled = true
     @Volatile private var isProximityNear = false
     @Volatile private var flipSilenced = false
     @Volatile private var weMutedRing = false
@@ -94,10 +95,11 @@ class InCallActivity : ComponentActivity(), SensorEventListener {
                     controller.hide(WindowInsetsCompat.Type.navigationBars())
                 }
             }
-            LaunchedEffect(settings.flipToSilence, settings.autoSpeakerOnMove, settings.pocketModeEnabled) {
+            LaunchedEffect(settings.flipToSilence, settings.autoSpeakerOnMove, settings.pocketModeEnabled, settings.inCallBubbleEnabled) {
                 flipSilenceEnabled = settings.flipToSilence
                 autoSpeakerOnMove = settings.autoSpeakerOnMove
                 pocketModeEnabled = settings.pocketModeEnabled
+                bubbleEnabled = settings.inCallBubbleEnabled
             }
             LaunchedEffect(settings.inCallProximityScreenOff, realCallState.callState, fakeAnswered) {
                 val active = realCallState.callState == Call.STATE_ACTIVE || fakeAnswered
@@ -107,7 +109,8 @@ class InCallActivity : ComponentActivity(), SensorEventListener {
             if (isFakeCall) {
                 LaunchedEffect(fakeAnswered, settings.customRingtoneUri, settings.strongRingVibration) {
                     if (!fakeAnswered) {
-                        startFakeRingtone(settings.customRingtoneUri)
+                        val perContact = com.example.data.prefs.ContactRingtoneStore.getRingtoneUri(this@InCallActivity, fakePhone)
+                        startFakeRingtone(perContact.ifBlank { settings.customRingtoneUri })
                         if (settings.strongRingVibration) {
                             while (!fakeAnswered) {
                                 SystemSettingsHelper.vibrateStrongRingPulse(this@InCallActivity)
@@ -274,6 +277,7 @@ class InCallActivity : ComponentActivity(), SensorEventListener {
 
     override fun onResume() {
         super.onResume()
+        InCallBubbleOverlay.hide()
         accelSensor?.let { sensorManager?.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL) }
         proximitySensor?.let { sensorManager?.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL) }
     }
@@ -282,12 +286,19 @@ class InCallActivity : ComponentActivity(), SensorEventListener {
         super.onPause()
         sensorManager?.unregisterListener(this)
         releaseProximityLock()
+        if (bubbleEnabled && CallManager.state.value.hasCall && !isFinishing) {
+            InCallBubbleOverlay.show(this)
+        }
     }
 
     override fun onDestroy() {
         stopFakeRingtone()
         releaseProximityLock()
         restoreRingMuteIfNeeded()
+        if (!CallManager.state.value.hasCall) {
+            InCallBubbleOverlay.hide()
+            SpeakerCallRecorder.stopRecording()
+        }
         super.onDestroy()
     }
 

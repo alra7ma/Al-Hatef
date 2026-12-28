@@ -483,6 +483,10 @@ internal fun AlHatefRoot(
         viewModel = viewModel, selectedContact = selectedContact,
         availableTags = settings.customTags(), defaultSmsSim = settings.defaultSmsSim,
         pendingConfirm = pendingConfirm, redialCountdown = redialCountdown,
-        lockedContactPrompt = lockedContactPrompt, onAddReminder = ::scheduleReminderSafe,
+        lockedContactPrompt = lockedContactPrompt,
+        showWhatsApp = settings.otherAppsWhatsAppEnabled,
+        showWhatsAppBiz = settings.otherAppsWhatsAppBizEnabled,
+        showTelegram = settings.otherAppsTelegramEnabled,
+        onAddReminder = ::scheduleReminderSafe,
     )
 }

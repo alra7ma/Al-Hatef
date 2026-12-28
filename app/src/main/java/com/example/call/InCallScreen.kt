@@ -1,9 +1,13 @@
 package com.example.call
 
+import android.Manifest
 import android.app.KeyguardManager
 import android.content.Intent
 import android.os.Build
 import android.telecom.Call
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -91,6 +95,7 @@ fun InCallScreen(
     val latestTorchOn by rememberUpdatedState(torchOn)
     DisposableEffect(Unit) { onDispose { if (latestTorchOn) app.telecomHelper.setTorch(false) } }
     var lastAlertMinute by remember { mutableLongStateOf(0L) }
+    val isRecording by SpeakerCallRecorder.isRecording.collectAsStateWithLifecycle()
 
     LaunchedEffect(state.callState, state.connectedAtMillis, settings.callTimerAlertMin) {
         while (state.callState == Call.STATE_ACTIVE || isPreview) {
@@ -117,6 +122,16 @@ fun InCallScreen(
     )
 
     val context = LocalContext.current
+    val recordPermLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted && !isPreview) {
+            if (!state.isSpeaker && !state.isBluetooth) CallManager.setSpeaker(true)
+            val label = state.callerName.ifBlank { state.number }.ifBlank { "مكالمة" }
+            val ok = SpeakerCallRecorder.startRecording(context, label)
+            Toast.makeText(context, if (ok) "بدأ التسجيل عبر مكبر الصوت" else "تعذر بدء التسجيل", Toast.LENGTH_SHORT).show()
+        } else if (!granted) {
+            Toast.makeText(context, "يلزم منح صلاحية الميكروفون للتسجيل", Toast.LENGTH_SHORT).show()
+        }
+    }
     val isDeviceLocked = remember(state.hasCall, state.isIncoming) {
         runCatching { context.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true }.getOrDefault(false)
     }
@@ -387,6 +402,20 @@ fun InCallScreen(
                     showCalc = showCalc,
                     showScript = showScript,
                     torchOn = torchOn,
+                    isRecording = isRecording,
+                    onToggleRecord = {
+                        if (isPreview) return@InCallActiveControls
+                        if (isRecording) {
+                            val saved = SpeakerCallRecorder.stopRecording()
+                            Toast.makeText(context, if (saved != null) "تم حفظ التسجيل" else "تم إيقاف التسجيل", Toast.LENGTH_SHORT).show()
+                        } else if (SpeakerCallRecorder.hasRecordPermission(context)) {
+                            if (!state.isSpeaker && !state.isBluetooth) CallManager.setSpeaker(true)
+                            val ok = SpeakerCallRecorder.startRecording(context, displayTitle)
+                            Toast.makeText(context, if (ok) "بدأ التسجيل عبر مكبر الصوت" else "تعذر بدء التسجيل", Toast.LENGTH_SHORT).show()
+                        } else {
+                            recordPermLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                        }
+                    },
                     onTogglePanel = { panel ->
                         val next = when (panel) {
                             "dtmf" -> !showDtmf

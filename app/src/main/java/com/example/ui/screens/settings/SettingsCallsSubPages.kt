@@ -87,22 +87,22 @@ internal fun CallsHubPage(
         item { SettingsPageHeader(title = "المكالمات", showBack = true, onBack = onBack) }
         item {
             SettingsGroupedCard {
-                SettingsNavRow("الرد", icon = Icons.Default.Call, iconColor = SettingsBadgeColors.Green, showDividerAfter = true) {
+                SettingsNavRow("الرد", subtitle = "نمط الرد، الأزرار، القلب للكتم، وضع الجيب", icon = Icons.Default.Call, iconColor = SettingsBadgeColors.Green, showDividerAfter = true) {
                     onNavigate(SettingsRoute.ANSWERING)
                 }
-                SettingsNavRow("النغمة والاهتزاز", icon = Icons.Default.NotificationsActive, iconColor = SettingsBadgeColors.Amber, showDividerAfter = true) {
+                SettingsNavRow("النغمة والاهتزاز", subtitle = "النغمة، الاهتزاز القوي، الوميض، نطق الاسم", icon = Icons.Default.NotificationsActive, iconColor = SettingsBadgeColors.Amber, showDividerAfter = true) {
                     onNavigate(SettingsRoute.RINGTONE_VIBRATION)
                 }
-                SettingsNavRow("شاشة المكالمة", icon = Icons.Default.PhoneInTalk, iconColor = SettingsBadgeColors.Indigo, showDividerAfter = true) {
+                SettingsNavRow("شاشة المكالمة", subtitle = "صورة المتصل، ترتيب الأزرار، الفقاعة العائمة", icon = Icons.Default.PhoneInTalk, iconColor = SettingsBadgeColors.Indigo, showDividerAfter = true) {
                     onNavigate(SettingsRoute.CALL_SCREEN)
                 }
-                SettingsNavRow("الأخيرة والاتصال", icon = Icons.Default.History, iconColor = SettingsBadgeColors.Blue, showDividerAfter = true) {
+                SettingsNavRow("الأخيرة والاتصال", subtitle = "عرض السجل، التجميع، التأكيد، التذكيرات", icon = Icons.Default.History, iconColor = SettingsBadgeColors.Blue, showDividerAfter = true) {
                     onNavigate(SettingsRoute.RECENTS_CALLING)
                 }
-                SettingsNavRow("لوحة الأرقام", icon = Icons.Default.Dialpad, iconColor = SettingsBadgeColors.Teal, showDividerAfter = true) {
+                SettingsNavRow("لوحة الأرقام", subtitle = "اللصق، النغمات، الاهتزاز، زر الاتصال", icon = Icons.Default.Dialpad, iconColor = SettingsBadgeColors.Teal, showDividerAfter = true) {
                     onNavigate(SettingsRoute.KEYPAD)
                 }
-                SettingsNavRow("الأدوات وشرائح SIM", icon = Icons.Default.SimCard, iconColor = SettingsBadgeColors.Slate, showDividerAfter = false) {
+                SettingsNavRow("الأدوات وشرائح SIM", subtitle = "التسجيل، المكالمة الوهمية، الرسائل، الشرائح", icon = Icons.Default.SimCard, iconColor = SettingsBadgeColors.Slate, showDividerAfter = false) {
                     onNavigate(SettingsRoute.TOOLS_SIMS)
                 }
             }
@@ -231,13 +231,16 @@ internal fun RingtoneVibrationPage(
                 TextButton(onClick = {
                     showWriteSettingsDialog = false
                     SystemSettingsHelper.openWriteSettings(context)
-                }) { Text("متابعة") }
+                }) { Text("فتح الإعدادات") }
             },
             dismissButton = {
-                TextButton(onClick = {
-                    showWriteSettingsDialog = false
-                    openRingtonePicker()
-                }) { Text("اختيار للتطبيق فقط") }
+                Row {
+                    TextButton(onClick = { showWriteSettingsDialog = false }) { Text("إلغاء") }
+                    TextButton(onClick = {
+                        showWriteSettingsDialog = false
+                        openRingtonePicker()
+                    }) { Text("للتطبيق فقط") }
+                }
             },
         )
     }
@@ -253,22 +256,23 @@ internal fun RingtoneVibrationPage(
                 if (!settings.hideVibrationTip) {
                     SettingsTipCard(
                         title = "نصيحة: اهتزاز رنين أقوى",
-                        body = "يمكنك تشغيل خيار «اهتزاز قوي» بالأسفل لنبضات أوضح في الأماكن المزدحمة.",
+                        body = "فعّل الاهتزاز القوي أدناه لتشعر بالمكالمة الواردة أكثر.",
                         onDismiss = { onUpdateSettings { it.copy(hideVibrationTip = true) } },
                     )
                 }
-                SettingsToggleItem("اهتزاز قوي", "نبضات اهتزاز أقوى عند رنين المكالمة الواردة.", icon = Icons.Default.Vibration, iconColor = SettingsBadgeColors.Purple, checked = settings.strongRingVibration, showDividerAfter = true) { v ->
+                SettingsToggleItem("اهتزاز قوي", "نبضات اهتزاز أقوى عند رنين المكالمة الواردة.", icon = Icons.Default.Vibration, iconColor = SettingsBadgeColors.Amber, checked = settings.strongRingVibration, showDividerAfter = true) { v ->
                     onUpdateSettings { it.copy(strongRingVibration = v) }
                     if (v) SystemSettingsHelper.vibrateStrongRingPulse(context)
                 }
-                SettingsToggleItem("اهتزاز عند الرد", "نبضة خفيفة عند بدء الاتصال الفعلي.", icon = Icons.Default.Vibration, iconColor = SettingsBadgeColors.Green, checked = settings.connectVibrate, showDividerAfter = true) { v ->
+                SettingsToggleItem("اهتزاز عند الرد", "نبضة خفيفة عند بدء الاتصال الفعلي.", icon = Icons.Default.Vibration, iconColor = SettingsBadgeColors.Amber, checked = settings.connectVibrate, showDividerAfter = true) { v ->
                     onUpdateSettings { it.copy(connectVibrate = v) }
                 }
                 SettingsNavRow(
                     title = "نغمة الرنين",
+                    subtitle = "يمكن لكل جهة اتصال نغمتها الخاصة، من بطاقتها.",
                     valueText = currentTitle,
                     icon = Icons.Default.MusicNote,
-                    iconColor = SettingsBadgeColors.Blue,
+                    iconColor = SettingsBadgeColors.Red,
                     showDividerAfter = true,
                     onClick = {
                         if (!SystemSettingsHelper.canWriteSystemSettings(context)) {
@@ -281,10 +285,10 @@ internal fun RingtoneVibrationPage(
                 SettingsToggleItem("وميض عند الرنين", "ومض فلاش الكاميرا مع المكالمة الواردة.", icon = Icons.Default.FlashOn, iconColor = SettingsBadgeColors.Amber, checked = settings.flashAlertEnabled, showDividerAfter = true) { v ->
                     onUpdateSettings { it.copy(flashAlertEnabled = v) }
                 }
-                SettingsToggleItem("حركة المكالمة الواردة", "توهج وحركة نابضة حول صورة المتصل.", icon = Icons.Default.Animation, iconColor = SettingsBadgeColors.Indigo, checked = settings.incomingCallAnimation, showDividerAfter = true) { v ->
+                SettingsToggleItem("حركة المكالمة الواردة", "يتوهج زر الرد ويلمع شريط السحب أثناء رنين المكالمة", icon = Icons.Default.Animation, iconColor = SettingsBadgeColors.Green, checked = settings.incomingCallAnimation, showDividerAfter = true) { v ->
                     onUpdateSettings { it.copy(incomingCallAnimation = v) }
                 }
-                SettingsToggleItem("نطق اسم المتصل", "قراءة اسم أو رقم المتصل بصوت مسموع.", icon = Icons.Default.RecordVoiceOver, iconColor = SettingsBadgeColors.Teal, checked = settings.announceCallerEnabled, showDividerAfter = false) { v ->
+                SettingsToggleItem("نطق اسم المتصل", "قراءة اسم أو رقم المتصل بصوت مسموع.", icon = Icons.Default.RecordVoiceOver, iconColor = SettingsBadgeColors.Amber, checked = settings.announceCallerEnabled, showDividerAfter = false) { v ->
                     onUpdateSettings { it.copy(announceCallerEnabled = v) }
                 }
             }
@@ -347,8 +351,9 @@ internal fun CallScreenSettingsPage(
                 SettingsToggleItem("إظهار أزرار التنقل أثناء المكالمات", icon = Icons.Default.Navigation, iconColor = SettingsBadgeColors.Blue, checked = settings.inCallShowNavButtons, showDividerAfter = true) { v ->
                     onUpdateSettings { it.copy(inCallShowNavButtons = v) }
                 }
-                SettingsToggleItem("فقاعة المكالمة فوق التطبيقات", icon = Icons.Default.PictureInPictureAlt, iconColor = SettingsBadgeColors.Indigo, checked = settings.inCallBubbleEnabled, showDividerAfter = true) { v ->
+                SettingsToggleItem("فقاعة المكالمة فوق التطبيقات", "عرض مؤقت وأزرار سريعة عند مغادرة شاشة المكالمة.", icon = Icons.Default.PictureInPictureAlt, iconColor = SettingsBadgeColors.Indigo, checked = settings.inCallBubbleEnabled, showDividerAfter = true) { v ->
                     onUpdateSettings { it.copy(inCallBubbleEnabled = v) }
+                    if (v && !hasOverlayPerm) onRequestOverlayPerm()
                 }
                 SettingsToggleItem("إطفاء الشاشة عند الأذن", icon = Icons.Default.Visibility, iconColor = SettingsBadgeColors.Slate, checked = settings.inCallProximityScreenOff, showDividerAfter = true) { v ->
                     onUpdateSettings { it.copy(inCallProximityScreenOff = v) }

@@ -144,6 +144,8 @@ internal fun InCallActiveControls(
     showCalc: Boolean,
     showScript: Boolean,
     torchOn: Boolean,
+    isRecording: Boolean = false,
+    onToggleRecord: () -> Unit = {},
     onTogglePanel: (String) -> Unit,
     onToggleTorch: () -> Unit,
     onOpenContacts: () -> Unit = {},
@@ -209,24 +211,35 @@ internal fun InCallActiveControls(
                 }
             }
         }
-        if (settings.inCallShowCalcButton || settings.inCallShowScriptButton) {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (settings.inCallShowCalcButton) {
-                    FilterChip(
-                        selected = showCalc,
-                        onClick = { onTogglePanel("calc") },
-                        label = { Text("آلة حاسبة", color = Color.White) },
-                        leadingIcon = { Icon(Icons.Default.Calculate, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp)) },
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(
+                selected = isRecording,
+                onClick = onToggleRecord,
+                label = { Text(if (isRecording) "إيقاف التسجيل" else "تسجيل", color = Color.White) },
+                leadingIcon = {
+                    Icon(
+                        if (isRecording) Icons.Default.MicOff else Icons.Default.Mic,
+                        contentDescription = null,
+                        tint = if (isRecording) CallMissedRed else Color.White,
+                        modifier = Modifier.size(18.dp),
                     )
-                }
-                if (settings.inCallShowScriptButton) {
-                    FilterChip(
-                        selected = showScript,
-                        onClick = { onTogglePanel("script") },
-                        label = { Text("نص المكالمة", color = Color.White) },
-                        leadingIcon = { Icon(Icons.Default.Description, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp)) },
-                    )
-                }
+                },
+            )
+            if (settings.inCallShowCalcButton) {
+                FilterChip(
+                    selected = showCalc,
+                    onClick = { onTogglePanel("calc") },
+                    label = { Text("حاسبة", color = Color.White) },
+                    leadingIcon = { Icon(Icons.Default.Calculate, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp)) },
+                )
+            }
+            if (settings.inCallShowScriptButton) {
+                FilterChip(
+                    selected = showScript,
+                    onClick = { onTogglePanel("script") },
+                    label = { Text("نص المكالمة", color = Color.White) },
+                    leadingIcon = { Icon(Icons.Default.Description, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp)) },
+                )
             }
         }
         if (state.callCount >= 2) {

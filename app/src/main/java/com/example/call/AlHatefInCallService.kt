@@ -57,6 +57,8 @@ class AlHatefInCallService : InCallService() {
                 if (st.hasCall) {
                     if (privacyLoaded) postCallNotification(st)
                 } else {
+                    InCallBubbleOverlay.hide()
+                    SpeakerCallRecorder.stopRecording()
                     getSystemService(NotificationManager::class.java)?.cancel(NOTIFICATION_ID)
                 }
             }
@@ -173,6 +175,8 @@ class AlHatefInCallService : InCallService() {
                     }
                 }
             }
+            InCallBubbleOverlay.hide()
+            SpeakerCallRecorder.stopRecording()
             val nm = getSystemService(NotificationManager::class.java)
             nm?.cancel(NOTIFICATION_ID)
         }
