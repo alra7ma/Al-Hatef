@@ -3,57 +3,106 @@ package com.example.ui.viewmodel
 import com.example.data.local.AlHatefDao
 import com.example.data.local.ContactMetaEntity
 import com.example.data.local.LocalContactEntity
+import com.example.data.local.ReminderEntity
 import com.example.data.model.CallLogEntry
 import com.example.data.model.ContactEntry
 import com.example.data.prefs.PreferencesManager
 import com.example.util.ArabicPhoneUtils
 import com.example.util.BackupCryptoUtils
+import com.example.util.JsonBackupFullExtras
 import com.example.util.VcfCsvBackupUtils
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 internal class ViewModelBackupHelper(
     private val scope: CoroutineScope,
     private val dao: AlHatefDao,
     private val prefs: PreferencesManager,
     private val onMessage: (String) -> Unit,
+    private val onScheduleReminder: (ReminderEntity) -> Unit = {},
+    private val onCancelReminder: (Long) -> Unit = {},
+    private val isDecoyMode: () -> Boolean = { false },
 ) {
+    private fun deniedInDecoy(): Boolean {
+        if (isDecoyMode()) {
+            onMessage("غير متاح في هذا الوضع")
+            return true
+        }
+        return false
+    }
+
     fun mergeDuplicateGroup(group: List<ContactEntry>, localContacts: List<LocalContactEntity>) {
-        if (group.size < 2) return
+        if (deniedInDecoy() || group.size < 2) return
         scope.launch {
             val primary = group.first()
+            val key = ArabicPhoneUtils.digitsOnly(primary.primaryNumber).takeLast(9)
+            if (key.isEmpty()) return@launch
             val mergedNote = group.mapNotNull { it.notes.takeIf(String::isNotBlank) }.distinct().joinToString(" | ")
             val mergedEmail = group.firstOrNull { it.email.isNotBlank() }?.email.orEmpty()
             val mergedTag = group.firstOrNull { it.customTag.isNotBlank() }?.customTag.orEmpty()
             val mergedOrg = group.firstOrNull { it.organization.isNotBlank() }?.organization.orEmpty()
-            val key = ArabicPhoneUtils.digitsOnly(primary.primaryNumber).takeLast(9)
+            val mergedJob = group.firstOrNull { it.jobTitle.isNotBlank() }?.jobTitle.orEmpty()
+            val mergedAddr = group.firstOrNull { it.address.isNotBlank() }?.address.orEmpty()
+            val mergedBday = group.firstOrNull { it.birthday.isNotBlank() }?.birthday.orEmpty()
             val prev = dao.getContactMeta(key) ?: ContactMetaEntity(normalizedNumber = key)
             dao.upsertContactMeta(
                 prev.copy(
-                    notes = mergedNote,
-                    customTag = mergedTag,
-                    company = mergedOrg,
+                    notes = mergedNote.ifBlank { prev.notes },
+                    customTag = mergedTag.ifBlank { prev.customTag },
+                    company = mergedOrg.ifBlank { prev.company },
+                    jobTitle = mergedJob.ifBlank { prev.jobTitle },
+                    birthday = mergedBday.ifBlank { prev.birthday },
                     updatedAt = System.currentTimeMillis(),
                 )
             )
             group.drop(1).filter { it.isLocalOnly }.forEach { extra ->
                 dao.deleteLocalContact(-extra.id)
             }
-            if (primary.isLocalOnly && mergedEmail.isNotBlank()) {
+            if (primary.isLocalOnly) {
                 val existingLocal = localContacts.firstOrNull { it.id == -primary.id }
                 if (existingLocal != null) {
-                    dao.upsertLocalContact(existingLocal.copy(email = mergedEmail, notes = mergedNote, tag = mergedTag))
+                    dao.upsertLocalContact(
+                        existingLocal.copy(
+                            email = mergedEmail.ifBlank { existingLocal.email },
+                            organization = mergedOrg.ifBlank { existingLocal.organization },
+                            jobTitle = mergedJob.ifBlank { existingLocal.jobTitle },
+                            address = mergedAddr.ifBlank { existingLocal.address },
+                            birthday = mergedBday.ifBlank { existingLocal.birthday },
+                            notes = mergedNote.ifBlank { existingLocal.notes },
+                            tag = mergedTag.ifBlank { existingLocal.tag },
+                        )
+                    )
                 }
             }
             onMessage("تم دمج بيانات ${group.size} جهات اتصال بنجاح")
         }
     }
 
+    private suspend fun insertUniqueLocalContacts(parsed: List<LocalContactEntity>): Int {
+        val existingKeys = dao.dumpLocalContacts()
+            .map { ArabicPhoneUtils.digitsOnly(it.phoneNumber).takeLast(9) }
+            .filter { it.length >= 7 }
+            .toMutableSet()
+        var added = 0
+        for (c in parsed) {
+            val key = ArabicPhoneUtils.digitsOnly(c.phoneNumber).takeLast(9)
+            if (c.phoneNumber.isNotBlank() && (key.length < 7 || existingKeys.add(key))) {
+                dao.upsertLocalContact(c)
+                added++
+            }
+        }
+        return added
+    }
+
     fun importContactsCsv(content: String) {
+        if (deniedInDecoy()) return
         scope.launch {
-            val parsed = VcfCsvBackupUtils.parseContactsCsv(content)
-            parsed.forEach { dao.upsertLocalContact(it) }
-            onMessage("تم استيراد ${parsed.size} عميل من CSV")
+            val added = withContext(Dispatchers.IO) {
+                insertUniqueLocalContacts(VcfCsvBackupUtils.parseContactsCsv(content))
+            }
+            onMessage("تم استيراد $added عميل جديد من CSV")
         }
     }
 
@@ -62,37 +111,48 @@ internal class ViewModelBackupHelper(
         contacts: List<ContactEntry> = emptyList(),
         callLogs: List<CallLogEntry> = emptyList(),
     ): String {
-        val raw = com.example.util.JsonBackupFullExtras.exportCompleteBackup(dao, prefs, contacts, callLogs)
-        return if (password.isNotBlank()) BackupCryptoUtils.encrypt(raw, password) else raw
+        if (deniedInDecoy()) return ""
+        return withContext(Dispatchers.IO) {
+            val raw = JsonBackupFullExtras.exportCompleteBackup(dao, prefs, contacts, callLogs)
+            if (password.isNotBlank()) BackupCryptoUtils.encrypt(raw, password) else raw
+        }
     }
 
-    fun restoreJsonBackup(rawContent: String, password: String) {
+    fun restoreJsonBackup(rawContent: String, password: String, existingSystemKeys: Set<String> = emptySet()) {
+        if (deniedInDecoy()) return
         scope.launch {
             runCatching {
-                val json = if (BackupCryptoUtils.isEncrypted(rawContent)) {
-                    require(password.isNotBlank()) { "هذا الملف مشفّر — أدخل كلمة المرور أولاً" }
-                    BackupCryptoUtils.decrypt(rawContent, password)
-                } else rawContent
-                com.example.util.JsonBackupFullExtras.importCompleteBackup(dao, prefs, json)
+                withContext(Dispatchers.IO) {
+                    val json = if (BackupCryptoUtils.isEncrypted(rawContent)) {
+                        require(password.isNotBlank()) { "هذا الملف مشفّر — أدخل كلمة المرور أولاً" }
+                        BackupCryptoUtils.decrypt(rawContent, password)
+                    } else rawContent
+                    JsonBackupFullExtras.importCompleteBackup(dao, prefs, json, onScheduleReminder, existingSystemKeys)
+                }
             }
                 .onSuccess { onMessage("تمت استعادة النسخة الشاملة ($it عنصر وإعداد) بنجاح") }
                 .onFailure { onMessage(it.message ?: "فشل استعادة النسخة: تأكد من الملف وكلمة المرور") }
         }
     }
 
-    fun buildVcfExport(contacts: List<ContactEntry>): String = VcfCsvBackupUtils.buildVcfAll(contacts)
+    fun buildVcfExport(contacts: List<ContactEntry>): String =
+        if (deniedInDecoy()) "" else VcfCsvBackupUtils.buildVcfAll(contacts)
 
     fun importVcf(content: String) {
+        if (deniedInDecoy()) return
         scope.launch {
-            val parsed = VcfCsvBackupUtils.parseVcf(content)
-            parsed.forEach { dao.upsertLocalContact(it) }
-            onMessage("تم استيراد ${parsed.size} جهة اتصال")
+            val added = withContext(Dispatchers.IO) {
+                insertUniqueLocalContacts(VcfCsvBackupUtils.parseVcf(content))
+            }
+            onMessage("تم استيراد $added جهة اتصال جديدة")
         }
     }
 
-    fun buildCsvExport(logs: List<CallLogEntry>): String = VcfCsvBackupUtils.buildCallLogCsv(logs)
+    fun buildCsvExport(logs: List<CallLogEntry>): String =
+        if (deniedInDecoy()) "" else VcfCsvBackupUtils.buildCallLogCsv(logs)
 
     fun resetSettingsOnly() {
+        if (deniedInDecoy()) return
         scope.launch {
             prefs.resetDefaultsKeepingOnboarding()
             onMessage("تمت إعادة ضبط الإعدادات للوضع الافتراضي")
@@ -100,7 +160,9 @@ internal class ViewModelBackupHelper(
     }
 
     fun clearLocalExtras() {
+        if (deniedInDecoy()) return
         scope.launch {
+            dao.dumpReminders().forEach { onCancelReminder(it.id) }
             dao.clearBlockedRules()
             dao.clearBlockedEvents()
             dao.clearContactMeta()
@@ -115,3 +177,4 @@ internal class ViewModelBackupHelper(
         }
     }
 }
+

@@ -44,16 +44,21 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.call.ActiveCallUiState
 import com.example.call.InCallScreen
@@ -106,6 +111,8 @@ internal fun AlHatefRoot(
     val activeThreadAddress by viewModel.activeThreadAddress.collectAsStateWithLifecycle()
     val activeThreadMessages by viewModel.activeThreadMessages.collectAsStateWithLifecycle()
     val isLocked by viewModel.isLocked.collectAsStateWithLifecycle()
+    val isRecentsUnlocked by viewModel.isRecentsUnlocked.collectAsStateWithLifecycle()
+    val isDecoyMode by viewModel.isDecoyMode.collectAsStateWithLifecycle()
     val selectedContact by viewModel.selectedContact.collectAsStateWithLifecycle()
     val pendingConfirm by viewModel.pendingConfirmCall.collectAsStateWithLifecycle()
     val recentsFilter by viewModel.recentsFilter.collectAsStateWithLifecycle()
@@ -125,17 +132,22 @@ internal fun AlHatefRoot(
     val customGroups by viewModel.customGroups.collectAsStateWithLifecycle()
     val callScripts by viewModel.callScripts.collectAsStateWithLifecycle()
     var currentRingerMode by remember { mutableIntStateOf(viewModel.telecom.getRingerMode()) }
-
-    LaunchedEffect(Unit) {
-        viewModel.snackbar.collect { msg -> snackbarHostState.showSnackbar(msg) }
+    var resumeTick by remember { mutableIntStateOf(0) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val obs = LifecycleEventObserver { _, ev -> if (ev == Lifecycle.Event.ON_RESUME) { resumeTick++; currentRingerMode = viewModel.telecom.getRingerMode() } }
+        lifecycleOwner.lifecycle.addObserver(obs); onDispose { lifecycleOwner.lifecycle.removeObserver(obs) }
     }
+    LaunchedEffect(Unit) { viewModel.snackbar.collect { msg -> snackbarHostState.showSnackbar(msg) } }
 
-    // Back always returns to RECENTS from any other tab, and exits when already on RECENTS
+    val homeTab = remember(settings.tabOrderCsv, settings.hiddenTabsCsv) {
+        settings.visibleTabs().let { if (AppTab.RECENTS in it) AppTab.RECENTS else it.first() }
+    }
     BackHandler {
         when {
             selectedTab == AppTab.TOOLS && toolsDest != ToolsDestination.HUB -> viewModel.goBackFromTools()
             selectedTab == AppTab.MESSAGES && activeThreadAddress != null -> viewModel.openSmsThread(null)
-            selectedTab != AppTab.RECENTS -> viewModel.setTab(AppTab.RECENTS)
+            selectedTab != homeTab -> viewModel.setTab(homeTab)
             else -> onExitApp()
         }
     }
@@ -189,7 +201,7 @@ internal fun AlHatefRoot(
         }
     }
 
-    var importMode by remember { mutableStateOf("json") }
+    var importMode by rememberSaveable { mutableStateOf("json") }
     var pendingBackupPassword by remember { mutableStateOf("") }
     val openDocLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         val mode = importMode
@@ -215,14 +227,11 @@ internal fun AlHatefRoot(
 
     if (!settings.onboardingDone) {
         OnboardingScreen { profileId, requestPerms ->
+            val start = if (profileId == "business") AppTab.RECENTS else AppTab.KEYPAD
             viewModel.updateSettings {
-                it.copy(
-                    onboardingDone = true,
-                    userProfileMode = profileId,
-                    elderlyMode = profileId == "simple",
-                    startTab = if (profileId == "business") AppTab.RECENTS else AppTab.KEYPAD,
-                )
+                it.copy(onboardingDone = true, userProfileMode = profileId, elderlyMode = profileId == "simple", startTab = start)
             }
+            viewModel.setTab(start)
             if (requestPerms) { overlayPerm.armChainPrompt(); permLauncher.launch(corePermissions) }
         }
         return
@@ -249,22 +258,14 @@ internal fun AlHatefRoot(
         return
     }
 
-    val iconMap = remember {
-        mapOf(
-            AppTab.FAVORITES to (Icons.Filled.Star to Icons.Outlined.StarOutline),
-            AppTab.RECENTS to (Icons.Filled.Call to Icons.Outlined.Call),
-            AppTab.CONTACTS to (Icons.Filled.People to Icons.Outlined.People),
-            AppTab.KEYPAD to (Icons.Filled.Dialpad to Icons.Outlined.Dialpad),
-            AppTab.MESSAGES to (Icons.Filled.Sms to Icons.Outlined.Sms),
-            AppTab.TOOLS to (Icons.Filled.GridView to Icons.Outlined.GridView),
-            AppTab.SETTINGS to (Icons.Filled.Settings to Icons.Outlined.Settings),
-        )
-    }
+    val iconMap = remember { mapOf(
+        AppTab.FAVORITES to (Icons.Filled.Star to Icons.Outlined.StarOutline), AppTab.RECENTS to (Icons.Filled.Call to Icons.Outlined.Call),
+        AppTab.CONTACTS to (Icons.Filled.People to Icons.Outlined.People), AppTab.KEYPAD to (Icons.Filled.Dialpad to Icons.Outlined.Dialpad),
+        AppTab.MESSAGES to (Icons.Filled.Sms to Icons.Outlined.Sms), AppTab.TOOLS to (Icons.Filled.GridView to Icons.Outlined.GridView),
+        AppTab.SETTINGS to (Icons.Filled.Settings to Icons.Outlined.Settings),
+    ) }
     val navItems = remember(settings.tabOrderCsv, settings.hiddenTabsCsv) {
-        settings.visibleTabs().map { tab ->
-            val pair = iconMap[tab] ?: (Icons.Filled.GridView to Icons.Outlined.GridView)
-            Triple(tab, pair.first, pair.second)
-        }
+        settings.visibleTabs().map { tab -> val p = iconMap[tab] ?: (Icons.Filled.GridView to Icons.Outlined.GridView); Triple(tab, p.first, p.second) }
     }
     val moveTab: (AppTab, Int) -> Unit = remember(settings.tabOrderCsv, settings.hiddenTabsCsv) {
         { tab, delta ->
@@ -309,7 +310,7 @@ internal fun AlHatefRoot(
                             NavigationRailItem(
                                 selected = selected,
                                 onClick = { viewModel.setTab(tab) },
-                                icon = { Icon(if (selected) filledIcon else outlinedIcon, contentDescription = tab.labelAr) },
+                                icon = { Icon(if (selected) filledIcon else outlinedIcon, contentDescription = null) },
                                 label = { Text(tab.labelAr) },
                             )
                         }
@@ -326,7 +327,7 @@ internal fun AlHatefRoot(
                                 AppTab.KEYPAD -> KeypadScreen(
                                     input = dialInput, matches = keypadMatches,
                                     clipboardPhone = clipboardPhone, clipboardPhones = clipboardPhones,
-                                    speedDial = speedDial, sims = sims, settings = settings,
+                                    speedDial = if (isDecoyMode) emptyList() else speedDial, sims = sims, settings = settings,
                                     isDefaultDialer = isDefaultDialer,
                                     onRequestDialerRole = requestDialerRole,
                                     onActivatePrayerMode = { viewModel.activatePrayerMode(it) },
@@ -345,7 +346,9 @@ internal fun AlHatefRoot(
                                     onCopy = { viewModel.telecom.copyToClipboard("phone", it); viewModel.showMessage("تم نسخ الرقم") },
                                     onOpenUssd = { viewModel.openTools(ToolsDestination.TEMPLATES_USSD) },
                                 )
-                                AppTab.RECENTS -> RecentsScreen(
+                                AppTab.RECENTS -> if (settings.pinEnabled && settings.appPinHash.isNotBlank() && settings.lockRecentsOnly && !isRecentsUnlocked) {
+                                    PinLockOverlay(onVerify = { pin -> viewModel.verifyPin(pin) })
+                                } else RecentsScreen(
                                     logs = allCallLogs, hasPermission = hasCallLogPerm,
                                     isDefaultDialer = isDefaultDialer, onRequestDialerRole = requestDialerRole,
                                     filter = recentsFilter, query = recentsQuery, settings = settings,
@@ -364,7 +367,7 @@ internal fun AlHatefRoot(
                                     onAddNote = { num, note -> viewModel.addCallNote(num, note) },
                                     onAddReminder = { n, p, t, due -> scheduleReminderSafe(n, p, t, due) },
                                     onClearAll = { viewModel.clearAllCallLogs() },
-                                    onExportCsv = { pendingExportContent = viewModel.buildCsvExport(); createDocLauncher.launch("alhatef_call_log.csv") },
+                                    onExportCsv = { scope.launch { pendingExportContent = withContext(Dispatchers.IO) { viewModel.buildCsvExport() }; createDocLauncher.launch("alhatef_call_log.csv") } },
                                     onMarkAllMissedDone = { viewModel.markAllMissedDone() },
                                 )
                                 AppTab.CONTACTS -> ContactsScreen(
@@ -381,11 +384,11 @@ internal fun AlHatefRoot(
                                     onAddContact = { name, phone, sec, email, org, job, addr, bday, note, tag, photo, expHrs ->
                                         viewModel.addContact(name, phone, sec, email, org, job, addr, bday, note, tag, photo, true, expHrs)
                                     },
-                                    onExportVcf = { pendingExportContent = viewModel.buildVcfExport(); createDocLauncher.launch("alhatef_contacts.vcf") },
+                                    onExportVcf = { scope.launch { pendingExportContent = withContext(Dispatchers.IO) { viewModel.buildVcfExport() }; createDocLauncher.launch("alhatef_contacts.vcf") } },
                                 )
                                 AppTab.FAVORITES -> FavoritesScreen(
-                                    contacts = allContacts, callLogs = allCallLogs, speedDial = speedDial,
-                                    stats = stats, emergencyCard = emergencyCard, settings = settings,
+                                    contacts = allContacts, callLogs = allCallLogs, speedDial = if (isDecoyMode) emptyList() else speedDial,
+                                    stats = stats, emergencyCard = if (isDecoyMode) null else emergencyCard, settings = settings,
                                     onCall = { num, sim -> viewModel.requestCall(num, sim) },
                                     onOpenContact = { viewModel.openContactDetail(it) },
                                     onSaveSpeedDial = { p, s, l, num -> viewModel.setSpeedDial(p, s, l, num) },
@@ -407,9 +410,9 @@ internal fun AlHatefRoot(
                                 )
                                 AppTab.MESSAGES -> MessagesScreen(
                                     contacts = allContacts, recentLogs = allCallLogs, callCounts = callCounts,
-                                    quickReplies = quickReplies, customGroups = customGroups,
-                                    smsThreads = smsThreads, activeThreadAddress = activeThreadAddress,
-                                    activeThreadMessages = activeThreadMessages, isDefaultSmsApp = isDefaultSms,
+                                    quickReplies = quickReplies, customGroups = if (isDecoyMode) emptyList() else customGroups,
+                                    smsThreads = if (isDecoyMode) emptyList() else smsThreads, activeThreadAddress = if (isDecoyMode) null else activeThreadAddress,
+                                    activeThreadMessages = if (isDecoyMode) emptyList() else activeThreadMessages, isDefaultSmsApp = isDefaultSms,
                                     settings = settings, onRequestDefaultSms = requestSmsRole,
                                     onOpenThread = { viewModel.openSmsThread(it) },
                                     onCall = { num, sim -> viewModel.requestCall(num, sim) },
@@ -424,8 +427,8 @@ internal fun AlHatefRoot(
                                     onShare = { viewModel.telecom.shareText("رسالة", it) },
                                 )
                                 AppTab.SETTINGS -> {
-                                    val hasCallPhonePerm = remember(hasContactsPerm, hasCallLogPerm, isDefaultDialer) { viewModel.telecom.hasCallPhonePermission() }
-                                    val isScreeningHolder = remember(hasContactsPerm, isDefaultDialer, isDefaultSms) { viewModel.telecom.isCallScreeningHolder() }
+                                    val hasCallPhonePerm = remember(resumeTick, hasContactsPerm, hasCallLogPerm, isDefaultDialer) { viewModel.telecom.hasCallPhonePermission() }
+                                    val isScreeningHolder = remember(resumeTick, hasContactsPerm, isDefaultDialer, isDefaultSms) { viewModel.telecom.isCallScreeningHolder() }
                                     SettingsTabScreen(
                                         settings = settings, hasContactsPerm = hasContactsPerm, hasCallLogPerm = hasCallLogPerm,
                                         hasCallPhonePerm = hasCallPhonePerm, isDefaultDialer = isDefaultDialer, isDefaultSms = isDefaultSms,
@@ -443,36 +446,28 @@ internal fun AlHatefRoot(
                                         viewModel.telecom.createRequestCallScreeningIntent()?.let { roleLauncher.launch(it) }
                                             ?: viewModel.showMessage("تعذر فتح طلب خدمة الحظر")
                                     },
-                                    onTestFlash = { scope.launch { viewModel.telecom.blinkFlash(3) } },
+                                    onTestFlash = { scope.launch(Dispatchers.IO) { viewModel.telecom.blinkFlash(3) } },
                                     onTestTts = { viewModel.telecom.speakArabic("تجربة نطق اسم المتصل من تطبيق الهاتف") },
-                                    onExportBackup = {
-                                        scope.launch {
-                                            pendingExportContent = viewModel.buildJsonBackup("")
-                                            createDocLauncher.launch("alhatef_backup.json")
-                                        }
-                                    },
-                                    onImportBackup = {
-                                        importMode = "json"; pendingBackupPassword = ""
-                                        openDocLauncher.launch(arrayOf("application/json", "*/*"))
-                                    },
-                                    onExportVcf = { pendingExportContent = viewModel.buildVcfExport(); createDocLauncher.launch("alhatef_contacts.vcf") },
-                                        onResetSettings = { viewModel.resetSettingsOnly() },
+                                    onExportBackup = { scope.launch { val out = viewModel.buildJsonBackup(""); if (out.isNotBlank()) { pendingExportContent = out; createDocLauncher.launch("alhatef_backup.json") } } },
+                                    onImportBackup = { importMode = "json"; pendingBackupPassword = ""; openDocLauncher.launch(arrayOf("application/json", "*/*")) },
+                                    onExportVcf = { scope.launch { val out = withContext(Dispatchers.IO) { viewModel.buildVcfExport() }; if (out.isNotBlank()) { pendingExportContent = out; createDocLauncher.launch("alhatef_contacts.vcf") } } },
+                                    onResetSettings = { viewModel.resetSettingsOnly() },
                                     )
                                 }
                                 AppTab.TOOLS -> ToolsDestinationRouter(
                                     dest = dest, viewModel = viewModel, scope = scope, settings = settings,
                                     allContacts = allContacts, stats = stats, duplicates = duplicates,
                                     hasContactsPerm = hasContactsPerm, hasCallLogPerm = hasCallLogPerm,
-                                    blockedRules = blockedRules, blockedEvents = blockedEvents,
-                                    callNotes = callNotes, reminders = reminders, quickReplies = quickReplies,
+                                    blockedRules = if (isDecoyMode) emptyList() else blockedRules, blockedEvents = if (isDecoyMode) emptyList() else blockedEvents,
+                                    callNotes = if (isDecoyMode) emptyList() else callNotes, reminders = if (isDecoyMode) emptyList() else reminders, quickReplies = quickReplies,
                                     ussdCodes = ussdCodes, automationRules = automationRules,
-                                    campaignItems = campaignItems, emergencyCard = emergencyCard,
-                                    customGroups = customGroups, callScripts = callScripts,
-                                    currentRingerMode = currentRingerMode,
+                                    campaignItems = if (isDecoyMode) emptyList() else campaignItems, emergencyCard = if (isDecoyMode) null else emergencyCard,
+                                    customGroups = if (isDecoyMode) emptyList() else customGroups, callScripts = if (isDecoyMode) emptyList() else callScripts,
+                                    currentRingerMode = currentRingerMode, resumeTick = resumeTick, onAddReminder = ::scheduleReminderSafe,
                                     onRingerModeChanged = { currentRingerMode = it },
                                     onLaunchPermissions = { permLauncher.launch(corePermissions) },
                                     onLaunchRole = { roleLauncher.launch(it) },
-                                    onExportDocument = { content, fileName -> pendingExportContent = content; createDocLauncher.launch(fileName) },
+                                    onExportDocument = { content, fileName -> if (content.isNotBlank()) { pendingExportContent = content; createDocLauncher.launch(fileName) } },
                                     onImportDocument = { mode, password, mimeTypes ->
                                         importMode = mode; pendingBackupPassword = password
                                         openDocLauncher.launch(mimeTypes)

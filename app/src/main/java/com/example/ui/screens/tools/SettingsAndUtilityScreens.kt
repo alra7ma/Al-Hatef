@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.CheckCircle
@@ -42,6 +43,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.example.data.local.EmergencyCardEntity
 import com.example.data.model.AppSettings
@@ -79,10 +82,30 @@ fun PrivacyVaultScreen(
                 Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("قفل التطبيق برمز سري (PIN)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                        OutlinedTextField(value = pin, onValueChange = { if (it.length <= 4) pin = it.filter(Char::isDigit) }, label = { Text("رمز القفل الرئيسي (4 أرقام)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = decoy, onValueChange = { if (it.length <= 4) decoy = it.filter(Char::isDigit) }, label = { Text("رمز وهمي اختياري (يفتح قائمة فارغة)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(
+                            value = pin,
+                            onValueChange = { pin = it.filter(Char::isDigit).take(4) },
+                            label = { Text("رمز القفل الرئيسي (4 أرقام)") },
+                            singleLine = true,
+                            visualTransformation = PasswordVisualTransformation(),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        OutlinedTextField(
+                            value = decoy,
+                            onValueChange = { decoy = it.filter(Char::isDigit).take(4) },
+                            label = { Text("رمز وهمي اختياري (يفتح قائمة فارغة)") },
+                            singleLine = true,
+                            visualTransformation = PasswordVisualTransformation(),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(onClick = { onSetPin(pin, decoy); pin = ""; decoy = "" }, modifier = Modifier.weight(1f)) {
+                            Button(
+                                onClick = { onSetPin(pin, decoy); pin = ""; decoy = "" },
+                                enabled = pin.length == 4 && (decoy.isEmpty() || (decoy.length == 4 && decoy != pin)),
+                                modifier = Modifier.weight(1f),
+                            ) {
                                 Text(if (settings.pinEnabled) "تحديث الرمز" else "تفعيل القفل")
                             }
                             if (settings.pinEnabled) {
@@ -103,6 +126,7 @@ fun PrivacyVaultScreen(
                 Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         SettingSwitchRow("إخفاء اسم المتصل على شاشة القفل", settings.hideCallerOnLockscreen) { v -> onUpdateSettings { it.copy(hideCallerOnLockscreen = v) } }
+                        SettingSwitchRow("تمويه شاشة المكالمة عند قفل الهاتف", settings.lockScreenPrivacyBlur) { v -> onUpdateSettings { it.copy(lockScreenPrivacyBlur = v) } }
                         SettingSwitchRow("قفل سجل المكالمات فقط (ترك اللوحة للطوارئ)", settings.lockRecentsOnly) { v -> onUpdateSettings { it.copy(lockRecentsOnly = v) } }
                         SettingSwitchRow("التقاط الأرقام المنسوخة تلقائياً", settings.clipboardAutoDetect) { v -> onUpdateSettings { it.copy(clipboardAutoDetect = v) } }
                     }
@@ -193,6 +217,16 @@ fun SmartModesScreen(
                                 )
                             }
                         }
+                        Text("عدد محاولات إعادة الاتصال التلقائي", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            items(listOf(0, 1, 2, 3, 5, 10)) { n ->
+                                FilterChip(
+                                    selected = settings.autoRedialAttempts == n,
+                                    onClick = { onUpdateSettings { it.copy(autoRedialAttempts = n) } },
+                                    label = { Text(if (n == 0) "مرة واحدة" else "$n محاولات") },
+                                )
+                            }
+                        }
                         Text("فاصل إعادة الاتصال التلقائي", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             items(listOf(5, 10, 15, 30)) { sec ->
@@ -255,7 +289,7 @@ fun AppearanceScreen(
                 Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("حجم الخط العربي: ${"%.0f".format(settings.fontScale * 100)}%", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                        Slider(value = settings.fontScale, onValueChange = { v -> onUpdateSettings { it.copy(fontScale = v) } }, valueRange = 0.88f..1.35f)
+                        Slider(value = settings.fontScale.coerceIn(0.8f, 1.4f), onValueChange = { v -> onUpdateSettings { it.copy(fontScale = v) } }, valueRange = 0.8f..1.4f)
                         Text("شكل أزرار لوحة الأرقام", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             KeypadStyle.entries.forEach { ks ->
@@ -264,7 +298,7 @@ fun AppearanceScreen(
                         }
                         Text("تبويب البداية عند فتح التطبيق", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            items(AppTab.entries) { tab ->
+                            items(AppTab.entries.filter { it !in settings.hiddenTabs() }) { tab ->
                                 FilterChip(selected = settings.startTab == tab, onClick = { onUpdateSettings { it.copy(startTab = tab) } }, label = { Text(tab.labelAr) })
                             }
                         }

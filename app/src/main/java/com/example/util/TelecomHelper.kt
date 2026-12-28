@@ -23,6 +23,7 @@ import android.telecom.TelecomManager
 import android.telephony.SubscriptionManager
 import android.widget.Toast
 import androidx.core.content.ContextCompat
+import androidx.core.net.toUri
 import com.example.data.model.SimInfo
 import kotlinx.coroutines.delay
 import java.util.Locale
@@ -30,6 +31,7 @@ import java.util.Locale
 class TelecomHelper(private val context: Context) {
 
     private var toneGenerator: ToneGenerator? = null
+    private val ttsLock = Any()
     private var tts: TextToSpeech? = null
     private var ttsReady = false
     private var pendingTtsText: String? = null
@@ -58,14 +60,10 @@ class TelecomHelper(private val context: Context) {
         }
     }
 
-    fun isCallScreeningHolder(): Boolean {
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            val rm = context.getSystemService(RoleManager::class.java)
-            rm?.isRoleHeld(RoleManager.ROLE_CALL_SCREENING) == true
-        } else {
-            false
-        }
-    }
+    fun isCallScreeningHolder(): Boolean =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            context.getSystemService(RoleManager::class.java)?.isRoleHeld(RoleManager.ROLE_CALL_SCREENING) == true
+        } else false
 
     fun createRequestDefaultDialerIntent(): Intent? {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -89,14 +87,12 @@ class TelecomHelper(private val context: Context) {
         } else null
     }
 
-    fun isDefaultSmsApp(): Boolean {
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            val rm = context.getSystemService(RoleManager::class.java)
-            rm?.isRoleHeld(RoleManager.ROLE_SMS) == true
+    fun isDefaultSmsApp(): Boolean =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            context.getSystemService(RoleManager::class.java)?.isRoleHeld(RoleManager.ROLE_SMS) == true
         } else {
             android.provider.Telephony.Sms.getDefaultSmsPackage(context) == context.packageName
         }
-    }
 
     fun createRequestDefaultSmsIntent(): Intent? {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -168,8 +164,7 @@ class TelecomHelper(private val context: Context) {
     fun placeCall(rawNumber: String, simSlot: Int = 0): Boolean {
         val cleaned = ArabicPhoneUtils.cleanDialInput(rawNumber)
         if (cleaned.isBlank()) return false
-        val encoded = Uri.encode(cleaned)
-        val uri = Uri.parse("tel:$encoded")
+        val uri = "tel:${Uri.encode(cleaned)}".toUri()
         return try {
             val canDirectCall = hasCallPhonePermission()
             val intent = Intent(if (canDirectCall) Intent.ACTION_CALL else Intent.ACTION_DIAL, uri).apply {
@@ -190,23 +185,26 @@ class TelecomHelper(private val context: Context) {
     }
 
     private fun findPhoneAccountHandle(simSlot: Int): PhoneAccountHandle? {
-        if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_PHONE_STATE) != PackageManager.PERMISSION_GRANTED) {
-            return null
-        }
-        return try {
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_PHONE_STATE) != PackageManager.PERMISSION_GRANTED) return null
+        return runCatching {
             val tm = context.getSystemService(TelecomManager::class.java) ?: return null
             val handles = tm.callCapablePhoneAccounts
-            handles.getOrNull((simSlot - 1).coerceAtLeast(0))
-        } catch (_: SecurityException) {
-            null
-        } catch (_: Exception) {
-            null
-        }
+            val subInfo = context.getSystemService(SubscriptionManager::class.java)
+                ?.activeSubscriptionInfoList?.firstOrNull { it.simSlotIndex + 1 == simSlot }
+            if (subInfo != null) {
+                val subId = subInfo.subscriptionId.takeIf { it >= 0 }?.toString()
+                val iccId = subInfo.iccId.orEmpty()
+                handles.firstOrNull { (subId != null && it.id == subId) || (iccId.isNotBlank() && it.id.contains(iccId)) }
+                    ?: handles.getOrNull((simSlot - 1).coerceAtLeast(0))
+            } else {
+                handles.getOrNull((simSlot - 1).coerceAtLeast(0))
+            }
+        }.getOrNull()
     }
 
     fun openSms(number: String, body: String = "", simSlot: Int = 0) {
         val cleaned = ArabicPhoneUtils.cleanDialInput(number)
-        val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:${Uri.encode(cleaned)}")).apply {
+        val intent = Intent(Intent.ACTION_SENDTO, "smsto:${Uri.encode(cleaned)}".toUri()).apply {
             if (body.isNotBlank()) putExtra("sms_body", body)
             attachSmsSimExtras(this, simSlot)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -222,7 +220,7 @@ class TelecomHelper(private val context: Context) {
             return
         }
         val joined = cleaned.joinToString(";")
-        val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:${Uri.encode(joined)}")).apply {
+        val intent = Intent(Intent.ACTION_SENDTO, "smsto:${Uri.encode(joined)}".toUri()).apply {
             if (body.isNotBlank()) putExtra("sms_body", body)
             attachSmsSimExtras(this, simSlot)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -256,9 +254,9 @@ class TelecomHelper(private val context: Context) {
         val intl = ArabicPhoneUtils.buildWhatsAppUrl(number, message).substringAfter("https://wa.me/")
         val pkg = if (business) "com.whatsapp.w4b" else "com.whatsapp"
         val directUri = if (message.isNotBlank()) {
-            Uri.parse("whatsapp://send?phone=${intl.substringBefore("?")}&text=${Uri.encode(message)}")
+            "whatsapp://send?phone=${intl.substringBefore("?")}&text=${Uri.encode(message)}".toUri()
         } else {
-            Uri.parse("whatsapp://send?phone=${intl.substringBefore("?")}")
+            "whatsapp://send?phone=${intl.substringBefore("?")}".toUri()
         }
         val direct = Intent(Intent.ACTION_VIEW, directUri).apply {
             setPackage(pkg)
@@ -267,11 +265,11 @@ class TelecomHelper(private val context: Context) {
         if (runCatching { context.startActivity(direct) }.isSuccess) return
         val fallbackUrl = ArabicPhoneUtils.buildWhatsAppUrl(number, message)
         val started = runCatching {
-            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(fallbackUrl)).setPackage(pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            context.startActivity(Intent(Intent.ACTION_VIEW, fallbackUrl.toUri()).setPackage(pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }.isSuccess
         if (!started) {
             runCatching {
-                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(fallbackUrl)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                context.startActivity(Intent(Intent.ACTION_VIEW, fallbackUrl.toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             }.onFailure {
                 Toast.makeText(context, "تطبيق واتساب غير مثبت", Toast.LENGTH_SHORT).show()
             }
@@ -280,16 +278,16 @@ class TelecomHelper(private val context: Context) {
 
     fun openTelegram(number: String) {
         val d = ArabicPhoneUtils.normalizeNumberForMatch(number)
-        if (d.isBlank()) return
+        if (d.count(Char::isDigit) < 7) { Toast.makeText(context, "الرقم غير صالح لتيليجرام", Toast.LENGTH_SHORT).show(); return }
         val cleanPhone = d.removePrefix("+")
-        val direct = Intent(Intent.ACTION_VIEW, Uri.parse("tg://resolve?phone=${Uri.encode(cleanPhone)}")).apply {
+        val direct = Intent(Intent.ACTION_VIEW, "tg://resolve?phone=${Uri.encode(cleanPhone)}".toUri()).apply {
             setPackage("org.telegram.messenger")
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         if (runCatching { context.startActivity(direct) }.isSuccess) return
         val url = "https://t.me/${Uri.encode(d)}"
         runCatching {
-            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }.onFailure {
             Toast.makeText(context, "تطبيق تيليجرام غير مثبت", Toast.LENGTH_SHORT).show()
         }
@@ -299,7 +297,7 @@ class TelecomHelper(private val context: Context) {
         val trimmed = email.trim()
         if (trimmed.isBlank()) return
         runCatching {
-            context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:${Uri.encode(trimmed)}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            context.startActivity(Intent(Intent.ACTION_SENDTO, "mailto:${Uri.encode(trimmed)}".toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }.onFailure {
             Toast.makeText(context, "لا يوجد تطبيق بريد متاح", Toast.LENGTH_SHORT).show()
         }
@@ -308,7 +306,7 @@ class TelecomHelper(private val context: Context) {
     fun openMaps(address: String) {
         if (address.isBlank()) return
         runCatching {
-            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=${Uri.encode(address)}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            context.startActivity(Intent(Intent.ACTION_VIEW, "geo:0,0?q=${Uri.encode(address)}".toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }.onFailure {
             Toast.makeText(context, "تعذر فتح الخرائط", Toast.LENGTH_SHORT).show()
         }
@@ -428,10 +426,11 @@ class TelecomHelper(private val context: Context) {
 
     private fun resolveTorchCameraId(cm: CameraManager): String? {
         if (!torchLookedUp) {
-            torchLookedUp = true
-            cachedTorchCameraId = cm.cameraIdList.firstOrNull { id ->
+            val found = cm.cameraIdList.firstOrNull { id ->
                 cm.getCameraCharacteristics(id).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
             }
+            cachedTorchCameraId = found
+            torchLookedUp = true
         }
         return cachedTorchCameraId
     }
@@ -458,18 +457,17 @@ class TelecomHelper(private val context: Context) {
         true
     }.getOrDefault(false)
 
-    fun speakArabic(text: String) {
+    fun speakArabic(text: String) = synchronized(ttsLock) {
         if (tts == null) {
             pendingTtsText = text
             tts = TextToSpeech(context.applicationContext) { status ->
-                ttsReady = status == TextToSpeech.SUCCESS
-                if (ttsReady) {
-                    tts?.language = Locale.forLanguageTag("ar")
-                    val queued = pendingTtsText
-                    pendingTtsText = null
-                    if (!queued.isNullOrBlank()) {
-                        tts?.speak(queued, TextToSpeech.QUEUE_FLUSH, null, "alhatef_announce")
-                    }
+                synchronized(ttsLock) {
+                    ttsReady = status == TextToSpeech.SUCCESS
+                    if (ttsReady) {
+                        runCatching { tts?.language = Locale.forLanguageTag("ar") }
+                        val queued = pendingTtsText; pendingTtsText = null
+                        if (!queued.isNullOrBlank()) tts?.speak(queued, TextToSpeech.QUEUE_FLUSH, null, "alhatef_announce")
+                    } else { pendingTtsText = null; runCatching { tts?.shutdown() }; tts = null }
                 }
             }
         } else if (ttsReady) {
@@ -479,12 +477,19 @@ class TelecomHelper(private val context: Context) {
         }
     }
 
+    fun stopSpeaking() = synchronized(ttsLock) {
+        pendingTtsText = null
+        runCatching { tts?.stop() }
+    }
+
     fun release() {
         runCatching { toneGenerator?.release() }
         toneGenerator = null
-        pendingTtsText = null
-        ttsReady = false
-        runCatching { tts?.shutdown() }
-        tts = null
+        synchronized(ttsLock) {
+            pendingTtsText = null
+            ttsReady = false
+            runCatching { tts?.shutdown() }
+            tts = null
+        }
     }
 }

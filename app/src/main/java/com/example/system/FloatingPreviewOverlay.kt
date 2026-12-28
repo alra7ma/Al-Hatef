@@ -4,8 +4,8 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.graphics.PixelFormat
-import android.net.Uri
 import android.os.Build
+import androidx.core.net.toUri
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
@@ -67,7 +67,7 @@ internal const val MAX_PREVIEW_SCALE = 1.55f
 private const val DEFAULT_PREVIEW_SCALE = 0.92f
 
 internal fun clampPreviewScale(scale: Float): Float =
-    scale.coerceIn(MIN_PREVIEW_SCALE, MAX_PREVIEW_SCALE)
+    if (scale.isFinite()) scale.coerceIn(MIN_PREVIEW_SCALE, MAX_PREVIEW_SCALE) else DEFAULT_PREVIEW_SCALE
 
 private class SafeOverlayOwner : androidx.lifecycle.LifecycleOwner, ViewModelStoreOwner, SavedStateRegistryOwner {
     private val lifecycleRegistry = LifecycleRegistry(this)
@@ -106,14 +106,15 @@ object FloatingPreviewOverlay {
     private var layoutParams: WindowManager.LayoutParams? = null
     private var owner: SafeOverlayOwner? = null
     private var onCloseCallback: (() -> Unit)? = null
+    @Volatile private var showGeneration: Long = 0L
 
     fun canDrawOverlays(context: Context): Boolean =
-        Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(context)
+        Settings.canDrawOverlays(context)
 
     fun createOverlayPermissionIntent(context: Context): Intent =
         Intent(
             Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-            Uri.parse("package:${context.packageName}"),
+            "package:${context.packageName}".toUri(),
         )
 
     fun show(
@@ -124,7 +125,9 @@ object FloatingPreviewOverlay {
     ): Boolean {
         val appCtx = context.applicationContext
         if (!canDrawOverlays(appCtx)) return false
+        val gen = ++showGeneration
         runOnMain {
+            if (gen != showGeneration) return@runOnMain
             _activeMode.value = mode
             settingsFlow.value = settings
             onCloseCallback = onClose
@@ -142,6 +145,7 @@ object FloatingPreviewOverlay {
     }
 
     fun hide() {
+        showGeneration++
         runOnMain {
             detachOverlay()
         }
@@ -315,7 +319,7 @@ private fun FloatingPhonePreview(
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = Icons.Default.Close,
-                            contentDescription = "إغلاق المعاينة",
+                            contentDescription = null,
                             tint = Color.White,
                             modifier = Modifier.size(16.dp),
                         )

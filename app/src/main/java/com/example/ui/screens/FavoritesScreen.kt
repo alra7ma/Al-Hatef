@@ -260,9 +260,10 @@ fun FavoritesScreen(
                             val k = ArabicPhoneUtils.digitsOnly(num).takeLast(9)
                             if (k.length >= 7) contactsBySuffix[k] else null
                         }
+                        val fallbackPhone = remember(label) { ArabicPhoneUtils.looksLikePhoneNumber(label) ?: label }
                         val resolvedNumber = matchedContact?.primaryNumber
                             ?: topNumbersByLabel[label]
-                            ?: remember(label) { ArabicPhoneUtils.looksLikePhoneNumber(label) ?: label }
+                            ?: fallbackPhone
                         val resolvedSim = matchedContact?.preferredSim ?: settings.defaultSim
                         Card(
                             onClick = { onCall(resolvedNumber, resolvedSim) },
@@ -461,10 +462,13 @@ fun FavoritesScreen(
                 }
             },
             confirmButton = {
-                Button(onClick = {
-                    if (sdPhone.isNotBlank()) onSaveSpeedDial(speedPage, editingSlot, sdLabel, sdPhone)
-                    editingSlot = -1
-                }) { Text("حفظ") }
+                Button(
+                    enabled = sdPhone.isNotBlank(),
+                    onClick = {
+                        onSaveSpeedDial(speedPage, editingSlot, sdLabel, sdPhone)
+                        editingSlot = -1
+                    },
+                ) { Text("حفظ") }
             },
             dismissButton = {
                 Row {

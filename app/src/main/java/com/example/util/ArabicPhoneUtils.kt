@@ -12,7 +12,7 @@ import kotlin.math.abs
 object ArabicPhoneUtils {
 
     private val WHITESPACE_REGEX = Regex("\\s+")
-    private val PHONE_REGEX = Regex("(\\+?[0-9٠-٩][0-9٠-٩\\s\\-()]{5,18}[0-9٠-٩])")
+    private val PHONE_REGEX = Regex("(\\+?[0-9٠-٩۰-۹][0-9٠-٩۰-۹\\s\\-()]{5,18}[0-9٠-٩۰-۹])")
 
     private fun fmtLocal(pattern: String, locale: Locale): ThreadLocal<SimpleDateFormat> =
         object : ThreadLocal<SimpleDateFormat>() { override fun initialValue() = SimpleDateFormat(pattern, locale) }
@@ -176,10 +176,11 @@ object ArabicPhoneUtils {
 
     fun initialsOf(name: String): String {
         val parts = name.trim().split(WHITESPACE_REGEX).filter { it.isNotEmpty() }
+        fun firstCp(s: String) = String(Character.toChars(s.codePointAt(0)))
         return when {
             parts.isEmpty() -> "؟"
-            parts.size == 1 -> parts[0].take(1)
-            else -> "${parts[0].first()}${parts[1].first()}"
+            parts.size == 1 -> firstCp(parts[0])
+            else -> "${firstCp(parts[0])}${firstCp(parts[1])}"
         }
     }
 
@@ -188,6 +189,7 @@ object ArabicPhoneUtils {
         if (cleanQ.isEmpty()) return true
         val westernQ = convertEasternDigits(cleanQ)
         val normQ = normalizeArabicText(westernQ)
+        if (normQ.isEmpty()) return false
         val normName = normalizeArabicText(name)
         if (normName.contains(normQ)) return true
 
@@ -232,7 +234,14 @@ object ArabicPhoneUtils {
     fun isInternationalNumber(raw: String, homeCode: String = "+20"): Boolean {
         val norm = normalizeNumberForMatch(raw)
         if (!norm.startsWith("+")) return false
-        return !norm.startsWith(homeCode)
+        val normHome = normalizeNumberForMatch(homeCode).let {
+            when {
+                it.startsWith("+") -> it
+                it.isNotEmpty() -> "+$it"
+                else -> "+20"
+            }
+        }
+        return !norm.startsWith(normHome)
     }
 
     fun togglePlusAnd00(raw: String): String {
@@ -261,11 +270,9 @@ object ArabicPhoneUtils {
 
     fun applyAssistedDialing(raw: String, homeCode: String): String {
         val norm = normalizeNumberForMatch(raw)
+        if (norm.isBlank()) return ""
         if (norm.startsWith("+")) return norm
-        return when {
-            norm.startsWith("0") && norm.length >= 9 -> "$homeCode${norm.drop(1)}"
-            else -> "$homeCode$norm"
-        }
+        return if (norm.startsWith("0") && norm.length >= 9) "$homeCode${norm.drop(1)}" else "$homeCode$norm"
     }
 
     private fun fuzzyMatchesNormalized(q: String, t: String): Boolean {
@@ -289,33 +296,37 @@ object ArabicPhoneUtils {
     fun fuzzyMatches(query: String, target: String): Boolean =
         fuzzyMatchesNormalized(normalizeArabicText(query), normalizeArabicText(target))
 
+    private fun parseTimeTokenMin(token: String): Int? {
+        val hm = token.trim().split(":")
+        if (hm.size !in 1..2) return null
+        val h = hm[0].toIntOrNull() ?: return null
+        val m = if (hm.size == 2) hm[1].toIntOrNull() ?: return null else 0
+        return if (h in 0..23 && m in 0..59) h * 60 + m else null
+    }
+
     fun isValidTimeRange(range: String): Boolean {
         val parts = convertEasternDigits(range).trim().split("-")
-        if (parts.size != 2) return false
-        fun isValidToken(token: String): Boolean {
-            val hm = token.trim().split(":")
-            val h = hm.getOrNull(0)?.toIntOrNull() ?: return false
-            val m = hm.getOrNull(1)?.toIntOrNull() ?: 0
-            return h in 0..23 && m in 0..59
-        }
-        return isValidToken(parts[0]) && isValidToken(parts[1])
+        return parts.size == 2 && parseTimeTokenMin(parts[0]) != null && parseTimeTokenMin(parts[1]) != null
     }
 
     fun isCurrentTimeInRange(range: String, nowHour: Int = Calendar.getInstance().get(Calendar.HOUR_OF_DAY), nowMinute: Int = Calendar.getInstance().get(Calendar.MINUTE)): Boolean {
         val parts = convertEasternDigits(range).trim().split("-")
         if (parts.size != 2) return false
-        fun toMin(token: String): Int? {
-            val hm = token.trim().split(":")
-            val h = hm.getOrNull(0)?.toIntOrNull() ?: return null
-            val m = hm.getOrNull(1)?.toIntOrNull() ?: 0
-            if (h !in 0..23 || m !in 0..59) return null
-            return h * 60 + m
-        }
-        val start = toMin(parts[0]) ?: return false
-        val end = toMin(parts[1]) ?: return false
+        val start = parseTimeTokenMin(parts[0]) ?: return false
+        val end = parseTimeTokenMin(parts[1]) ?: return false
         val cur = nowHour * 60 + nowMinute
         return if (start <= end) cur in start..end else cur >= start || cur <= end
     }
+
+    fun isOutsideBusinessHours(enabled: Boolean, startHour: Int, endHour: Int): Boolean =
+        enabled && startHour != endHour &&
+            !isCurrentTimeInRange("${startHour.toString().padStart(2, '0')}:00-${endHour.toString().padStart(2, '0')}:00")
+
+    fun doesRuleSilenceCall(triggerType: String, triggerValue: String, actionType: String, isFamilyOrEmergency: Boolean): Boolean =
+        (triggerType == "TIME_WINDOW" || triggerType == "TIME_RANGE") &&
+            actionType.startsWith("SILENCE") &&
+            !(actionType == "SILENCE_EXCEPT_FAMILY" && isFamilyOrEmergency) &&
+            isCurrentTimeInRange(triggerValue)
 
     fun evaluateRuleMatch(pattern: String, ruleType: String, rawNumber: String): Boolean {
         val pNorm = normalizeNumberForMatch(pattern)
@@ -327,7 +338,8 @@ object ArabicPhoneUtils {
             "PREFIX" -> (pNorm.isNotEmpty() && normalized.startsWith(pNorm)) || (pDigits.isNotEmpty() && digits.startsWith(pDigits))
             "CONTAINS" -> pDigits.isNotEmpty() && digits.contains(pDigits)
             "ENDS_WITH" -> pDigits.isNotEmpty() && digits.endsWith(pDigits)
-            "COUNTRY" -> pNorm.isNotEmpty() && normalized.startsWith(pNorm)
+            "COUNTRY" -> (if (pNorm.startsWith("+")) pNorm else pDigits.removePrefix("00").let { if (it.isNotEmpty()) "+$it" else "" })
+                .let { it.isNotEmpty() && normalized.startsWith(it) }
             else -> false
         }
     }
@@ -349,6 +361,7 @@ object ArabicPhoneUtils {
                 else -> it
             }
         }
+        if (d.isBlank()) return ""
         return if (message.isNotBlank()) "https://wa.me/$d?text=${android.net.Uri.encode(message)}" else "https://wa.me/$d"
     }
 
@@ -397,9 +410,7 @@ object ArabicPhoneUtils {
 
     fun formatDuration(seconds: Long): String {
         if (seconds <= 0) return "0 ث"
-        val h = seconds / 3600
-        val m = (seconds % 3600) / 60
-        val s = seconds % 60
+        val h = seconds / 3600; val m = (seconds % 3600) / 60; val s = seconds % 60
         return when {
             h > 0 -> "${h} س ${m} د"
             m > 0 && s > 0 -> "${m} د ${s} ث"
@@ -409,14 +420,8 @@ object ArabicPhoneUtils {
     }
 
     fun formatTimerClock(seconds: Long): String {
-        val h = seconds / 3600
-        val m = (seconds % 3600) / 60
-        val s = seconds % 60
-        return if (h > 0) {
-            String.format(Locale.US, "%02d:%02d:%02d", h, m, s)
-        } else {
-            String.format(Locale.US, "%02d:%02d", m, s)
-        }
+        val h = seconds / 3600; val m = (seconds % 3600) / 60; val s = seconds % 60
+        return if (h > 0) String.format(Locale.US, "%02d:%02d:%02d", h, m, s) else String.format(Locale.US, "%02d:%02d", m, s)
     }
 
     fun formatRelativeTime(timestamp: Long): String {
@@ -439,12 +444,15 @@ object ArabicPhoneUtils {
         val cal = Calendar.getInstance()
         val todayYear = cal.get(Calendar.YEAR)
         val todayDay = cal.get(Calendar.DAY_OF_YEAR)
+        cal.add(Calendar.DAY_OF_YEAR, -1)
+        val yestYear = cal.get(Calendar.YEAR)
+        val yestDay = cal.get(Calendar.DAY_OF_YEAR)
         cal.timeInMillis = timestamp
         val targetYear = cal.get(Calendar.YEAR)
         val targetDay = cal.get(Calendar.DAY_OF_YEAR)
         return when {
             todayYear == targetYear && todayDay == targetDay -> "اليوم"
-            todayYear == targetYear && todayDay - 1 == targetDay -> "أمس"
+            yestYear == targetYear && yestDay == targetDay -> "أمس"
             else -> DATE_FORMAT_DAY_HEADER.get()?.format(Date(timestamp)).orEmpty()
         }
     }
@@ -459,17 +467,14 @@ object ArabicPhoneUtils {
         return "$date • ${formatExactTime(timestamp)}"
     }
 
-    fun greetingByHour(): String = ""
-
-    private val HEX_CHARS = "0123456789abcdef".toCharArray()
-
     fun sha256(input: String): String {
+        val hex = "0123456789abcdef"
         val bytes = MessageDigest.getInstance("SHA-256").digest(input.toByteArray(Charsets.UTF_8))
         val out = CharArray(bytes.size * 2)
         for (i in bytes.indices) {
             val v = bytes[i].toInt() and 0xFF
-            out[i * 2] = HEX_CHARS[v ushr 4]
-            out[i * 2 + 1] = HEX_CHARS[v and 0x0F]
+            out[i * 2] = hex[v ushr 4]
+            out[i * 2 + 1] = hex[v and 0x0F]
         }
         return String(out)
     }
@@ -477,8 +482,8 @@ object ArabicPhoneUtils {
     fun normalizeSortLetter(name: String): String {
         val first = name.trim().firstOrNull() ?: return "#"
         return when {
-            first in 'أ'..'آ' || first == 'ا' -> "أ"
-            first in 'ا'..'ي' -> first.toString()
+            first == 'أ' || first == 'إ' || first == 'آ' || first == 'ٱ' || first == 'ا' -> "أ"
+            first in 'ب'..'ي' -> first.toString()
             first.isLetter() -> first.uppercaseChar().toString()
             else -> "#"
         }

@@ -108,7 +108,7 @@ fun ToolsHubGrid(
         ToolTile(ToolsDestination.DIAGNOSTICS_BACKUP, "التشخيص والتشفير", "AES-256 • فلاش • TTS", "نسخ احتياطي استعادة بطارية صوت", Icons.Outlined.Settings, Color(0xFF6B534C)),
         ToolTile(ToolsDestination.DUPLICATES_CLEANER, "تنظيف ودمج المكررات", "$duplicateCount مجموعة مكررة", "دمج تدقيق تنظيف اسماء قصيرة", Icons.Outlined.CleaningServices, SimTwoColor),
         ToolTile(ToolsDestination.EMERGENCY_CARD, "بطاقة الطوارئ SOS", "بيانات طبية وأرقام عاجلة", "دم حساسية دواء طوارئ", Icons.Outlined.HealthAndSafety, CallMissedRed),
-        ToolTile(ToolsDestination.MY_CARD_QR, "بطاقتي الشخصية QR", "مشاركة سريعة بالباركود", "كرت بطاقة باركود vcf", Icons.Outlined.QrCode2, SalmonPrimary),
+        ToolTile(ToolsDestination.MY_CARD_QR, "بطاقتي الشخصية vCard", "مشاركة بطاقة ونمط مرئي", "كرت بطاقة باركود vcf", Icons.Outlined.QrCode2, SalmonPrimary),
         ToolTile(ToolsDestination.CALL_PREVIEW, "معاينة شاشة الاتصال", "تجربة الثيم والآلة الحاسبة", "تجربة مكالمة رنين شاشة", Icons.Outlined.PhoneInTalk, CallIncomingGreen),
         ToolTile(ToolsDestination.FEATURE_CATALOG, "دليل المزايا التفاعلي", "خريطة شاملة والوصول السريع", "قائمة ميزات 700 دليل", Icons.Outlined.Checklist, SalmonDeep),
     )

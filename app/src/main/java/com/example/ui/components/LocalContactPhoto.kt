@@ -2,8 +2,8 @@ package com.example.ui.components
 
 import android.content.Context
 import android.graphics.BitmapFactory
-import android.net.Uri
 import android.util.LruCache
+import androidx.core.net.toUri
 import androidx.compose.foundation.Image
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.produceState
@@ -31,7 +31,7 @@ private object ContactPhotoCache {
     }
 
     fun decodeSampled(context: Context, uriString: String, bucketPx: Int): ImageBitmap? {
-        val uri = runCatching { Uri.parse(uriString) }.getOrNull() ?: return null
+        val uri = runCatching { uriString.toUri() }.getOrNull() ?: return null
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         runCatching {
             context.contentResolver.openInputStream(uri)?.use { stream ->
@@ -47,11 +47,15 @@ private object ContactPhotoCache {
             }
         }
         val opts = BitmapFactory.Options().apply { inSampleSize = sample }
-        return runCatching {
+        return try {
             context.contentResolver.openInputStream(uri)?.use { stream ->
                 BitmapFactory.decodeStream(stream, null, opts)?.asImageBitmap()
             }
-        }.getOrNull()
+        } catch (_: Exception) {
+            null
+        } catch (_: OutOfMemoryError) {
+            null
+        }
     }
 }
 

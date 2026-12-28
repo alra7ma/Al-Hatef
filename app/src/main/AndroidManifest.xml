@@ -116,6 +116,7 @@
             android:launchMode="singleInstance"
             android:showOnLockScreen="true"
             android:turnScreenOn="true"
+            tools:targetApi="o_mr1"
             android:theme="@style/Theme.MyApplication" />
 
         <service

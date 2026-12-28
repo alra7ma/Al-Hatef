@@ -59,9 +59,11 @@ import com.example.util.ArabicPhoneUtils
 @Composable
 internal fun PostCallSummaryCard(
     endedNum: String,
+    endedName: String? = null,
     durationSec: Long,
     quickNote: String,
     onQuickNoteChange: (String) -> Unit,
+    onCallBack: (() -> Unit)? = null,
     onOpenWhatsApp: () -> Unit,
     onAddReminder: () -> Unit,
     onSaveAndClose: () -> Unit,
@@ -85,10 +87,20 @@ internal fun PostCallSummaryCard(
                 Spacer(Modifier.height(12.dp))
                 Text("انتهت المكالمة", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(6.dp))
+                if (!endedName.isNullOrBlank() && endedName != endedNum) {
+                    Text(endedName, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                }
                 Text(ArabicPhoneUtils.formatLtr(endedNum), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text("المدة: ${ArabicPhoneUtils.formatDuration(durationSec)}", style = MaterialTheme.typography.bodyMedium)
                 Spacer(Modifier.height(20.dp))
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (onCallBack != null) {
+                        Button(onClick = onCallBack, modifier = Modifier.weight(1f)) {
+                            Icon(Icons.Default.Call, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text(if (durationSec == 0L) "إعادة" else "اتصال")
+                        }
+                    }
                     OutlinedButton(onClick = onOpenWhatsApp, modifier = Modifier.weight(1f)) { Text("واتساب") }
                     OutlinedButton(onClick = onAddReminder, modifier = Modifier.weight(1f)) {
                         Icon(Icons.Outlined.AccessAlarm, contentDescription = null, modifier = Modifier.size(18.dp))

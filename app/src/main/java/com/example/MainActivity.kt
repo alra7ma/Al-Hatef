@@ -12,6 +12,7 @@ import com.example.data.model.AppTab
 import com.example.data.model.ToolsDestination
 import com.example.system.AlHatefWidgetProvider
 import com.example.system.FloatingPreviewOverlay
+import com.example.system.SmsDeliverReceiver
 import com.example.ui.theme.AlHatefTheme
 import com.example.ui.viewmodel.AlHatefViewModel
 import com.example.util.ArabicPhoneUtils
@@ -22,7 +23,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        handleDialIntent(intent)
+        if (savedInstanceState == null) handleDialIntent(intent)
 
         setContent {
             val settings by viewModel.settings.collectAsStateWithLifecycle()
@@ -43,6 +44,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        setIntent(intent)
         handleDialIntent(intent)
     }
 
@@ -60,6 +62,7 @@ class MainActivity : ComponentActivity() {
     private fun handleDialIntent(intent: Intent?) {
         if (intent == null) return
         val target = intent.getStringExtra(AlHatefWidgetProvider.EXTRA_START_TARGET)
+        val smsAddrExtra = intent.getStringExtra(SmsDeliverReceiver.EXTRA_SMS_ADDRESS)
         if (target == "EMERGENCY") {
             viewModel.openTools(ToolsDestination.EMERGENCY_CARD)
         } else if (!target.isNullOrBlank()) {
@@ -67,14 +70,18 @@ class MainActivity : ComponentActivity() {
                 viewModel.setTab(tab)
             }
         }
+        if (!smsAddrExtra.isNullOrBlank()) {
+            viewModel.setTab(AppTab.MESSAGES)
+            viewModel.openSmsThread(smsAddrExtra)
+        }
         when (intent.action) {
             Intent.ACTION_DIAL, Intent.ACTION_VIEW, Intent.ACTION_SENDTO, Intent.ACTION_SEND -> {
                 val scheme = intent.data?.scheme?.lowercase().orEmpty()
                 if (scheme in listOf("sms", "smsto", "mms", "mmsto")) {
-                    val addr = intent.data?.schemeSpecificPart?.substringBefore("?").orEmpty()
+                    val addr = android.net.Uri.decode(intent.data?.schemeSpecificPart?.substringBefore("?").orEmpty())
                     viewModel.setTab(AppTab.MESSAGES)
                     if (addr.isNotBlank()) viewModel.openSmsThread(addr)
-                } else {
+                } else if (scheme == "tel" || intent.action == Intent.ACTION_DIAL) {
                     val number = intent.data?.schemeSpecificPart.orEmpty()
                     if (number.isNotBlank()) {
                         viewModel.updateDialInput(number)

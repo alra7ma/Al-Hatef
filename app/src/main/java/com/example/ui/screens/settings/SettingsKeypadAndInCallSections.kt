@@ -263,6 +263,15 @@ internal fun SettingsInCallCustomizerCard(
         SettingsSwitchRow("إخفاء بيانات المتصل على شاشة القفل", settings.hideCallerOnLockscreen) { v ->
             onUpdateSettings { it.copy(hideCallerOnLockscreen = v) }
         }
+        SettingsSwitchRow("تمويه شاشة المكالمة عند قفل الهاتف", settings.lockScreenPrivacyBlur) { v ->
+            onUpdateSettings { it.copy(lockScreenPrivacyBlur = v) }
+        }
+        SettingsSwitchRow("مكبر الصوت تلقائياً عند الإبعاد عن الأذن", settings.autoSpeakerOnMove) { v ->
+            onUpdateSettings { it.copy(autoSpeakerOnMove = v) }
+        }
+        SettingsSwitchRow("اهتزاز عند انتهاء المكالمة", settings.disconnectVibrate) { v ->
+            onUpdateSettings { it.copy(disconnectVibrate = v) }
+        }
 
         Button(onClick = onOpenCallPreview, modifier = Modifier.fillMaxWidth()) {
             Icon(Icons.Default.Visibility, contentDescription = null, modifier = Modifier.size(18.dp))

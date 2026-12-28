@@ -354,12 +354,16 @@ fun MyCardQrScreen(
     var phone by remember(settings.myCardPhone) { mutableStateOf(settings.myCardPhone) }
     var email by remember(settings.myCardEmail) { mutableStateOf(settings.myCardEmail) }
     var org by remember(settings.myCardOrg) { mutableStateOf(settings.myCardOrg) }
-    val vcard = "BEGIN:VCARD\nVERSION:3.0\nFN:$name\nTEL:$phone\nEMAIL:$email\nORG:$org\nEND:VCARD"
+    fun escVCard(s: String) = s.trim().replace("\\", "\\\\").replace("\r", " ").replace("\n", "\\n").replace(";", "\\;").replace(",", "\\,")
+    val vcard = "BEGIN:VCARD\nVERSION:3.0\nFN:${escVCard(name)}\nTEL:${escVCard(phone)}\nEMAIL:${escVCard(email)}\nORG:${escVCard(org)}\nEND:VCARD"
 
-    ToolsSubScreenScaffold(title = "بطاقتي الشخصية QR", onBack = onBack) {
+    ToolsSubScreenScaffold(title = "بطاقتي الشخصية vCard", onBack = onBack) {
         LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             item {
-                VisualCardMatrix(vcard, modifier = Modifier.size(210.dp))
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    VisualCardMatrix(vcard, modifier = Modifier.size(210.dp))
+                    Text("نمط مرئي للبطاقة — شاركها كنص vCard أو رابط واتساب", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
             item {
                 Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
@@ -378,8 +382,8 @@ fun MyCardQrScreen(
                                 Text("مشاركة vCard")
                             }
                         }
-                        if (phone.isNotBlank()) {
-                            val waLink = ArabicPhoneUtils.buildWhatsAppUrl(phone)
+                        val waLink = ArabicPhoneUtils.buildWhatsAppUrl(phone)
+                        if (waLink.isNotBlank()) {
                             OutlinedButton(
                                 onClick = { onShare("تواصل معي مباشرة عبر واتساب:\n$name\n$waLink") },
                                 modifier = Modifier.fillMaxWidth(),

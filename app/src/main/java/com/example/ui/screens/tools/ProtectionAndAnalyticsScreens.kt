@@ -201,11 +201,10 @@ fun BlocklistScreen(
                             FilterChip(selected = isWhitelist, onClick = { isWhitelist = true }, label = { Text("قائمة بيضاء") })
                         }
                         Button(
+                            enabled = pattern.isNotBlank(),
                             onClick = {
-                                if (pattern.isNotBlank()) {
-                                    onAddRule(pattern, ruleType.name, category, isWhitelist)
-                                    pattern = ""
-                                }
+                                onAddRule(pattern, ruleType.name, category, isWhitelist)
+                                pattern = ""
                             },
                             modifier = Modifier.fillMaxWidth(),
                         ) {

@@ -2,6 +2,7 @@ package com.example
 
 import android.content.Intent
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import com.example.data.local.AutomationRuleEntity
 import com.example.data.local.BlockedEventEntity
 import com.example.data.local.BlockedRuleEntity
@@ -39,7 +40,9 @@ import com.example.ui.screens.tools.TemplatesAndUssdScreen
 import com.example.ui.screens.tools.TravelAndWorldClockScreen
 import com.example.ui.viewmodel.AlHatefViewModel
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 internal fun ToolsDestinationRouter(
@@ -64,6 +67,8 @@ internal fun ToolsDestinationRouter(
     customGroups: List<CustomGroupEntity>,
     callScripts: List<CallScriptEntity>,
     currentRingerMode: Int,
+    resumeTick: Int = 0,
+    onAddReminder: (String, String, String, Long) -> Unit = { n, p, t, d -> viewModel.addReminder(n, p, t, d) },
     onRingerModeChanged: (Int) -> Unit,
     onLaunchPermissions: () -> Unit,
     onLaunchRole: (Intent) -> Unit,
@@ -80,11 +85,13 @@ internal fun ToolsDestinationRouter(
             notesCount = callNotes.size,
             onOpen = { viewModel.openTools(it) },
         )
-        ToolsDestination.BLOCKLIST -> BlocklistScreen(
+        ToolsDestination.BLOCKLIST -> {
+            val isScreeningHeld = remember(resumeTick, hasContactsPerm, hasCallLogPerm) { viewModel.telecom.isCallScreeningHolder() }
+            BlocklistScreen(
             rules = blockedRules,
             events = blockedEvents,
             settings = settings,
-            isScreeningRoleHeld = viewModel.telecom.isCallScreeningHolder(),
+            isScreeningRoleHeld = isScreeningHeld,
             onRequestScreeningRole = {
                 viewModel.telecom.createRequestCallScreeningIntent()?.let(onLaunchRole)
                     ?: viewModel.showMessage("هذا الجهاز لا يدعم دور فحص المكالمات")
@@ -97,11 +104,17 @@ internal fun ToolsDestinationRouter(
             onAddSpamPack = { viewModel.addRegionalSpamPack(it) },
             onBack = { viewModel.goBackFromTools() },
         )
+        }
         ToolsDestination.ANALYTICS -> AnalyticsScreen(
             stats = stats,
             settings = settings,
             onUpdateSettings = { viewModel.updateSettings(it) },
-            onExportCsv = { onExportDocument(viewModel.buildCsvExport(), "alhatef_analytics.csv") },
+            onExportCsv = {
+                scope.launch {
+                    val csv = withContext(Dispatchers.IO) { viewModel.buildCsvExport() }
+                    onExportDocument(csv, "alhatef_analytics.csv")
+                }
+            },
             onBack = { viewModel.goBackFromTools() },
         )
         ToolsDestination.AUTOMATION -> AutomationScreen(
@@ -131,7 +144,7 @@ internal fun ToolsDestinationRouter(
             reminders = reminders,
             campaignItems = campaignItems,
             onCall = { viewModel.requestCall(it) },
-            onAddReminder = { n, p, t, d -> viewModel.addReminder(n, p, t, d) },
+            onAddReminder = onAddReminder,
             onToggleReminder = { viewModel.toggleReminderDone(it) },
             onDeleteReminder = { viewModel.deleteReminder(it) },
             onAddCampaignItem = { n, p -> viewModel.addCampaignItem(n, p) },
@@ -178,7 +191,7 @@ internal fun ToolsDestinationRouter(
         )
         ToolsDestination.NUMBER_TOOLS -> NumberToolsScreen(
             homeCountryCode = settings.homeCountryCode,
-            clipboardText = viewModel.readRawClipboardText(),
+            clipboardText = "",
             onReadClipboard = { viewModel.readRawClipboardText() },
             onCall = { viewModel.requestCall(it) },
             onWhatsApp = { viewModel.telecom.openWhatsApp(it) },
@@ -213,14 +226,19 @@ internal fun ToolsDestinationRouter(
             onUpdateSettings = { viewModel.updateSettings(it) },
             onBack = { viewModel.goBackFromTools() },
         )
-        ToolsDestination.DIAGNOSTICS_BACKUP -> DiagnosticsAndBackupScreen(
+        ToolsDestination.DIAGNOSTICS_BACKUP -> {
+            val hasCallPhonePerm = remember(resumeTick, hasContactsPerm, hasCallLogPerm) { viewModel.telecom.hasCallPhonePermission() }
+            val isDefaultDialer = remember(resumeTick, hasContactsPerm, hasCallLogPerm) { viewModel.telecom.isDefaultDialer() }
+            val isScreeningHolder = remember(resumeTick, hasContactsPerm, hasCallLogPerm) { viewModel.telecom.isCallScreeningHolder() }
+            val isIgnoringBattery = remember(resumeTick) { viewModel.telecom.isIgnoringBatteryOptimizations() }
+            DiagnosticsAndBackupScreen(
             settings = settings,
             hasContactsPerm = hasContactsPerm,
             hasCallLogPerm = hasCallLogPerm,
-            hasCallPhonePerm = viewModel.telecom.hasCallPhonePermission(),
-            isDefaultDialer = viewModel.telecom.isDefaultDialer(),
-            isScreeningHolder = viewModel.telecom.isCallScreeningHolder(),
-            isIgnoringBattery = viewModel.telecom.isIgnoringBatteryOptimizations(),
+            hasCallPhonePerm = hasCallPhonePerm,
+            isDefaultDialer = isDefaultDialer,
+            isScreeningHolder = isScreeningHolder,
+            isIgnoringBattery = isIgnoringBattery,
             onUpdateSettings = { viewModel.updateSettings(it) },
             onRequestDialerRole = {
                 viewModel.telecom.createRequestDefaultDialerIntent()?.let(onLaunchRole)
@@ -231,15 +249,23 @@ internal fun ToolsDestinationRouter(
                     ?: viewModel.showMessage("تعذر فتح طلب خدمة الحظر")
             },
             onRequestPerms = onLaunchPermissions,
-            onTestFlash = { scope.launch { viewModel.telecom.blinkFlash(3) } },
+            onTestFlash = { scope.launch(Dispatchers.IO) { viewModel.telecom.blinkFlash(3) } },
             onTestTts = { viewModel.telecom.speakArabic("تجربة نطق اسم المتصل من تطبيق الهاتف") },
             onExportJsonBackup = { pass ->
-                scope.launch { onExportDocument(viewModel.buildJsonBackup(pass), "alhatef_backup.json") }
+                scope.launch {
+                    val out = viewModel.buildJsonBackup(pass)
+                    if (out.isNotBlank()) onExportDocument(out, "alhatef_backup.json")
+                }
             },
             onImportJsonBackup = { pass ->
                 onImportDocument("json", pass, arrayOf("application/json", "*/*"))
             },
-            onExportVcf = { onExportDocument(viewModel.buildVcfExport(), "alhatef_contacts.vcf") },
+            onExportVcf = {
+                scope.launch {
+                    val vcf = withContext(Dispatchers.IO) { viewModel.buildVcfExport() }
+                    onExportDocument(vcf, "alhatef_contacts.vcf")
+                }
+            },
             onImportVcf = {
                 onImportDocument("vcf", "", arrayOf("text/x-vcard", "text/vcard", "*/*"))
             },
@@ -247,6 +273,7 @@ internal fun ToolsDestinationRouter(
             onClearLocalData = { viewModel.clearLocalExtras() },
             onBack = { viewModel.goBackFromTools() },
         )
+        }
         ToolsDestination.DUPLICATES_CLEANER -> DuplicatesCleanerScreen(
             groups = duplicates,
             allContacts = allContacts,

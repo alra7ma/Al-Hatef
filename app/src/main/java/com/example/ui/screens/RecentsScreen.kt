@@ -192,7 +192,8 @@ fun RecentsScreen(
             }
             val byDay = LinkedHashMap<String, MutableList<CallLogEntry>>()
             for (entry in finalEntries) {
-                byDay.getOrPut(dayLabelFor(entry.timestamp)) { mutableListOf() }.add(entry)
+                val label = if (filter != CallFilter.PINNED && entry.isPinned) "المثبتة" else dayLabelFor(entry.timestamp)
+                byDay.getOrPut(label) { mutableListOf() }.add(entry)
             }
             byDay
         }
@@ -316,8 +317,9 @@ fun RecentsScreen(
     }
 
     detailLog?.let { log ->
+        val liveLog = logs.firstOrNull { it.id == log.id } ?: log
         CallLogDetailSheet(
-            log = log,
+            log = liveLog,
             allLogs = logs,
             noteText = noteText,
             onNoteTextChange = { noteText = it },

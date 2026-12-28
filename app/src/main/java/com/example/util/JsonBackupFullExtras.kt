@@ -20,7 +20,7 @@ internal object JsonBackupFullExtras {
         contacts: List<ContactEntry>,
         callLogs: List<CallLogEntry>,
     ): String {
-        val root = JSONObject(JsonBackupCodec.exportJsonBackup(dao))
+        val root = JsonBackupCodec.exportJsonObject(dao)
         root.put("version", 3)
         root.put("settings", SettingsJsonCodec.encode(prefs.current()))
 
@@ -108,21 +108,21 @@ internal object JsonBackupFullExtras {
         dao: AlHatefDao,
         prefs: PreferencesManager,
         json: String,
+        onReminderRestored: ((com.example.data.local.ReminderEntity) -> Unit)? = null,
+        existingSystemKeys: Set<String> = emptySet(),
     ): Int {
-        var count = JsonBackupCodec.importJsonBackup(dao, json)
+        var count = JsonBackupCodec.importJsonBackup(dao, json, onReminderRestored)
         val root = JSONObject(json)
 
         root.optJSONObject("settings")?.let { sObj ->
-            val current: AppSettings = prefs.current()
-            val decoded = SettingsJsonCodec.decode(sObj, current)
-            prefs.update { decoded }
+            prefs.update { cur -> SettingsJsonCodec.decode(sObj, cur) }
             count++
         }
 
         root.optJSONArray("callLogFlags")?.let { arr ->
             for (i in 0 until arr.length()) {
                 val o = arr.optJSONObject(i) ?: continue
-                val key = o.optString("callKey")
+                val key = o.optString("callKey").trim()
                 if (key.isNotBlank()) {
                     dao.upsertCallLogFlag(
                         CallLogFlagEntity(
@@ -138,17 +138,24 @@ internal object JsonBackupFullExtras {
         }
 
         root.optJSONArray("blockedEvents")?.let { arr ->
-            val existing = dao.dumpBlockedEvents().map { "${it.number}|${it.timestamp}" }.toMutableSet()
+            val existingRows = dao.dumpBlockedEvents()
+            val existingWithTs = existingRows.map { "${it.number}|${it.timestamp}" }.toMutableSet()
+            val existingNoTs = existingRows.map { "${it.number}|${it.reason}" }.toMutableSet()
+            val now = System.currentTimeMillis()
             for (i in 0 until arr.length()) {
                 val o = arr.optJSONObject(i) ?: continue
                 val num = o.optString("number")
+                val reason = o.optString("reason", "")
                 val ts = o.optLong("timestamp", 0L)
-                if (num.isNotBlank() && existing.add("$num|$ts")) {
+                val finalTs = if (ts > 0L) ts else now
+                val isNew = if (ts > 0L) existingWithTs.add("$num|$finalTs") else existingNoTs.add("$num|$reason")
+                if (num.isNotBlank() && isNew) {
+                    if (ts > 0L) existingNoTs.add("$num|$reason") else existingWithTs.add("$num|$finalTs")
                     dao.insertBlockedEvent(
                         BlockedEventEntity(
                             number = num,
-                            reason = o.optString("reason", ""),
-                            timestamp = if (ts > 0L) ts else System.currentTimeMillis(),
+                            reason = reason,
+                            timestamp = finalTs,
                         )
                     )
                     count++
@@ -176,7 +183,7 @@ internal object JsonBackupFullExtras {
 
         // Restore system contacts snapshot into local_contacts ONLY if not already present (zero duplicates)
         root.optJSONArray("systemContactsSnapshot")?.let { arr ->
-            val existingKeys = dao.dumpLocalContacts().map { ArabicPhoneUtils.digitsOnly(it.phoneNumber).takeLast(9) }.toMutableSet()
+            val existingKeys = (dao.dumpLocalContacts().map { ArabicPhoneUtils.digitsOnly(it.phoneNumber).takeLast(9) } + existingSystemKeys).toMutableSet()
             for (i in 0 until arr.length()) {
                 val o = arr.optJSONObject(i) ?: continue
                 val phone = o.optString("primaryNumber")

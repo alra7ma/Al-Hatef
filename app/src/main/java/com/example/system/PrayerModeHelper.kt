@@ -1,5 +1,6 @@
 package com.example.system
 
+import android.annotation.SuppressLint
 import android.app.AlarmManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -11,6 +12,7 @@ import android.media.AudioManager
 import android.os.Build
 import android.provider.Settings
 import androidx.core.app.NotificationCompat
+import androidx.core.content.edit
 import com.example.MainActivity
 import com.example.R
 
@@ -56,28 +58,50 @@ object PrayerModeHelper {
             openDndAccessSettings(context)
             return false
         }
-        val prevMode = am.ringerMode
-        val endMillis = System.currentTimeMillis() + durationMinutes.coerceIn(5, 240) * 60_000L
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
-            .putInt(KEY_PREV_RINGER, prevMode)
-            .putLong(KEY_END_MILLIS, endMillis)
-            .apply()
+        val clamped = durationMinutes.coerceIn(5, 240)
+        val sp = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val prevMode = if (isActive(context)) {
+            sp.getInt(KEY_PREV_RINGER, AudioManager.RINGER_MODE_NORMAL)
+        } else {
+            am.ringerMode
+        }
+        val endMillis = System.currentTimeMillis() + clamped * 60_000L
 
         val silenced = runCatching {
             am.ringerMode = AudioManager.RINGER_MODE_SILENT
             true
         }.getOrDefault(false)
-        if (!silenced) return false
+        if (!silenced) {
+            if (!isActive(context)) sp.edit { remove(KEY_END_MILLIS) }
+            return false
+        }
 
+        sp.edit {
+            putInt(KEY_PREV_RINGER, prevMode)
+            putLong(KEY_END_MILLIS, endMillis)
+        }
         scheduleRestoreAlarm(context, endMillis)
-        showOngoingNotification(context, durationMinutes)
+        showOngoingNotification(context, clamped)
         return true
+    }
+
+    fun rescheduleIfActive(context: Context) {
+        val sp = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val endMillis = sp.getLong(KEY_END_MILLIS, 0L)
+        if (endMillis <= 0L) return
+        val remaining = endMillis - System.currentTimeMillis()
+        if (remaining <= 0L) {
+            restoreNow(context)
+        } else {
+            scheduleRestoreAlarm(context, endMillis)
+            showOngoingNotification(context, ((remaining + 59_999L) / 60_000L).toInt())
+        }
     }
 
     fun restoreNow(context: Context) {
         val sp = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val prevMode = sp.getInt(KEY_PREV_RINGER, AudioManager.RINGER_MODE_NORMAL)
-        sp.edit().remove(KEY_END_MILLIS).apply()
+        sp.edit { remove(KEY_END_MILLIS) }
 
         val am = context.getSystemService(AudioManager::class.java)
         val nm = context.getSystemService(NotificationManager::class.java)
@@ -89,12 +113,16 @@ object PrayerModeHelper {
             context,
             REQ_RESTORE,
             Intent(context, PrayerModeRestoreReceiver::class.java).setAction(ACTION_RESTORE_PRAYER_MODE),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
         )
-        alarm?.cancel(pi)
+        if (pi != null) {
+            alarm?.cancel(pi)
+            pi.cancel()
+        }
         nm?.cancel(NOTIF_ID)
     }
 
+    @SuppressLint("MissingPermission")
     private fun scheduleRestoreAlarm(context: Context, triggerAtMillis: Long) {
         val alarm = context.getSystemService(AlarmManager::class.java) ?: return
         val pi = PendingIntent.getBroadcast(
@@ -103,10 +131,13 @@ object PrayerModeHelper {
             Intent(context, PrayerModeRestoreReceiver::class.java).setAction(ACTION_RESTORE_PRAYER_MODE),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
+        val canExact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarm.canScheduleExactAlarms()
         runCatching {
-            alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pi)
+            if (canExact) alarm.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pi)
+            else alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pi)
         }.onFailure {
-            runCatching { alarm.set(AlarmManager.RTC_WAKEUP, triggerAtMillis, pi) }
+            runCatching { alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pi) }
+                .onFailure { runCatching { alarm.set(AlarmManager.RTC_WAKEUP, triggerAtMillis, pi) } }
         }
     }
 
@@ -131,7 +162,7 @@ object PrayerModeHelper {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val notif = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_stat_phone)
             .setContentTitle("وضع الصلاة مفعّل (صامت مؤقت)")
             .setContentText("سيعود الصوت تلقائياً بعد $durationMinutes دقيقة")
             .setOngoing(true)

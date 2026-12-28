@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -19,6 +20,8 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import com.example.data.model.ContactEntry
 import com.example.system.FloatingPreviewOverlay
 import com.example.ui.components.LtrPhoneText
@@ -105,6 +108,7 @@ internal fun AlHatefOverlays(
                     isVaulted = vault, isLocked = locked, birthday = bday, periodicDays = pDays,
                 )
             },
+            onToggleEmergency = { num, allowed -> viewModel.saveContactMeta(num, isEmergency = allowed) },
         )
     }
 
@@ -155,13 +159,13 @@ internal fun AlHatefOverlays(
                     OutlinedTextField(
                         value = pinInput,
                         onValueChange = {
-                            if (it.length <= 4) {
-                                pinInput = it.filter(Char::isDigit)
-                                wrongPin = false
-                            }
+                            pinInput = it.filter(Char::isDigit).take(4)
+                            wrongPin = false
                         },
                         label = { Text("رمز PIN") },
                         singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                         isError = wrongPin,
                     )
                     if (wrongPin) {
@@ -170,7 +174,10 @@ internal fun AlHatefOverlays(
                 }
             },
             confirmButton = {
-                Button(onClick = { if (!viewModel.unlockContactWithPin(pinInput)) wrongPin = true }) { Text("فتح") }
+                Button(
+                    enabled = pinInput.length == 4,
+                    onClick = { if (!viewModel.unlockContactWithPin(pinInput)) wrongPin = true },
+                ) { Text("فتح") }
             },
             dismissButton = {
                 TextButton(onClick = { viewModel.dismissLockedContactPrompt() }) { Text("إلغاء") }

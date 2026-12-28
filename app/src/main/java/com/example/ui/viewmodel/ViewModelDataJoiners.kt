@@ -45,7 +45,9 @@ internal fun enrichCallLogs(
         }
     }
     val flagMap = flags.associateBy { it.callKey }
-    val noteMap = notes.groupBy { ArabicPhoneUtils.digitsOnly(it.normalizedNumber).takeLast(9) }
+    val noteMap = notes
+        .mapNotNull { n -> ArabicPhoneUtils.digitsOnly(n.normalizedNumber).takeLast(9).takeIf { it.isNotEmpty() }?.let { it to n } }
+        .groupBy({ it.first }, { it.second })
     val suffixCache = HashMap<String, String>(512)
     val shortMatchCache = HashMap<String, ContactEntry?>(64)
     val out = ArrayList<CallLogEntry>(logs.size)
@@ -64,8 +66,8 @@ internal fun enrichCallLogs(
                 if (shortMatchCache.size < 512) shortMatchCache[log.number] = it
             }
         }
-        val flag = flagMap[key] ?: flagMap[log.id.toString()]
-        val latestNote = noteMap[key]?.firstOrNull()?.note.orEmpty()
+        val flag = if (key.isNotEmpty()) flagMap[key] else (flagMap["id_${log.id}"] ?: flagMap[log.id.toString()])
+        val latestNote = if (key.isNotEmpty()) noteMap[key]?.firstOrNull()?.note.orEmpty() else ""
         if (matched == null && flag == null && latestNote.isEmpty() &&
             !log.isSaved && !log.isPinned && !log.isStarred && !log.callbackDone && log.note.isEmpty()
         ) {
@@ -113,18 +115,26 @@ internal fun matchKeypadContacts(
         if (c.isArchived || c.isVaulted) continue
         val extra = if (c.notes.isBlank() && c.organization.isBlank() && c.jobTitle.isBlank() && c.customTag.isBlank()) ""
         else "${c.notes} ${c.organization} ${c.jobTitle} ${c.customTag}"
-        if (!ArabicPhoneUtils.matchesQuery(cleanQ, c.displayName, c.primaryNumber, extra)) continue
+        val matchedByAltNumber = qDigits.isNotEmpty() && c.numbers.any {
+            ArabicPhoneUtils.digitsOnly(it.number).contains(qDigits)
+        }
+        if (!matchedByAltNumber && !ArabicPhoneUtils.matchesQuery(cleanQ, c.displayName, c.primaryNumber, extra)) continue
 
         val calls = contactCallCount(c, callCounts)
-        val numDigits = if (qDigits.isNotEmpty()) ArabicPhoneUtils.digitsOnly(c.primaryNumber) else ""
+        val allNumDigits = if (qDigits.isNotEmpty()) {
+            (sequenceOf(c.primaryNumber) + c.numbers.asSequence().map { it.number })
+                .map { ArabicPhoneUtils.digitsOnly(it) }
+                .filter { it.isNotEmpty() }
+                .toList()
+        } else emptyList()
         val nameT9 = if (qDigits.isNotEmpty()) ArabicPhoneUtils.toT9(c.displayName) else ""
         val wordInitT9 = if (qDigits.length in 2..6) ArabicPhoneUtils.wordInitialsT9(c.displayName) else ""
         val relevance = when {
-            qDigits.isNotEmpty() && numDigits.startsWith(qDigits) -> 100
+            qDigits.isNotEmpty() && allNumDigits.any { it.startsWith(qDigits) } -> 100
             qDigits.isNotEmpty() && nameT9.startsWith(qDigits) -> 92
             qDigits.length in 2..6 && wordInitT9.startsWith(qDigits) -> 88
             qDigits.isNotEmpty() && nameT9.contains(qDigits) -> 80
-            qDigits.isNotEmpty() && numDigits.contains(qDigits) -> 70
+            qDigits.isNotEmpty() && allNumDigits.any { it.contains(qDigits) } -> 70
             else -> 50
         } + (if (c.isStarred) 15 else 0) + (if (c.preferredSim in 1..2) 3 else 0)
         scored.add(Triple(c, calls, relevance))

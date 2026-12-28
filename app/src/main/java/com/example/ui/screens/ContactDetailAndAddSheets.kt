@@ -151,9 +151,12 @@ internal fun AddContactDialog(
             }
         },
         confirmButton = {
-            Button(onClick = {
-                onSave(name, phone, secondary, email, org, job, address, birthday, note, tag, photoUri?.toString(), if (isTemp) 48 else 0)
-            }) { Text("حفظ") }
+            Button(
+                enabled = name.isNotBlank() && phone.isNotBlank(),
+                onClick = {
+                    onSave(name, phone, secondary, email, org, job, address, birthday, note, tag, photoUri?.toString(), if (isTemp) 48 else 0)
+                },
+            ) { Text("حفظ") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("إلغاء") } },
     )
@@ -190,6 +193,7 @@ fun ContactDetailSheet(
         isLocked: Boolean?,
         periodicDays: Int?,
     ) -> Unit,
+    onToggleEmergency: (String, Boolean) -> Unit = { _, _ -> },
 ) {
     var note by remember(contact.id) { mutableStateOf(contact.notes) }
     var tag by remember(contact.id) { mutableStateOf(contact.customTag) }
@@ -230,7 +234,7 @@ fun ContactDetailSheet(
             if (showQr) {
                 Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                     VisualCardMatrix(VcfCsvBackupUtils.buildVCard(contact), modifier = Modifier.size(180.dp))
-                    Text("امسح أو شارك بطاقة جهة الاتصال", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("نمط مرئي للبطاقة — استخدم زر المشاركة لإرسال vCard", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
 
@@ -378,6 +382,13 @@ fun ContactDetailSheet(
                 Icon(Icons.Outlined.Lock, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(4.dp))
                 Text(if (contact.isLocked) "إلغاء قفل البطاقة" else "قفل تفاصيل هذه الجهة")
+            }
+
+            OutlinedButton(
+                onClick = { onToggleEmergency(contact.primaryNumber, !contact.isEmergencyAllowed); onDismiss() },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(if (contact.isEmergencyAllowed) "إلغاء استثناء الطوارئ أثناء الهدوء" else "السماح بالرنين أثناء الهدوء والصلاة (طوارئ)")
             }
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

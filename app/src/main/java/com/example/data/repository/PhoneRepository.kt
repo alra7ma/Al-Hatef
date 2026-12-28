@@ -196,13 +196,14 @@ class PhoneRepository(
                     val name = cursor.getString(nameCol)
                     val type = cursor.getInt(typeCol)
                     val date = cursor.getLong(dateCol)
-                    val dur = cursor.getLong(durCol)
+                    val dur = cursor.getLong(durCol).coerceAtLeast(0L)
                     val accId = cursor.getString(accCol).orEmpty()
                     val slot = simSlotCache.getOrPut(accId) {
-                        sims.indexOfFirst {
-                            val subStr = it.subscriptionId.toString()
-                            accId == subStr || (subStr.length >= 2 && accId.contains(subStr))
-                        }.let { if (it >= 0) sims[it].slot else 0 }
+                        val exact = sims.indexOfFirst { it.subscriptionId >= 0 && accId == it.subscriptionId.toString() }
+                        val idx = if (exact >= 0) exact else sims.indexOfFirst {
+                            it.subscriptionId >= 10 && accId.contains(it.subscriptionId.toString())
+                        }
+                        if (idx >= 0) sims[idx].slot else 0
                     }
                     val direction = when (type) {
                         CallLog.Calls.INCOMING_TYPE -> CallDirection.INCOMING
@@ -346,9 +347,10 @@ class PhoneRepository(
                 }
             }
             if (isIntl) intl++
-            totalDur += entry.durationSec
-            if (entry.simSlot == 1) sim1Dur += entry.durationSec
-            if (entry.simSlot == 2) sim2Dur += entry.durationSec
+            val safeDur = entry.durationSec.coerceAtLeast(0L)
+            totalDur += safeDur
+            if (entry.simSlot == 1) sim1Dur += safeDur
+            if (entry.simSlot == 2) sim2Dur += safeDur
 
             cal.timeInMillis = entry.timestamp
             val dayIdx = (cal.get(Calendar.DAY_OF_WEEK) - 1).coerceIn(0, 6)
@@ -358,13 +360,13 @@ class PhoneRepository(
             val m = cal.get(Calendar.MONTH)
             val y = cal.get(Calendar.YEAR)
             if ((y == curYear && m == curMonth - 1) || (curMonth == 0 && y == curYear - 1 && m == 11)) {
-                prevMonthDur += entry.durationSec
+                prevMonthDur += safeDur
             }
 
             val label = entry.cachedName?.takeIf { it.isNotBlank() } ?: entry.number
             val acc = byContact.getOrPut(label) { ContactAcc() }
             acc.count++
-            acc.duration += entry.durationSec
+            acc.duration += safeDur
         }
 
         val top = byContact.entries
@@ -409,7 +411,14 @@ class PhoneRepository(
         localContacts: List<LocalContactEntity>,
         metaList: List<ContactMetaEntity>,
     ): List<ContactEntry> {
-        val metaMap = metaList.associateBy { ArabicPhoneUtils.digitsOnly(it.normalizedNumber).takeLast(9) }
+        val metaMap = HashMap<String, ContactMetaEntity>(metaList.size)
+        for (m in metaList) {
+            val k = ArabicPhoneUtils.digitsOnly(m.normalizedNumber).takeLast(9)
+            if (k.isNotEmpty()) {
+                val prev = metaMap[k]
+                if (prev == null || m.updatedAt >= prev.updatedAt) metaMap[k] = m
+            }
+        }
         val localMapped = localContacts.map { lc ->
             val nums = buildList {
                 add(PhoneNumberItem(lc.phoneNumber, "موبايل", true))
@@ -434,7 +443,7 @@ class PhoneRepository(
         }
         return (systemContacts + localMapped).map { c ->
             val key = ArabicPhoneUtils.digitsOnly(c.primaryNumber).takeLast(9)
-            val meta = metaMap[key]
+            val meta = if (key.isNotEmpty()) metaMap[key] else null
             if (meta != null) {
                 c.copy(
                     customTag = meta.customTag.ifBlank { c.customTag },

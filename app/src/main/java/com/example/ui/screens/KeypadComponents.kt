@@ -34,7 +34,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -197,7 +199,7 @@ internal fun KeypadGridSection(
     val keyHeight = when {
         settings.elderlyMode -> (settings.keypadButtonHeightDp + 10).coerceIn(48, 100).dp
         settings.driverMode -> (settings.keypadButtonHeightDp + 14).coerceIn(48, 104).dp
-        else -> settings.keypadButtonHeightDp.coerceIn(44, 96).dp
+        else -> settings.keypadButtonHeightDp.coerceIn(48, 96).dp
     }
     val rowGap = settings.keypadRowSpacingDp.coerceIn(4, 24).dp
 
@@ -227,7 +229,11 @@ internal fun KeypadGridSection(
                                         key.digit == '0' -> onAppend('+')
                                         key.digit == '*' -> onAppend(',')
                                         sdSlot != null -> onCall(sdSlot.phoneNumber)
-                                        key.digit == '1' && settings.voicemailSim1.isNotBlank() -> onCall(settings.voicemailSim1)
+                                        key.digit == '1' -> {
+                                            val vm = if (settings.defaultSim == 2 && settings.voicemailSim2.isNotBlank()) settings.voicemailSim2
+                                            else settings.voicemailSim1.ifBlank { settings.voicemailSim2 }
+                                            if (vm.isNotBlank()) onCall(vm)
+                                        }
                                     }
                                 },
                                 onTwoSecHold = if (key.digit == '#' && settings.prayerModeOnHashLongPress) onHashTwoSecLongPress else null,
@@ -267,6 +273,8 @@ internal fun DialKeyButton(
     }
     val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
+    val latestOnClick by rememberUpdatedState(onClick)
+    val latestTwoSecHold by rememberUpdatedState(onTwoSecHold)
 
     val subText = when {
         hasSpeedDial -> speedLabel.take(6)
@@ -289,12 +297,12 @@ internal fun DialKeyButton(
             .background(bgColor)
             .pointerInput(Unit) {
                 detectTapGestures(
-                    onTap = { onClick() },
+                    onTap = { latestOnClick() },
                     onPress = {
                         val holdJob = scope.launch {
                             delay(2000L)
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            onTwoSecHold()
+                            latestTwoSecHold?.invoke()
                         }
                         try {
                             awaitRelease()

@@ -1,6 +1,7 @@
 package com.example.data.prefs
 
 import android.content.Context
+import androidx.core.content.edit
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.doublePreferencesKey
@@ -153,9 +154,15 @@ class PreferencesManager(private val context: Context) {
         return runCatching { AppTab.valueOf(raw) }.getOrDefault(AppTab.KEYPAD)
     }
 
+    fun fastShouldStartLocked(): Boolean =
+        fastPrefs.getBoolean("pin_boot_lock", false)
+
     suspend fun update(transform: (AppSettings) -> AppSettings) {
+        var committed: AppSettings? = null
+        val prevStartTab = cachedSettings?.startTab
         context.dataStore.edit { prefs ->
             val updated = transform(prefs.toSettings())
+            committed = updated
             prefs[Keys.ONBOARDING_DONE] = updated.onboardingDone
             prefs[Keys.THEME_MODE] = updated.themeMode.name
             prefs[Keys.FONT_SCALE] = updated.fontScale
@@ -265,24 +272,34 @@ class PreferencesManager(private val context: Context) {
             prefs[Keys.SIM2_ICON_NAME] = updated.sim2IconName
             prefs[Keys.PRAYER_ON_HASH] = updated.prayerModeOnHashLongPress
             prefs[Keys.PRAYER_DURATION_MIN] = updated.prayerModeDurationMin
-            fastPrefs.edit().putString("start_tab", updated.startTab.name).apply()
+        }
+        committed?.let { updated ->
             cachedSettings = updated
+            val bootLock = updated.pinEnabled && updated.appPinHash.isNotBlank() && !updated.lockRecentsOnly
+            if (prevStartTab != updated.startTab || fastPrefs.getBoolean("pin_boot_lock", false) != bootLock) {
+                fastPrefs.edit {
+                    putString("start_tab", updated.startTab.name)
+                    putBoolean("pin_boot_lock", bootLock)
+                }
+            }
         }
     }
 
     suspend fun resetDefaultsKeepingOnboarding() {
+        var onboarded = true
         context.dataStore.edit { prefs ->
-            val onboarded = prefs[Keys.ONBOARDING_DONE] ?: true
+            onboarded = prefs[Keys.ONBOARDING_DONE] ?: true
             prefs.clear()
             prefs[Keys.ONBOARDING_DONE] = onboarded
         }
-        cachedSettings = null
+        fastPrefs.edit { clear() }
+        cachedSettings = AppSettings(onboardingDone = onboarded)
     }
 
     private fun Preferences.toSettings(): AppSettings = AppSettings(
         onboardingDone = this[Keys.ONBOARDING_DONE] ?: false,
         themeMode = runCatching { AppThemeMode.valueOf(this[Keys.THEME_MODE] ?: "") }.getOrDefault(AppThemeMode.SALMON_LIGHT),
-        fontScale = this[Keys.FONT_SCALE] ?: 1.0f,
+        fontScale = (this[Keys.FONT_SCALE] ?: 1.0f).takeIf { it.isFinite() } ?: 1.0f,
         highContrast = this[Keys.HIGH_CONTRAST] ?: false,
         elderlyMode = this[Keys.ELDERLY_MODE] ?: false,
         driverMode = this[Keys.DRIVER_MODE] ?: false,
@@ -319,7 +336,7 @@ class PreferencesManager(private val context: Context) {
         keypadCornerRadiusDp = this[Keys.KEYPAD_CORNER_RADIUS] ?: 32,
         dialNumberSizeSp = this[Keys.DIAL_NUMBER_SIZE] ?: 34,
         callButtonHeightDp = this[Keys.CALL_BTN_HEIGHT] ?: 60,
-        callButtonWidthPercent = this[Keys.CALL_BTN_WIDTH_PCT] ?: 0.50f,
+        callButtonWidthPercent = (this[Keys.CALL_BTN_WIDTH_PCT] ?: 0.50f).takeIf { it.isFinite() } ?: 0.50f,
         keypadShowCopyButton = this[Keys.KEYPAD_SHOW_COPY] ?: true,
         keypadShowCarrierBadge = this[Keys.KEYPAD_SHOW_CARRIER] ?: true,
         keypadShowUssdButton = this[Keys.KEYPAD_SHOW_USSD] ?: true,

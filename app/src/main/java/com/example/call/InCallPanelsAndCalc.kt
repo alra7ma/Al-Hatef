@@ -266,36 +266,54 @@ internal fun InCallActionButton(
     }
 }
 
-private val CALC_TOKEN_REGEX = Regex("(\\d+\\.\\d+|\\d+|[+\\-*/])")
-
 internal fun evalSimpleExpression(raw: String): String {
-    val expr = raw.replace('×', '*').replace('÷', '/').trimEnd('+', '-', '*', '/', '.')
+    val expr = raw.replace('×', '*').replace('÷', '/').replace(" ", "")
+        .trimEnd('+', '-', '*', '/', '.')
     if (expr.isBlank()) return ""
-    return runCatching {
-        val tokens = CALC_TOKEN_REGEX.findAll(expr).map { it.value }.toMutableList()
-        if (tokens.isEmpty()) return ""
-        var i = 0
-        while (i < tokens.size) {
-            if ((tokens[i] == "*" || tokens[i] == "/") && i > 0 && i < tokens.size - 1) {
-                val a = tokens[i - 1].toDouble()
-                val b = tokens[i + 1].toDouble()
-                if (tokens[i] == "/" && b == 0.0) return "خطأ"
-                val res = if (tokens[i] == "*") a * b else a / b
-                tokens[i - 1] = res.toString()
-                tokens.removeAt(i)
-                tokens.removeAt(i)
-            } else i++
+    var pos = 0
+    fun parseNumber(): Double? {
+        val start = pos
+        var hasDot = false
+        while (pos < expr.length && (expr[pos].isDigit() || expr[pos] == '.')) {
+            if (expr[pos] == '.') {
+                if (hasDot) return null
+                hasDot = true
+            }
+            pos++
         }
-        var total = tokens[0].toDouble()
-        var j = 1
-        while (j + 1 < tokens.size) {
-            val op = tokens[j]
-            val v = tokens[j + 1].toDouble()
-            total = if (op == "+") total + v else total - v
-            j += 2
+        if (pos == start || expr.substring(start, pos) == ".") return null
+        return expr.substring(start, pos).toDoubleOrNull()
+    }
+    fun parseFactor(): Double? = when {
+        pos < expr.length && expr[pos] == '-' -> { pos++; parseFactor()?.let { -it } }
+        pos < expr.length && expr[pos] == '+' -> { pos++; parseFactor() }
+        else -> parseNumber()
+    }
+    fun parseTerm(): Double? {
+        var acc = parseFactor() ?: return null
+        while (pos < expr.length && (expr[pos] == '*' || expr[pos] == '/')) {
+            val op = expr[pos++]
+            val rhs = parseFactor() ?: return null
+            if (op == '/' && rhs == 0.0) return Double.NaN
+            acc = if (op == '*') acc * rhs else acc / rhs
         }
-        if (!total.isFinite()) return "خطأ"
-        if (total % 1.0 == 0.0) total.toLong().toString()
-        else String.format(Locale.US, "%.2f", total).trimEnd('0').trimEnd('.')
-    }.getOrDefault("")
+        return acc
+    }
+    val total = runCatching {
+        var acc = parseTerm() ?: return@runCatching null
+        while (pos < expr.length && (expr[pos] == '+' || expr[pos] == '-')) {
+            val op = expr[pos++]
+            val rhs = parseTerm() ?: return@runCatching null
+            acc = if (op == '+') acc + rhs else acc - rhs
+        }
+        if (pos != expr.length) null else acc
+    }.getOrNull() ?: return "خطأ"
+    if (!total.isFinite()) return "خطأ"
+    val cleanTotal = if (total == 0.0) 0.0 else total
+    return if (cleanTotal % 1.0 == 0.0 && kotlin.math.abs(cleanTotal) <= Long.MAX_VALUE.toDouble()) {
+        cleanTotal.toLong().toString()
+    } else {
+        String.format(Locale.US, "%.6f", cleanTotal).trimEnd('0').trimEnd('.')
+    }
 }
+

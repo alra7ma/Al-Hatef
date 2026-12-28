@@ -76,7 +76,10 @@ fun MessagesScreen(
 ) {
     if (activeThreadAddress != null) {
         val matched = remember(activeThreadAddress, contacts) {
-            contacts.firstOrNull { ArabicPhoneUtils.numbersMatch(it.primaryNumber, activeThreadAddress) }
+            contacts.firstOrNull { c ->
+                ArabicPhoneUtils.numbersMatch(c.primaryNumber, activeThreadAddress) ||
+                    c.numbers.any { ArabicPhoneUtils.numbersMatch(it.number, activeThreadAddress) }
+            }
         }
         SmsConversationThreadScreen(
             address = activeThreadAddress,
@@ -93,8 +96,9 @@ fun MessagesScreen(
 
     var userPickedMode by remember { mutableStateOf(false) }
     var mode by remember { mutableIntStateOf(if (smsThreads.isNotEmpty()) 3 else 0) } // 3=inbox, 0=quick, 1=compose, 2=templates
-    LaunchedEffect(smsThreads.isNotEmpty()) {
+    LaunchedEffect(isDefaultSmsApp, smsThreads.isNotEmpty()) {
         if (smsThreads.isNotEmpty() && !userPickedMode) mode = 3
+        else if (mode == 3 && !isDefaultSmsApp && smsThreads.isEmpty()) mode = 0
     }
     var query by remember { mutableStateOf("") }
     var draftNumber by remember { mutableStateOf("") }
@@ -109,7 +113,8 @@ fun MessagesScreen(
     val visibleContacts = remember(contacts, query, callCounts) {
         contacts.filter { c ->
             !c.isVaulted && !c.isArchived &&
-                ArabicPhoneUtils.matchesQuery(query, c.displayName, c.primaryNumber, "${c.customTag} ${c.organization}")
+                (ArabicPhoneUtils.matchesQuery(query, c.displayName, c.primaryNumber, "${c.customTag} ${c.organization}") ||
+                    c.numbers.any { ArabicPhoneUtils.matchesQuery(query, "", it.number) })
         }.let { list ->
             if (query.isBlank()) list else list.sortedByDescending { contactCallCount(it, callCounts) }
         }

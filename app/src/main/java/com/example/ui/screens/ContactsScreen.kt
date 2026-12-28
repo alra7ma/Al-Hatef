@@ -131,7 +131,8 @@ fun ContactsScreen(
             !c.isVaulted &&
                 (if (showArchived) c.isArchived else !c.isArchived) &&
                 (selectedTag.isBlank() || c.customTag == selectedTag) &&
-                ArabicPhoneUtils.matchesQuery(query, c.displayName, c.primaryNumber, "${c.notes} ${c.organization} ${c.jobTitle} ${c.customTag}")
+                (ArabicPhoneUtils.matchesQuery(query, c.displayName, c.primaryNumber, "${c.notes} ${c.organization} ${c.jobTitle} ${c.customTag}") ||
+                    c.numbers.any { ArabicPhoneUtils.matchesQuery(query, "", it.number) })
         }
         if (query.isNotBlank()) {
             base.sortedWith(

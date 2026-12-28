@@ -25,19 +25,25 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import android.app.KeyguardManager
+import android.os.Build
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -47,11 +53,14 @@ import com.example.AlHatefApp
 import com.example.data.local.CallNoteEntity
 import com.example.data.local.ReminderEntity
 import com.example.data.model.AppSettings
+import com.example.system.CallReminderScheduler
 import com.example.ui.theme.SalmonDeep
 import com.example.ui.theme.SalmonPrimary
 import com.example.util.ArabicPhoneUtils
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun InCallScreen(
@@ -73,6 +82,12 @@ fun InCallScreen(
     var calcResult by remember { mutableStateOf("") }
     var quickNote by remember { mutableStateOf("") }
     var torchOn by remember { mutableStateOf(false) }
+    val latestTorchOn by rememberUpdatedState(torchOn)
+    DisposableEffect(Unit) {
+        onDispose {
+            if (latestTorchOn) app.telecomHelper.setTorch(false)
+        }
+    }
     var lastAlertMinute by remember { mutableLongStateOf(0L) }
 
     LaunchedEffect(state.callState, state.connectedAtMillis, settings.callTimerAlertMin) {
@@ -99,10 +114,16 @@ fun InCallScreen(
         label = "pulse_scale",
     )
 
+    val context = LocalContext.current
+    val isDeviceLocked = remember(state.hasCall, state.isIncoming) {
+        runCatching { context.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true }.getOrDefault(false)
+    }
+    val privacyBlurActive = settings.lockScreenPrivacyBlur && state.isIncoming && isDeviceLocked && !isPreview
     val quickReplies by app.database.dao().observeQuickReplies().collectAsStateWithLifecycle(initialValue = emptyList())
     val callScripts by app.database.dao().observeCallScripts().collectAsStateWithLifecycle(initialValue = emptyList())
+    val hideCaller = (settings.hideCallerOnLockscreen && state.isIncoming && !isPreview) || (privacyBlurActive && Build.VERSION.SDK_INT < Build.VERSION_CODES.S)
     val displayTitle = when {
-        settings.hideCallerOnLockscreen && state.isIncoming -> "مكالمة واردة"
+        hideCaller -> "مكالمة واردة"
         state.callerName.isNotBlank() -> state.callerName
         state.number.isNotBlank() -> state.number
         else -> "مكالمة"
@@ -110,37 +131,54 @@ fun InCallScreen(
     val country = remember(state.number) { ArabicPhoneUtils.detectCountry(state.number) }
 
     if (!state.hasCall && state.endedSummaryNumber != null && !isPreview && settings.showPostCallSummary) {
+        val endedNum = state.endedSummaryNumber
+        val canDialEnded = ArabicPhoneUtils.digitsOnly(endedNum).isNotEmpty()
         PostCallSummaryCard(
-            endedNum = state.endedSummaryNumber,
+            endedNum = endedNum,
+            endedName = state.endedSummaryName,
             durationSec = state.endedDurationSec,
             quickNote = quickNote,
             onQuickNoteChange = { quickNote = it },
-            onOpenWhatsApp = { app.telecomHelper.openWhatsApp(state.endedSummaryNumber) },
+            onCallBack = if (canDialEnded) { { app.telecomHelper.placeCall(endedNum, settings.defaultSim); onClose() } } else null,
+            onOpenWhatsApp = { if (canDialEnded) app.telecomHelper.openWhatsApp(endedNum) },
             onAddReminder = {
-                scope.launch {
-                    app.database.dao().upsertReminder(
-                        ReminderEntity(
-                            contactName = state.endedSummaryNumber,
-                            phoneNumber = state.endedSummaryNumber,
-                            title = "معاودة الاتصال",
-                            dueAt = System.currentTimeMillis() + 3_600_000L,
-                        )
-                    )
+                val targetNum = state.endedSummaryNumber
+                if (targetNum.isNotBlank() && ArabicPhoneUtils.digitsOnly(targetNum).isNotEmpty()) {
+                    scope.launch {
+                        withContext(NonCancellable) {
+                            val entity = ReminderEntity(
+                                contactName = targetNum,
+                                phoneNumber = targetNum,
+                                title = "معاودة الاتصال",
+                                dueAt = System.currentTimeMillis() + 3_600_000L,
+                            )
+                            val newId = app.database.dao().upsertReminder(entity)
+                            CallReminderScheduler.schedule(app, entity.copy(id = newId))
+                        }
+                        onClose()
+                    }
+                } else {
+                    onClose()
                 }
-                onClose()
             },
             onSaveAndClose = {
-                if (quickNote.isNotBlank()) {
+                val norm = ArabicPhoneUtils.normalizeNumberForMatch(state.endedSummaryNumber)
+                val noteText = quickNote.trim()
+                if (noteText.isNotBlank() && norm.isNotBlank()) {
                     scope.launch {
-                        app.database.dao().insertCallNote(
-                            CallNoteEntity(
-                                normalizedNumber = ArabicPhoneUtils.normalizeNumberForMatch(state.endedSummaryNumber),
-                                note = quickNote,
+                        withContext(NonCancellable) {
+                            app.database.dao().insertCallNote(
+                                CallNoteEntity(
+                                    normalizedNumber = norm,
+                                    note = noteText,
+                                )
                             )
-                        )
+                        }
+                        onClose()
                     }
+                } else {
+                    onClose()
                 }
-                onClose()
             },
             onClose = onClose,
         )
@@ -187,46 +225,55 @@ fun InCallScreen(
                     )
                 }
                 Spacer(Modifier.height(24.dp))
-                Box(contentAlignment = Alignment.Center) {
-                    if (state.isIncoming || isPreview) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = if (privacyBlurActive && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) Modifier.blur(18.dp) else Modifier,
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        if (state.isIncoming || isPreview) {
+                            Box(
+                                modifier = Modifier
+                                    .size(pulseSizeDp)
+                                    .scale(pulseScale)
+                                    .clip(CircleShape)
+                                    .background(SalmonPrimary.copy(alpha = 0.2f))
+                            )
+                        }
                         Box(
                             modifier = Modifier
-                                .size(pulseSizeDp)
-                                .scale(pulseScale)
+                                .size(avatarSizeDp)
                                 .clip(CircleShape)
-                                .background(SalmonPrimary.copy(alpha = 0.2f))
-                        )
+                                .background(Brush.linearGradient(listOf(SalmonPrimary, SalmonDeep))),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = ArabicPhoneUtils.initialsOf(displayTitle),
+                                color = Color.White,
+                                fontSize = (settings.inCallAvatarSizeDp.coerceIn(72, 160) * 0.35f).sp,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
                     }
-                    Box(
-                        modifier = Modifier
-                            .size(avatarSizeDp)
-                            .clip(CircleShape)
-                            .background(Brush.linearGradient(listOf(SalmonPrimary, SalmonDeep))),
-                        contentAlignment = Alignment.Center,
-                    ) {
+                    Spacer(Modifier.height(18.dp))
+                    Text(
+                        text = displayTitle,
+                        color = Color.White,
+                        style = MaterialTheme.typography.displayMedium.copy(fontSize = nameSp, lineHeight = nameSp * 1.15f),
+                        textAlign = TextAlign.Center,
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    if (state.number.isNotBlank() && !hideCaller) {
+                        val countrySuffix = if (settings.inCallShowCountryBadge) country?.let { " • ${it.flag} ${it.nameAr}" }.orEmpty() else ""
                         Text(
-                            text = ArabicPhoneUtils.initialsOf(displayTitle),
-                            color = Color.White,
-                            fontSize = (settings.inCallAvatarSizeDp.coerceIn(72, 160) * 0.35f).sp,
-                            fontWeight = FontWeight.Bold,
+                            text = ArabicPhoneUtils.formatLtr(state.number) + countrySuffix,
+                            color = Color(0xFFDDC5BE),
+                            style = MaterialTheme.typography.bodyLarge.copy(fontSize = numSp),
                         )
                     }
                 }
-                Spacer(Modifier.height(18.dp))
-                Text(
-                    text = displayTitle,
-                    color = Color.White,
-                    style = MaterialTheme.typography.displayMedium.copy(fontSize = nameSp, lineHeight = nameSp * 1.15f),
-                    textAlign = TextAlign.Center,
-                )
-                Spacer(Modifier.height(6.dp))
-                if (state.number.isNotBlank() && !settings.hideCallerOnLockscreen) {
-                    val countrySuffix = if (settings.inCallShowCountryBadge) country?.let { " • ${it.flag} ${it.nameAr}" }.orEmpty() else ""
-                    Text(
-                        text = ArabicPhoneUtils.formatLtr(state.number) + countrySuffix,
-                        color = Color(0xFFDDC5BE),
-                        style = MaterialTheme.typography.bodyLarge.copy(fontSize = numSp),
-                    )
+                if (privacyBlurActive) {
+                    Spacer(Modifier.height(6.dp))
+                    Text("تفاصيل المتصل مموهة لحماية خصوصيتك على شاشة القفل", color = Color(0xFFFFC9B9), style = MaterialTheme.typography.labelSmall)
                 }
                 Spacer(Modifier.height(10.dp))
                 if (settings.inCallShowTimer && (state.callState == Call.STATE_ACTIVE || isPreview)) {
@@ -249,16 +296,20 @@ fun InCallScreen(
                     quickNote = quickNote,
                     onNoteChange = { quickNote = it },
                     onSave = {
-                        if (quickNote.isNotBlank() && state.number.isNotBlank()) {
-                            scope.launch {
-                                app.database.dao().insertCallNote(
-                                    CallNoteEntity(
-                                        normalizedNumber = ArabicPhoneUtils.normalizeNumberForMatch(state.number),
-                                        note = quickNote,
-                                    )
-                                )
-                            }
+                        val norm = ArabicPhoneUtils.normalizeNumberForMatch(state.number)
+                        val noteText = quickNote.trim()
+                        if (noteText.isNotBlank() && norm.isNotBlank()) {
                             quickNote = ""
+                            scope.launch {
+                                withContext(NonCancellable) {
+                                    app.database.dao().insertCallNote(
+                                        CallNoteEntity(
+                                            normalizedNumber = norm,
+                                            note = noteText,
+                                        )
+                                    )
+                                }
+                            }
                         }
                         showNote = false
                     },
@@ -298,17 +349,24 @@ fun InCallScreen(
                 InCallIncomingControls(
                     onToggleQuickReply = { showQuickReply = !showQuickReply },
                     onRemindLater = {
-                        scope.launch {
-                            app.database.dao().upsertReminder(
-                                ReminderEntity(
-                                    contactName = displayTitle,
-                                    phoneNumber = state.number,
-                                    title = "تذكير بمعاودة الاتصال",
-                                    dueAt = System.currentTimeMillis() + 30 * 60_000L,
-                                )
-                            )
+                        val targetNum = state.number
+                        if (targetNum.isNotBlank() && ArabicPhoneUtils.digitsOnly(targetNum).isNotEmpty()) {
+                            scope.launch {
+                                withContext(NonCancellable) {
+                                    val entity = ReminderEntity(
+                                        contactName = displayTitle,
+                                        phoneNumber = targetNum,
+                                        title = "تذكير بمعاودة الاتصال",
+                                        dueAt = System.currentTimeMillis() + 30 * 60_000L,
+                                    )
+                                    val newId = app.database.dao().upsertReminder(entity)
+                                    CallReminderScheduler.schedule(app, entity.copy(id = newId))
+                                }
+                                CallManager.rejectOrHangup()
+                            }
+                        } else {
+                            CallManager.rejectOrHangup()
                         }
-                        CallManager.rejectOrHangup()
                     },
                 )
             } else {

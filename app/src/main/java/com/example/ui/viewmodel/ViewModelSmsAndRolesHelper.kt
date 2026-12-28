@@ -9,6 +9,7 @@ import com.example.system.SmsThreadSummary
 import com.example.util.TelecomHelper
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -36,11 +37,14 @@ internal class ViewModelSmsAndRolesHelper(
     private val _isDefaultDialer = MutableStateFlow(telecom.isDefaultDialer())
     val isDefaultDialer: StateFlow<Boolean> = _isDefaultDialer.asStateFlow()
 
+    private var threadLoadJob: Job? = null
+    private var refreshSmsJob: Job? = null
+
     init {
         scope.launch {
             SmsEvents.refresh.collect {
-                refreshSms()
-                _activeThreadAddress.value?.let { openThread(it) }
+                val openAddr = _activeThreadAddress.value
+                if (!openAddr.isNullOrBlank()) openThread(openAddr) else refreshSms()
             }
         }
     }
@@ -52,20 +56,26 @@ internal class ViewModelSmsAndRolesHelper(
     }
 
     fun refreshSms() {
-        scope.launch {
+        refreshSmsJob?.cancel()
+        refreshSmsJob = scope.launch {
             _smsThreads.value = SmsRepository.loadConversations(app)
         }
     }
 
     fun openThread(address: String?) {
         _activeThreadAddress.value = address
+        threadLoadJob?.cancel()
         if (address.isNullOrBlank()) {
             _activeThreadMessages.value = emptyList()
             return
         }
-        scope.launch {
-            _activeThreadMessages.value = SmsRepository.loadMessagesForAddress(app, address)
-            _smsThreads.value = SmsRepository.loadConversations(app)
+        threadLoadJob = scope.launch {
+            val msgs = SmsRepository.loadMessagesForAddress(app, address)
+            val threads = SmsRepository.loadConversations(app)
+            if (_activeThreadAddress.value == address) {
+                _activeThreadMessages.value = msgs
+            }
+            _smsThreads.value = threads
         }
     }
 
@@ -81,7 +91,6 @@ internal class ViewModelSmsAndRolesHelper(
                 }
                 if (ok) {
                     onMessage("تم إرسال الرسالة النصية")
-                    openThread(address)
                 } else {
                     onMessage("تعذر الإرسال المباشر — جارٍ الفتح عبر تطبيق الرسائل")
                     telecom.openSms(address, body, simSlot)
@@ -93,9 +102,10 @@ internal class ViewModelSmsAndRolesHelper(
     }
 
     fun activatePrayerMode(durationMin: Int) {
-        val ok = PrayerModeHelper.activate(app, durationMin)
+        val clamped = durationMin.coerceIn(5, 240)
+        val ok = PrayerModeHelper.activate(app, clamped)
         if (ok) {
-            onMessage("تم تفعيل وضع الصلاة (صامت) لمدة $durationMin دقيقة")
+            onMessage("تم تفعيل وضع الصلاة (صامت) لمدة $clamped دقيقة")
         } else {
             onMessage("اسمح بصلاحية «عدم الإزعاج» ثم أعد الضغط المطول على #")
         }

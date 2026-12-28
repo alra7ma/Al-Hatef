@@ -114,7 +114,15 @@ internal fun SettingsTabsManagerCard(
                                 if (isSettingsTab) return@Switch
                                 val nextHidden = if (show) hiddenTabs - tab else hiddenTabs + tab
                                 onUpdateSettings {
-                                    it.copy(hiddenTabsCsv = nextHidden.joinToString(",") { t -> t.name })
+                                    val nextStart = if (!show && it.startTab == tab) {
+                                        orderedTabs.firstOrNull { t -> t !in nextHidden } ?: AppTab.SETTINGS
+                                    } else {
+                                        it.startTab
+                                    }
+                                    it.copy(
+                                        hiddenTabsCsv = nextHidden.joinToString(",") { t -> t.name },
+                                        startTab = nextStart,
+                                    )
                                 }
                             },
                         )
@@ -154,7 +162,7 @@ internal fun SettingsTagsManagerCard(
         ) {
             OutlinedTextField(
                 value = newTagText,
-                onValueChange = { newTagText = it },
+                onValueChange = { newTagText = it.replace(",", " ") },
                 label = { Text("اسم الوسم الجديد") },
                 singleLine = true,
                 modifier = Modifier.weight(1f),
@@ -207,7 +215,7 @@ internal fun SettingsTagsManagerCard(
             text = {
                 OutlinedTextField(
                     value = renameText,
-                    onValueChange = { renameText = it },
+                    onValueChange = { renameText = it.replace(",", " ") },
                     label = { Text("الاسم الجديد") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),

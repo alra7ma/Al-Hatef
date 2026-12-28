@@ -61,7 +61,10 @@ internal fun SmsInboxThreadsList(
     ) {
         items(threads, key = { "sms_${it.threadId}_${it.address}" }) { thread ->
             val matched = remember(thread.address, contacts) {
-                contacts.firstOrNull { ArabicPhoneUtils.numbersMatch(it.primaryNumber, thread.address) }
+                contacts.firstOrNull {
+                    ArabicPhoneUtils.numbersMatch(it.primaryNumber, thread.address) ||
+                        it.numbers.any { n -> ArabicPhoneUtils.numbersMatch(n.number, thread.address) }
+                }
             }
             val title = matched?.displayName ?: thread.address
             Card(

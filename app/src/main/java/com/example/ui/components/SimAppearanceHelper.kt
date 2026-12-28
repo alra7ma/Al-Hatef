@@ -11,6 +11,7 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Work
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.core.graphics.toColorInt
 import com.example.ui.theme.SimOneColor
 import com.example.ui.theme.SimTwoColor
 
@@ -42,5 +43,5 @@ fun simIconFor(name: String): ImageVector =
     SIM_ICON_OPTIONS.firstOrNull { it.key == name }?.icon ?: Icons.Default.SimCard
 
 fun simColorFor(hex: String, fallbackSlot: Int): Color =
-    runCatching { Color(android.graphics.Color.parseColor(hex)) }
+    runCatching { Color(hex.toColorInt()) }
         .getOrDefault(if (fallbackSlot == 2) SimTwoColor else SimOneColor)

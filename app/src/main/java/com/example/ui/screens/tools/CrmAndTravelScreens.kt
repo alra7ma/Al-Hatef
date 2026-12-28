@@ -265,8 +265,8 @@ fun TravelAndWorldClockScreen(
             query.isBlank() || it.nameAr.contains(query) || it.code.contains(query)
         }
     }
-    val rate = rateInput.toDoubleOrNull() ?: settings.intlRatePerMin
-    val estCost = (minutesInput.toDoubleOrNull() ?: 0.0) * rate
+    val rate = rateInput.toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0.0 } ?: settings.intlRatePerMin
+    val estCost = (minutesInput.toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0.0 } ?: 0.0) * rate
 
     ToolsSubScreenScaffold(title = "السفر والتوقيت العالمي", onBack = onBack) {
         LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 20.dp)) {
@@ -281,7 +281,7 @@ fun TravelAndWorldClockScreen(
                                 value = rateInput,
                                 onValueChange = {
                                     rateInput = it
-                                    it.toDoubleOrNull()?.let { r -> onUpdateSettings { s -> s.copy(intlRatePerMin = r) } }
+                                    it.toDoubleOrNull()?.takeIf { r -> r.isFinite() && r >= 0.0 }?.let { r -> onUpdateSettings { s -> s.copy(intlRatePerMin = r) } }
                                 },
                                 label = { Text("سعر الدقيقة") },
                                 singleLine = true,

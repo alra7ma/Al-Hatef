@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicInteger
 
 data class SmsThreadSummary(
     val threadId: Long,
@@ -60,25 +61,32 @@ class SmsDeliverReceiver : BroadcastReceiver() {
         val messages = Telephony.Sms.Intents.getMessagesFromIntent(intent).orEmpty()
         if (messages.isEmpty()) return
 
-        val grouped = LinkedHashMap<String, StringBuilder>()
-        var timestamp = System.currentTimeMillis()
+        val grouped = LinkedHashMap<String, Pair<StringBuilder, Long>>()
+        val fallbackTs = System.currentTimeMillis()
         for (msg in messages) {
             if (msg == null) continue
             val addr = msg.displayOriginatingAddress ?: msg.originatingAddress ?: continue
-            grouped.getOrPut(addr) { StringBuilder() }.append(msg.displayMessageBody.orEmpty())
-            if (msg.timestampMillis > 0) timestamp = msg.timestampMillis
+            val msgTs = if (msg.timestampMillis > 0) msg.timestampMillis else fallbackTs
+            val existing = grouped[addr]
+            if (existing == null) {
+                grouped[addr] = StringBuilder(msg.displayMessageBody.orEmpty()) to msgTs
+            } else {
+                existing.first.append(msg.displayMessageBody.orEmpty())
+                grouped[addr] = existing.first to maxOf(existing.second, msgTs)
+            }
         }
         val pendingResult = goAsync()
         val appContext = context.applicationContext
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                grouped.forEach { (address, bodyBuilder) ->
-                    val body = bodyBuilder.toString()
+                grouped.forEach { (address, entry) ->
+                    val body = entry.first.toString()
+                    val msgTimestamp = entry.second
                     runCatching {
                         val values = ContentValues().apply {
                             put(Telephony.Sms.ADDRESS, address)
                             put(Telephony.Sms.BODY, body)
-                            put(Telephony.Sms.DATE, timestamp)
+                            put(Telephony.Sms.DATE, msgTimestamp)
                             put(Telephony.Sms.READ, 0)
                             put(Telephony.Sms.TYPE, Telephony.Sms.MESSAGE_TYPE_INBOX)
                         }
@@ -103,6 +111,7 @@ class SmsDeliverReceiver : BroadcastReceiver() {
         }
         val openIntent = Intent(context, MainActivity::class.java).apply {
             putExtra(AlHatefWidgetProvider.EXTRA_START_TARGET, "MESSAGES")
+            putExtra(EXTRA_SMS_ADDRESS, address)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         }
         val pi = PendingIntent.getActivity(
@@ -112,7 +121,7 @@ class SmsDeliverReceiver : BroadcastReceiver() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val notif = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_stat_phone)
             .setContentTitle(address)
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
@@ -125,6 +134,7 @@ class SmsDeliverReceiver : BroadcastReceiver() {
 
     companion object {
         const val CHANNEL_ID = "alhatef_sms_channel"
+        const val EXTRA_SMS_ADDRESS = "com.example.EXTRA_SMS_ADDRESS"
     }
 }
 
@@ -137,27 +147,41 @@ class WapPushDeliverReceiver : BroadcastReceiver() {
 
 class HeadlessSmsSendService : Service() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val activeTasks = AtomicInteger(0)
+    @Volatile private var lastStartId = 0
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val rawPart = intent?.data?.schemeSpecificPart?.substringBefore("?").orEmpty()
+        lastStartId = startId
+        val fullPart = intent?.data?.schemeSpecificPart.orEmpty()
+        val rawPart = fullPart.substringBefore("?")
+        val queryPart = fullPart.substringAfter("?", "")
         val decoded = android.net.Uri.decode(rawPart)
-        val body = intent?.getStringExtra(Intent.EXTRA_TEXT).orEmpty()
+        val body = intent?.getStringExtra(Intent.EXTRA_TEXT).orEmpty().ifBlank {
+            queryPart.split('&')
+                .firstOrNull { it.startsWith("body=") }
+                ?.substringAfter("body=")
+                ?.let { android.net.Uri.decode(it) }
+                .orEmpty()
+        }
         if (decoded.isNotBlank() && body.isNotBlank()) {
             val recipients = decoded.split(';', ',').map { it.trim() }.filter { it.isNotBlank() }
             val appCtx = applicationContext
+            activeTasks.incrementAndGet()
             serviceScope.launch {
                 try {
                     recipients.forEach { recipient ->
                         SmsRepository.sendSmsDirect(appCtx, recipient, body, simSlot = 0)
                     }
                 } finally {
-                    stopSelf(startId)
+                    if (activeTasks.decrementAndGet() == 0) {
+                        stopSelf(lastStartId)
+                    }
                 }
             }
-        } else {
-            stopSelf(startId)
+        } else if (activeTasks.get() == 0) {
+            stopSelf(lastStartId)
         }
         return START_NOT_STICKY
     }
@@ -264,7 +288,9 @@ object SmsRepository {
                     val dateCol = cursor.getColumnIndexOrThrow(Telephony.Sms.DATE)
                     val typeCol = cursor.getColumnIndexOrThrow(Telephony.Sms.TYPE)
                     val readCol = cursor.getColumnIndexOrThrow(Telephony.Sms.READ)
-                    while (cursor.moveToNext() && result.size < MAX_THREAD_MESSAGES) {
+                    var scanned = 0
+                    while (cursor.moveToNext() && result.size < MAX_THREAD_MESSAGES && scanned < MAX_THREAD_SCAN) {
+                        scanned++
                         val rowAddr = cursor.getString(addrCol).orEmpty().trim()
                         val rowKey = ArabicPhoneUtils.digitsOnly(rowAddr).takeLast(9).ifBlank { rowAddr }
                         if (rowKey == targetKey) {
@@ -304,21 +330,23 @@ object SmsRepository {
         }
 
     private const val MAX_THREAD_MESSAGES = 1000
+    private const val MAX_THREAD_SCAN = 15_000
 
     fun sendSmsDirect(context: Context, address: String, body: String, simSlot: Int): Boolean {
-        if (address.isBlank() || body.isBlank() || !hasSendSms(context)) return false
+        val cleanAddress = ArabicPhoneUtils.cleanDialInput(address).ifBlank { address.trim() }
+        if (cleanAddress.isBlank() || body.isBlank() || !hasSendSms(context)) return false
         return runCatching {
-            val manager = resolveSmsManager(context, simSlot)
+            val manager = resolveSmsManager(context, simSlot) ?: return false
             val parts = manager.divideMessage(body)
             if (parts.size > 1) {
-                manager.sendMultipartTextMessage(address, null, parts, null, null)
+                manager.sendMultipartTextMessage(cleanAddress, null, parts, null, null)
             } else {
-                manager.sendTextMessage(address, null, body, null, null)
+                manager.sendTextMessage(cleanAddress, null, body, null, null)
             }
             // Save into Sent folder if default SMS app
             runCatching {
                 val cv = ContentValues().apply {
-                    put(Telephony.Sms.ADDRESS, address)
+                    put(Telephony.Sms.ADDRESS, cleanAddress)
                     put(Telephony.Sms.BODY, body)
                     put(Telephony.Sms.DATE, System.currentTimeMillis())
                     put(Telephony.Sms.READ, 1)
@@ -331,13 +359,13 @@ object SmsRepository {
         }.getOrDefault(false)
     }
 
-    private fun resolveSmsManager(context: Context, simSlot: Int): SmsManager {
+    private fun resolveSmsManager(context: Context, simSlot: Int): SmsManager? {
         val base = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             context.getSystemService(SmsManager::class.java)
         } else {
             @Suppress("DEPRECATION")
             SmsManager.getDefault()
-        }
+        } ?: return null
         if (simSlot in 1..2 &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED
         ) {

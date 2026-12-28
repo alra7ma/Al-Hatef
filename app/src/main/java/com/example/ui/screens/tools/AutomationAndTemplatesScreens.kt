@@ -157,16 +157,15 @@ fun AutomationScreen(
                         )
                         OutlinedTextField(value = actionVal, onValueChange = { actionVal = it }, label = { Text("الإجراء") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                         Button(
+                            enabled = title.isNotBlank() && (!useTimeWindow || triggerVal.isNotBlank()),
                             onClick = {
                                 if (useTimeWindow && !ArabicPhoneUtils.isValidTimeRange(triggerVal)) {
                                     timeRangeError = true
                                     return@Button
                                 }
-                                if (title.isNotBlank()) {
-                                    onAddRule(title, if (useTimeWindow) "TIME_WINDOW" else "CUSTOM", triggerVal.trim(), if (useTimeWindow) "SILENCE" else "CUSTOM", actionVal)
-                                    title = ""
-                                    timeRangeError = false
-                                }
+                                onAddRule(title, if (useTimeWindow) "TIME_WINDOW" else "CUSTOM", triggerVal.trim(), if (useTimeWindow) "SILENCE" else "CUSTOM", actionVal)
+                                title = ""
+                                timeRangeError = false
                             },
                             modifier = Modifier.fillMaxWidth(),
                         ) {
@@ -235,7 +234,17 @@ fun TemplatesAndUssdScreen(
                                 Text("أضف قالب رد سريع (يدعم {name})", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                                 OutlinedTextField(value = qrTitle, onValueChange = { qrTitle = it }, label = { Text("عنوان مختصر") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                                 OutlinedTextField(value = qrBody, onValueChange = { qrBody = it }, label = { Text("نص الرسالة") }, modifier = Modifier.fillMaxWidth())
-                                Button(onClick = { onAddReply(qrTitle, qrBody, "عام"); qrTitle = ""; qrBody = "" }, modifier = Modifier.fillMaxWidth()) {
+                                Button(
+                                    enabled = qrTitle.isNotBlank() && qrBody.isNotBlank(),
+                                    onClick = {
+                                        if (qrTitle.isNotBlank() && qrBody.isNotBlank()) {
+                                            onAddReply(qrTitle.trim(), qrBody.trim(), "عام")
+                                            qrTitle = ""
+                                            qrBody = ""
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
                                     Text("حفظ القالب")
                                 }
                             }
@@ -301,7 +310,18 @@ fun TemplatesAndUssdScreen(
                                 OutlinedTextField(value = ussdTitle, onValueChange = { ussdTitle = it }, label = { Text("الاسم (مثال: باقة الإنترنت)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                                 OutlinedTextField(value = ussdCode, onValueChange = { ussdCode = it }, label = { Text("الرمز (مثال: *880#)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                                 OutlinedTextField(value = ussdCarrier, onValueChange = { ussdCarrier = it }, label = { Text("الشركة") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                                Button(onClick = { onAddUssd(ussdTitle, ussdCode, ussdCarrier); ussdTitle = ""; ussdCode = ""; ussdCarrier = "" }, modifier = Modifier.fillMaxWidth()) {
+                                Button(
+                                    enabled = ussdTitle.isNotBlank() && ussdCode.isNotBlank(),
+                                    onClick = {
+                                        if (ussdTitle.isNotBlank() && ussdCode.isNotBlank()) {
+                                            onAddUssd(ussdTitle.trim(), ussdCode.trim(), ussdCarrier.trim())
+                                            ussdTitle = ""
+                                            ussdCode = ""
+                                            ussdCarrier = ""
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
                                     Text("إضافة الرمز")
                                 }
                             }

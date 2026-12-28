@@ -11,6 +11,7 @@ import android.net.Uri
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
+import androidx.core.net.toUri
 import com.example.MainActivity
 import com.example.R
 import com.example.data.local.AlHatefDatabase
@@ -24,7 +25,10 @@ class CallReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         when (intent.action) {
             ACTION_FIRE_REMINDER -> showNotification(context, intent)
-            Intent.ACTION_BOOT_COMPLETED -> reschedulePending(context)
+            Intent.ACTION_BOOT_COMPLETED -> {
+                PrayerModeHelper.rescheduleIfActive(context)
+                reschedulePending(context)
+            }
         }
     }
 
@@ -40,34 +44,29 @@ class CallReminderReceiver : BroadcastReceiver() {
 
         CallReminderScheduler.ensureChannel(context)
 
+        val hasPhone = phoneNumber.isNotBlank()
         val openIntent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
-            action = Intent.ACTION_DIAL
-            data = Uri.parse("tel:${Uri.encode(phoneNumber)}")
-            putExtra(AlHatefWidgetProvider.EXTRA_START_TARGET, "KEYPAD")
+            if (hasPhone) {
+                action = Intent.ACTION_DIAL
+                data = "tel:${Uri.encode(phoneNumber)}".toUri()
+                putExtra(AlHatefWidgetProvider.EXTRA_START_TARGET, "KEYPAD")
+            } else {
+                putExtra(AlHatefWidgetProvider.EXTRA_START_TARGET, "TOOLS")
+            }
         }
         val openPending = PendingIntent.getActivity(
             context,
-            reminderId.toInt() + 10000,
+            CallReminderScheduler.reminderReqCode(reminderId, 0x20000000),
             openIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
-        val callIntent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:${Uri.encode(phoneNumber)}")).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK
-        }
-        val callPending = PendingIntent.getActivity(
-            context,
-            reminderId.toInt() + 20000,
-            callIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
-
-        val label = contactName.ifBlank { phoneNumber }
+        val label = contactName.ifBlank { phoneNumber }.ifBlank { title }
         val bodyText = listOf(title, phoneNumber).filter { it.isNotBlank() }.joinToString(" • ")
 
-        val notification = NotificationCompat.Builder(context, CallReminderScheduler.CHANNEL_ID)
-            .setSmallIcon(R.mipmap.ic_launcher_round)
+        val builder = NotificationCompat.Builder(context, CallReminderScheduler.CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_stat_phone)
             .setContentTitle("تذكير بالاتصال: $label")
             .setContentText(bodyText)
             .setStyle(NotificationCompat.BigTextStyle().bigText(bodyText))
@@ -75,10 +74,21 @@ class CallReminderReceiver : BroadcastReceiver() {
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setAutoCancel(true)
             .setContentIntent(openPending)
-            .addAction(android.R.drawable.ic_menu_call, "اتصال الآن", callPending)
-            .build()
 
-        context.getSystemService(NotificationManager::class.java)?.notify(reminderId.toInt(), notification)
+        if (hasPhone) {
+            val callIntent = Intent(Intent.ACTION_DIAL, "tel:${Uri.encode(phoneNumber)}".toUri()).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK
+            }
+            val callPending = PendingIntent.getActivity(
+                context,
+                CallReminderScheduler.reminderReqCode(reminderId, 0x40000000),
+                callIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+            builder.addAction(android.R.drawable.ic_menu_call, "اتصال الآن", callPending)
+        }
+
+        context.getSystemService(NotificationManager::class.java)?.notify(CallReminderScheduler.reminderReqCode(reminderId), builder.build())
     }
 
     private fun reschedulePending(context: Context) {

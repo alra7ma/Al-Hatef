@@ -42,6 +42,11 @@ internal class ViewModelRecordsHelper(
         val clean = ArabicPhoneUtils.cleanDialInput(number)
         if (clean.isBlank()) return
         scope.launch {
+            val dup = dao.dumpBlockedRules().any { it.pattern == clean && it.ruleType == type && it.isWhitelist == isWhitelist }
+            if (dup) {
+                onMessage("هذه القاعدة موجودة بالفعل")
+                return@launch
+            }
             dao.upsertBlockedRule(
                 BlockedRuleEntity(pattern = clean, ruleType = type, category = category, reason = reason, isWhitelist = isWhitelist)
             )
@@ -112,13 +117,13 @@ internal class ViewModelRecordsHelper(
         saveToSystem: Boolean,
         expiresInHours: Int,
     ) {
-        if (name.isBlank() || phone.isBlank()) {
+        val cleanPhone = ArabicPhoneUtils.cleanDialInput(phone)
+        if (name.isBlank() || cleanPhone.isBlank()) {
             onMessage("الاسم ورقم الهاتف مطلوبان")
             return
         }
         scope.launch {
-            val cleanPhone = ArabicPhoneUtils.cleanDialInput(phone)
-            val savedToSystem = if (saveToSystem && photoUri.isNullOrBlank() && secondary.isBlank() &&
+            val savedToSystem = if (saveToSystem && expiresInHours <= 0 && photoUri.isNullOrBlank() && secondary.isBlank() &&
                 telecom.hasPermission(Manifest.permission.WRITE_CONTACTS)
             ) {
                 repo.insertSystemContact(
@@ -150,7 +155,7 @@ internal class ViewModelRecordsHelper(
                     )
                 )
             }
-            if (tag.isNotBlank() || notes.isNotBlank() || birthday.isNotBlank() || jobTitle.isNotBlank()) {
+            if (tag.isNotBlank() || notes.isNotBlank() || org.isNotBlank() || birthday.isNotBlank() || jobTitle.isNotBlank()) {
                 val key = ArabicPhoneUtils.digitsOnly(cleanPhone).takeLast(9)
                 if (key.isNotEmpty()) {
                     val prev = dao.getContactMeta(key) ?: ContactMetaEntity(normalizedNumber = key)
@@ -222,7 +227,7 @@ internal class ViewModelRecordsHelper(
     }
 
     fun toggleCallPin(log: CallLogEntry) {
-        val key = ArabicPhoneUtils.digitsOnly(log.number).takeLast(9)
+        val key = ArabicPhoneUtils.digitsOnly(log.number).takeLast(9).ifEmpty { "id_${log.id}" }
         scope.launch {
             val cur = dao.getCallLogFlag(key) ?: CallLogFlagEntity(key)
             dao.upsertCallLogFlag(cur.copy(isPinned = !cur.isPinned, updatedAt = System.currentTimeMillis()))
@@ -230,7 +235,7 @@ internal class ViewModelRecordsHelper(
     }
 
     fun toggleCallStar(log: CallLogEntry) {
-        val key = ArabicPhoneUtils.digitsOnly(log.number).takeLast(9)
+        val key = ArabicPhoneUtils.digitsOnly(log.number).takeLast(9).ifEmpty { "id_${log.id}" }
         scope.launch {
             val cur = dao.getCallLogFlag(key) ?: CallLogFlagEntity(key)
             dao.upsertCallLogFlag(cur.copy(isStarred = !cur.isStarred, updatedAt = System.currentTimeMillis()))
@@ -238,7 +243,7 @@ internal class ViewModelRecordsHelper(
     }
 
     fun markCallbackDone(log: CallLogEntry, done: Boolean) {
-        val key = ArabicPhoneUtils.digitsOnly(log.number).takeLast(9)
+        val key = ArabicPhoneUtils.digitsOnly(log.number).takeLast(9).ifEmpty { "id_${log.id}" }
         scope.launch {
             val cur = dao.getCallLogFlag(key) ?: CallLogFlagEntity(key)
             dao.upsertCallLogFlag(cur.copy(callbackDone = done, updatedAt = System.currentTimeMillis()))
@@ -285,11 +290,12 @@ internal class ViewModelRecordsHelper(
     }
 
     fun addCallNote(number: String, note: String, outcome: String) {
-        if (note.isBlank()) return
+        val norm = ArabicPhoneUtils.normalizeNumberForMatch(number)
+        if (note.isBlank() || norm.isBlank()) return
         scope.launch {
             dao.insertCallNote(
                 CallNoteEntity(
-                    normalizedNumber = ArabicPhoneUtils.normalizeNumberForMatch(number),
+                    normalizedNumber = norm,
                     outcome = outcome,
                     note = note.trim(),
                 )
@@ -348,8 +354,13 @@ internal class ViewModelRecordsHelper(
     }
 
     fun setSpeedDial(page: Int, slot: Int, label: String, phone: String) {
+        val cleanPhone = ArabicPhoneUtils.cleanDialInput(phone)
+        if (cleanPhone.isBlank()) {
+            onMessage("أدخل رقم هاتف صالح للاختصار")
+            return
+        }
         scope.launch {
-            dao.upsertSpeedDial(SpeedDialEntity("${page}_$slot", page, slot, label.ifBlank { phone }, phone))
+            dao.upsertSpeedDial(SpeedDialEntity("${page}_$slot", page, slot, label.trim().ifBlank { cleanPhone }, cleanPhone))
             onMessage("تم حفظ اختصار الطلب السريع ($slot)")
         }
     }
@@ -399,9 +410,12 @@ internal class ViewModelRecordsHelper(
     fun deleteAutomationRule(id: Long) { scope.launch { dao.deleteAutomationRule(id) } }
 
     fun addCampaignItem(name: String, phone: String, campaignName: String) {
-        if (phone.isBlank()) return
+        val cleanPhone = ArabicPhoneUtils.cleanDialInput(phone)
+        if (cleanPhone.isBlank()) return
+        val cleanName = name.trim().ifBlank { cleanPhone }
+        val cleanCampaign = campaignName.trim().ifBlank { "حملة المتابعة" }
         scope.launch {
-            dao.upsertCampaignItem(CampaignItemEntity(campaignName = campaignName, contactName = name.ifBlank { phone }, phoneNumber = phone))
+            dao.upsertCampaignItem(CampaignItemEntity(campaignName = cleanCampaign, contactName = cleanName, phoneNumber = cleanPhone))
             onMessage("تمت الإضافة لقائمة الاتصال")
         }
     }

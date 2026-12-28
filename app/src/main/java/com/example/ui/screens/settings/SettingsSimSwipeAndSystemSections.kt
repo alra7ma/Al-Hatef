@@ -38,6 +38,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -187,18 +189,26 @@ private fun SimStylePicker(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(title, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(SIM_COLOR_OPTIONS) { (hex, _) ->
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            items(SIM_COLOR_OPTIONS) { (hex, label) ->
                 val color = simColorFor(hex, fallbackSlot)
                 val selected = selectedColorHex.equals(hex, ignoreCase = true)
                 Box(
+                    contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        .size(34.dp)
+                        .size(48.dp)
                         .clip(CircleShape)
-                        .background(color)
-                        .border(if (selected) 3.dp else 0.dp, if (selected) MaterialTheme.colorScheme.onSurface else Color.Transparent, CircleShape)
+                        .semantics { contentDescription = label }
                         .clickable { onColorPick(hex) },
-                )
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(color)
+                            .border(if (selected) 3.dp else 0.dp, if (selected) MaterialTheme.colorScheme.onSurface else Color.Transparent, CircleShape),
+                    )
+                }
             }
         }
         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

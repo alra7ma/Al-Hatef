@@ -104,31 +104,41 @@ class AlHatefCallScreeningService : CallScreeningService() {
         }
 
         // Repeat caller bypass: non-hidden callers calling twice within 3 minutes
-        val isRepeatBypass = if (digits.isNotBlank()) {
-            val prevCall = recentCallTimestamps.put(digits, now) ?: 0L
-            settings.repeatCallerBypass && prevCall > 0L && (now - prevCall) < 180_000L
+        val isRepeatBypass = if (settings.repeatCallerBypass && digits.isNotBlank()) {
+            val repeatKey = if (digits.length >= 7) digits.takeLast(9) else digits
+            val prevCall = recentCallTimestamps.put(repeatKey, now) ?: 0L
+            prevCall > 0L && (now - prevCall) < 180_000L
         } else false
         if (isRepeatBypass) return false to false
 
         if (settings.blockUnknownNumbers && !isHidden && app.telecomHelper.hasContactsPermission()) {
-            if (!isNumberInSystemContacts(rawNumber)) {
+            val suffixKey = digits.takeLast(9)
+            val inLocal = suffixKey.length >= 7 && dao.dumpLocalContacts().any {
+                ArabicPhoneUtils.digitsOnly(it.phoneNumber).takeLast(9) == suffixKey
+            }
+            if (!inLocal && !isNumberInSystemContacts(rawNumber)) {
                 recordBlockedEvent(dao, rawNumber, "حظر الأرقام غير المسجلة")
                 return true to silentNotif
             }
         }
 
-        // Focus / Prayer quiet mode or enabled TIME_WINDOW automation rules: silence ringtone
-        val quietActive = settings.focusQuietUntilMillis > now
+        // Focus / Prayer quiet mode, business hours, and enabled TIME_WINDOW SILENCE rules (family/emergency bypass)
+        val callerMeta = if (digits.isNotBlank()) dao.getContactMeta(digits.takeLast(9)) else null
+        val isFamilyOrEmergency = callerMeta != null &&
+            (callerMeta.isEmergencyAllowed || callerMeta.customTag.contains("عائلة"))
         val autoRuleSilence = dao.getEnabledAutomationRules().any { rule ->
-            (rule.triggerType == "TIME_WINDOW" || rule.triggerType == "TIME_RANGE") &&
-                ArabicPhoneUtils.isCurrentTimeInRange(rule.triggerValue)
+            ArabicPhoneUtils.doesRuleSilenceCall(rule.triggerType, rule.triggerValue, rule.actionType, isFamilyOrEmergency)
         }
-        val outsideBusinessHours = if (settings.businessHoursEnabled) {
-            !ArabicPhoneUtils.isCurrentTimeInRange(
-                "${settings.businessStartHour.toString().padStart(2, '0')}:00-${settings.businessEndHour.toString().padStart(2, '0')}:00"
-            )
-        } else false
-        return false to (quietActive || autoRuleSilence || outsideBusinessHours)
+        val shouldSilence = shouldSilenceIncomingCall(
+            focusQuietUntilMillis = settings.focusQuietUntilMillis,
+            nowMillis = now,
+            businessHoursEnabled = settings.businessHoursEnabled,
+            businessStartHour = settings.businessStartHour,
+            businessEndHour = settings.businessEndHour,
+            autoRuleSilence = autoRuleSilence,
+            isFamilyOrEmergency = isFamilyOrEmergency,
+        )
+        return false to shouldSilence
     }
 
     private suspend fun recordBlockedEvent(
@@ -161,4 +171,20 @@ class AlHatefCallScreeningService : CallScreeningService() {
         private const val MAX_RECENT_CACHE = 256
         private val recentCallTimestamps = ConcurrentHashMap<String, Long>()
     }
+}
+
+internal fun shouldSilenceIncomingCall(
+    focusQuietUntilMillis: Long,
+    nowMillis: Long,
+    businessHoursEnabled: Boolean,
+    businessStartHour: Int,
+    businessEndHour: Int,
+    autoRuleSilence: Boolean,
+    isFamilyOrEmergency: Boolean,
+): Boolean {
+    if (autoRuleSilence) return true
+    if (isFamilyOrEmergency) return false
+    val quietActive = focusQuietUntilMillis > nowMillis
+    val outsideBusiness = ArabicPhoneUtils.isOutsideBusinessHours(businessHoursEnabled, businessStartHour, businessEndHour)
+    return quietActive || outsideBusiness
 }

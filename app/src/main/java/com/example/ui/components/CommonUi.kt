@@ -34,7 +34,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -47,6 +49,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -65,6 +68,7 @@ import com.example.ui.theme.TagFamily
 import com.example.ui.theme.TagService
 import com.example.ui.theme.TagWork
 import com.example.util.ArabicPhoneUtils
+import kotlinx.coroutines.delay
 import kotlin.math.abs
 
 @Composable
@@ -255,6 +259,21 @@ fun PinLockOverlay(
 ) {
     var pin by remember { mutableStateOf("") }
     var error by remember { mutableStateOf(false) }
+    var failedAttempts by remember { mutableIntStateOf(0) }
+    var lockoutSec by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(lockoutSec) {
+        if (lockoutSec > 0) {
+            delay(1000L)
+            lockoutSec -= 1
+            if (lockoutSec == 0) {
+                failedAttempts = 0
+                error = false
+            }
+        }
+    }
+
+    val isLockedOut = lockoutSec > 0
 
     Box(
         modifier = Modifier
@@ -282,7 +301,7 @@ fun PinLockOverlay(
                             .clip(CircleShape)
                             .background(
                                 when {
-                                    error -> MaterialTheme.colorScheme.error
+                                    error || isLockedOut -> MaterialTheme.colorScheme.error
                                     idx < pin.length -> MaterialTheme.colorScheme.primary
                                     else -> MaterialTheme.colorScheme.outlineVariant
                                 }
@@ -290,8 +309,21 @@ fun PinLockOverlay(
                     )
                 }
             }
-            if (error) {
-                Text("الرمز غير صحيح، حاول مرة أخرى", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            if (isLockedOut) {
+                Text(
+                    "محاولات خاطئة متكررة — انتظر $lockoutSec ثانية",
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.testTag("pin_lockout_message"),
+                )
+            } else if (error) {
+                val left = (5 - failedAttempts).coerceAtLeast(0)
+                Text(
+                    "الرمز غير صحيح، متبقي $left محاولات",
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.testTag("pin_error_message"),
+                )
             }
             val rows = listOf(listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9"), listOf("", "0", "del"))
             rows.forEach { row ->
@@ -300,30 +332,42 @@ fun PinLockOverlay(
                         when (cell) {
                             "" -> Spacer(Modifier.size(68.dp))
                             "del" -> IconButton(
+                                enabled = !isLockedOut,
                                 onClick = { if (pin.isNotEmpty()) pin = pin.dropLast(1); error = false },
                                 modifier = Modifier.size(68.dp),
                             ) {
                                 Icon(Icons.AutoMirrored.Filled.Backspace, contentDescription = "مسح")
                             }
                             else -> Surface(
+                                enabled = !isLockedOut,
                                 onClick = {
                                     error = false
                                     if (pin.length < 4) {
                                         pin += cell
                                         if (pin.length == 4) {
-                                            if (!onVerify(pin)) {
+                                            if (onVerify(pin)) {
+                                                failedAttempts = 0
+                                            } else {
+                                                failedAttempts += 1
                                                 error = true
                                                 pin = ""
+                                                if (failedAttempts >= 5) lockoutSec = 30
                                             }
                                         }
                                     }
                                 },
                                 shape = CircleShape,
-                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                color = if (isLockedOut) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
                                 modifier = Modifier.size(68.dp),
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
-                                    Text(cell, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                                    Text(
+                                        cell,
+                                        style = MaterialTheme.typography.headlineSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (isLockedOut) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
+                                        else MaterialTheme.colorScheme.onSurface,
+                                    )
                                 }
                             }
                         }

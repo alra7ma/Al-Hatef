@@ -26,6 +26,7 @@ data class ActiveCallUiState(
     val secondaryNumber: String = "",
     val canConference: Boolean = false,
     val endedSummaryNumber: String? = null,
+    val endedSummaryName: String? = null,
     val endedDurationSec: Long = 0L,
 )
 
@@ -37,6 +38,8 @@ object CallManager {
     private val service: InCallService? get() = serviceRef?.get()
     private val calls = mutableListOf<Call>()
     private val mainHandler = Handler(Looper.getMainLooper())
+    private var pendingStopDtmf: Runnable? = null
+    private var dtmfCallRef: WeakReference<Call>? = null
 
     private val callback = object : Call.Callback() {
         override fun onStateChanged(call: Call, state: Int) {
@@ -66,9 +69,15 @@ object CallManager {
             ((System.currentTimeMillis() - connectTime) / 1000L).coerceAtLeast(0L)
         } else 0L
         val num = runCatching { call.details?.handle?.schemeSpecificPart.orEmpty() }.getOrDefault("")
+        val name = runCatching { call.details?.callerDisplayName.orEmpty() }.getOrDefault("")
         runCatching { call.unregisterCallback(callback) }
         calls.remove(call)
-        syncState(endedCall = call, fallbackNum = num, fallbackDur = dur)
+        if (calls.isEmpty() || dtmfCallRef?.get() === call) {
+            pendingStopDtmf?.let { mainHandler.removeCallbacks(it) }
+            pendingStopDtmf = null
+            dtmfCallRef = null
+        }
+        syncState(endedCall = call, fallbackNum = num, fallbackName = name, fallbackDur = dur)
     }
 
     fun onAudioStateChanged(audioState: CallAudioState) {
@@ -105,7 +114,12 @@ object CallManager {
     }
 
     fun toggleSpeaker() {
-        val target = if (_state.value.isSpeaker) CallAudioState.ROUTE_EARPIECE else CallAudioState.ROUTE_SPEAKER
+        setSpeaker(!_state.value.isSpeaker)
+    }
+
+    fun setSpeaker(enabled: Boolean) {
+        if (!_state.value.hasCall || _state.value.isBluetooth || _state.value.isSpeaker == enabled) return
+        val target = if (enabled) CallAudioState.ROUTE_SPEAKER else CallAudioState.ROUTE_EARPIECE
         @Suppress("DEPRECATION")
         runCatching { service?.setAudioRoute(target) }
     }
@@ -131,19 +145,33 @@ object CallManager {
 
     fun sendDtmf(digit: Char) {
         val c = primaryCall() ?: return
+        pendingStopDtmf?.let {
+            mainHandler.removeCallbacks(it)
+            it.run()
+        }
         runCatching { c.playDtmfTone(digit) }
-        mainHandler.postDelayed({ runCatching { c.stopDtmfTone() } }, 120L)
+        dtmfCallRef = WeakReference(c)
+        val stopTask = Runnable { runCatching { c.stopDtmfTone() } }
+        pendingStopDtmf = stopTask
+        mainHandler.postDelayed(stopTask, 120L)
     }
 
     fun clearEndedSummary() {
-        _state.value = _state.value.copy(endedSummaryNumber = null, endedDurationSec = 0L)
+        _state.value = _state.value.copy(endedSummaryNumber = null, endedSummaryName = null, endedDurationSec = 0L)
     }
 
-    private fun primaryCall(): Call? =
-        calls.firstOrNull { stateOf(it) == Call.STATE_RINGING }
-            ?: calls.firstOrNull { stateOf(it) == Call.STATE_ACTIVE }
-            ?: calls.firstOrNull { stateOf(it) == Call.STATE_DIALING || stateOf(it) == Call.STATE_CONNECTING }
-            ?: calls.firstOrNull()
+    private fun liveCallsList(): List<Call> = calls.filter {
+        val st = stateOf(it)
+        st != Call.STATE_DISCONNECTED && st != Call.STATE_DISCONNECTING
+    }
+
+    private fun primaryCall(): Call? {
+        val liveCalls = liveCallsList()
+        return liveCalls.firstOrNull { stateOf(it) == Call.STATE_RINGING }
+            ?: liveCalls.firstOrNull { stateOf(it) == Call.STATE_ACTIVE }
+            ?: liveCalls.firstOrNull { stateOf(it) == Call.STATE_DIALING || stateOf(it) == Call.STATE_CONNECTING }
+            ?: liveCalls.firstOrNull()
+    }
 
     private fun stateOf(call: Call): Int =
         runCatching {
@@ -151,13 +179,15 @@ object CallManager {
             else @Suppress("DEPRECATION") call.state
         }.getOrDefault(Call.STATE_NEW)
 
-    private fun syncState(endedCall: Call? = null, fallbackNum: String = "", fallbackDur: Long = 0L) {
+    private fun syncState(endedCall: Call? = null, fallbackNum: String = "", fallbackName: String = "", fallbackDur: Long = 0L) {
         val primary = primaryCall()
         if (primary == null) {
             val endNum = fallbackNum.ifBlank { runCatching { endedCall?.details?.handle?.schemeSpecificPart.orEmpty() }.getOrDefault("") }
+            val endName = fallbackName.ifBlank { runCatching { endedCall?.details?.callerDisplayName.orEmpty() }.getOrDefault("") }
             _state.value = ActiveCallUiState(
                 hasCall = false,
                 endedSummaryNumber = endNum.ifBlank { null },
+                endedSummaryName = endName.ifBlank { null },
                 endedDurationSec = fallbackDur,
             )
             return
@@ -166,8 +196,9 @@ object CallManager {
         val st = stateOf(primary)
         val num = details?.handle?.schemeSpecificPart.orEmpty().ifBlank { "رقم مخفي" }
         val name = details?.callerDisplayName.orEmpty()
-        val other = calls.firstOrNull { it != primary }
-        val canMerge = calls.size >= 2 && (details?.can(Call.Details.CAPABILITY_MERGE_CONFERENCE) == true)
+        val liveCalls = liveCallsList()
+        val other = liveCalls.firstOrNull { it != primary }
+        val canMerge = liveCalls.size >= 2 && (details?.can(Call.Details.CAPABILITY_MERGE_CONFERENCE) == true)
         _state.value = _state.value.copy(
             hasCall = true,
             number = num,
@@ -176,7 +207,7 @@ object CallManager {
             isIncoming = st == Call.STATE_RINGING,
             isHeld = st == Call.STATE_HOLDING,
             connectedAtMillis = details?.connectTimeMillis ?: 0L,
-            callCount = calls.size,
+            callCount = liveCalls.size,
             secondaryNumber = runCatching { other?.details?.handle?.schemeSpecificPart.orEmpty() }.getOrDefault(""),
             canConference = canMerge,
             endedSummaryNumber = null,

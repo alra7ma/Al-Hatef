@@ -49,6 +49,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.graphics.toColorInt
 import com.example.data.local.CallScriptEntity
 import com.example.data.local.CustomGroupEntity
 import com.example.data.model.ContactEntry
@@ -103,23 +104,31 @@ fun GroupsAndScriptsScreen(
                                         FilterChip(selected = groupSim == s, onClick = { groupSim = s }, label = { Text(label) })
                                     }
                                 }
-                                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                LazyRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                     items(colorChoices) { hex ->
-                                        val c = Color(android.graphics.Color.parseColor(hex))
+                                        val c = Color(hex.toColorInt())
+                                        val isSelected = groupColor == hex
                                         Surface(
                                             onClick = { groupColor = hex },
                                             shape = CircleShape,
-                                            color = c,
-                                            modifier = Modifier.size(if (groupColor == hex) 34.dp else 28.dp),
-                                        ) {}
+                                            color = Color.Transparent,
+                                            modifier = Modifier.size(48.dp),
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Surface(
+                                                    shape = CircleShape,
+                                                    color = c,
+                                                    modifier = Modifier.size(if (isSelected) 34.dp else 28.dp),
+                                                ) {}
+                                            }
+                                        }
                                     }
                                 }
                                 Button(
+                                    enabled = groupName.isNotBlank(),
                                     onClick = {
-                                        if (groupName.isNotBlank()) {
-                                            onAddGroup(groupName, groupColor, groupSim)
-                                            groupName = ""
-                                        }
+                                        onAddGroup(groupName, groupColor, groupSim)
+                                        groupName = ""
                                     },
                                     modifier = Modifier.fillMaxWidth(),
                                 ) {
@@ -134,7 +143,7 @@ fun GroupsAndScriptsScreen(
                     item { SectionHeaderRow("المجموعات المخصصة (${groups.size})") }
                     items(groups, key = { it.id }) { g ->
                         val members = contacts.filter { it.customTag == g.name }
-                        val tint = runCatching { Color(android.graphics.Color.parseColor(g.colorHex)) }.getOrDefault(SalmonPrimary)
+                        val tint = runCatching { Color(g.colorHex.toColorInt()) }.getOrDefault(SalmonPrimary)
                         Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
                             Row(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Surface(shape = CircleShape, color = tint.copy(alpha = 0.2f), modifier = Modifier.size(42.dp)) {
@@ -176,11 +185,10 @@ fun GroupsAndScriptsScreen(
                                     }
                                 }
                                 Button(
+                                    enabled = scriptTitle.isNotBlank() && scriptBody.isNotBlank(),
                                     onClick = {
-                                        if (scriptTitle.isNotBlank() && scriptBody.isNotBlank()) {
-                                            onAddScript(scriptTitle, scriptBody, scriptCat)
-                                            scriptTitle = ""; scriptBody = ""
-                                        }
+                                        onAddScript(scriptTitle, scriptBody, scriptCat)
+                                        scriptTitle = ""; scriptBody = ""
                                     },
                                     modifier = Modifier.fillMaxWidth(),
                                 ) { Text("حفظ النص") }

@@ -36,6 +36,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -73,6 +74,7 @@ fun AlHatefBottomBar(
     var movingTab by remember { mutableStateOf<AppTab?>(null) }
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
+    val latestOnSelect by rememberUpdatedState(onSelect)
     LaunchedEffect(items) {
         if (movingTab != null && items.none { it.first == movingTab }) {
             movingTab = null
@@ -175,7 +177,7 @@ fun AlHatefBottomBar(
                                 detectTapGestures(
                                     onTap = {
                                         if (movingTab != null) movingTab = tab
-                                        else onSelect(tab)
+                                        else latestOnSelect(tab)
                                     },
                                     onPress = {
                                         if (onMoveTab == null) return@detectTapGestures
@@ -207,7 +209,7 @@ fun AlHatefBottomBar(
                         ) {
                             Icon(
                                 imageVector = if (selected) filledIcon else outlinedIcon,
-                                contentDescription = tab.labelAr,
+                                contentDescription = null,
                                 tint = contentColor,
                                 modifier = Modifier.size(if (items.size >= 7) 20.dp else 22.dp),
                             )

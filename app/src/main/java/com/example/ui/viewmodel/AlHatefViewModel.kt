@@ -84,22 +84,18 @@ class AlHatefViewModel(application: Application) : AndroidViewModel(application)
 
     private val _rawSystemContacts = MutableStateFlow<List<ContactEntry>>(emptyList())
     private val _rawCallLogs = MutableStateFlow<List<CallLogEntry>>(emptyList())
-
     private val _sims = MutableStateFlow<List<SimInfo>>(emptyList())
     val sims: StateFlow<List<SimInfo>> = _sims.asStateFlow()
-
     private val _hasContactsPerm = MutableStateFlow(false)
     val hasContactsPerm: StateFlow<Boolean> = _hasContactsPerm.asStateFlow()
-
     private val _hasCallLogPerm = MutableStateFlow(false)
     val hasCallLogPerm: StateFlow<Boolean> = _hasCallLogPerm.asStateFlow()
-
-    private val _isLocked = MutableStateFlow(false)
+    private val _isLocked = MutableStateFlow(prefs.fastShouldStartLocked())
     val isLocked: StateFlow<Boolean> = _isLocked.asStateFlow()
-
+    private val _isRecentsUnlocked = MutableStateFlow(false)
+    val isRecentsUnlocked: StateFlow<Boolean> = _isRecentsUnlocked.asStateFlow()
     private val _isDecoyMode = MutableStateFlow(false)
     val isDecoyMode: StateFlow<Boolean> = _isDecoyMode.asStateFlow()
-
     private val _snackbar = MutableSharedFlow<String>(extraBufferCapacity = 8)
     val snackbar = _snackbar.asSharedFlow()
 
@@ -128,13 +124,15 @@ class AlHatefViewModel(application: Application) : AndroidViewModel(application)
         onScheduleReminder = { CallReminderScheduler.schedule(app, it) },
         onCancelReminder = { CallReminderScheduler.cancel(app, it) },
     )
-    private val backupHelper = ViewModelBackupHelper(viewModelScope, dao, prefs, ::showMessage)
+    private val backupHelper = ViewModelBackupHelper(
+        viewModelScope, dao, prefs, ::showMessage,
+        { CallReminderScheduler.schedule(app, it) }, { CallReminderScheduler.cancel(app, it) }, { _isDecoyMode.value },
+    )
     private val tagsHelper = ViewModelTagsHelper(
         app = app,
         scope = viewModelScope,
         dao = dao,
         prefs = prefs,
-        currentSettings = { settings.value },
         onMessage = ::showMessage,
         onTagRenamed = { oldName, newName -> if (_selectedTag.value == oldName) _selectedTag.value = newName },
         onTagDeleted = { name -> if (_selectedTag.value == name) _selectedTag.value = "" },
@@ -207,9 +205,7 @@ class AlHatefViewModel(application: Application) : AndroidViewModel(application)
                 val desired = if (cur.startTab in visible) cur.startTab else visible.first()
                 if (_selectedTab.value != desired) _selectedTab.value = desired
             }
-            if (cur.pinEnabled && cur.appPinHash.isNotBlank() && !cur.lockRecentsOnly) {
-                _isLocked.value = true
-            }
+            if (cur.pinEnabled && cur.appPinHash.isNotBlank() && !cur.lockRecentsOnly) _isLocked.value = true
             refreshSystemData()
         }
     }
@@ -263,11 +259,13 @@ class AlHatefViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun setTab(tab: AppTab) {
+        appliedInitialStartTab = true
         _selectedTab.value = tab
         if (tab != AppTab.TOOLS) _toolsDest.value = ToolsDestination.HUB
     }
 
     fun openTools(dest: ToolsDestination) {
+        appliedInitialStartTab = true
         _selectedTab.value = AppTab.TOOLS
         _toolsDest.value = dest
     }
@@ -322,17 +320,19 @@ class AlHatefViewModel(application: Application) : AndroidViewModel(application)
 
     fun startAutoRedial(number: String, simSlot: Int = settings.value.defaultSim) {
         val clean = ArabicPhoneUtils.cleanDialInput(number, settings.value.convertEasternDigits)
-        val interval = settings.value.autoRedialIntervalSec.coerceIn(5, 60)
         if (clean.isBlank()) return
-        redialJob?.cancel()
-        redialSimSlot = simSlot
+        val interval = settings.value.autoRedialIntervalSec.coerceIn(5, 60)
+        val attempts = settings.value.autoRedialAttempts.coerceIn(1, 20)
+        redialJob?.cancel(); redialSimSlot = simSlot
         redialJob = viewModelScope.launch {
-            for (sec in interval downTo 1) {
-                _redialCountdown.value = clean to sec
-                delay(1000)
+            for (attempt in 1..attempts) {
+                for (sec in interval downTo 1) { _redialCountdown.value = clean to sec; delay(1000) }
+                _redialCountdown.value = null; executeCall(clean, redialSimSlot)
+                if (attempt < attempts) {
+                    delay(5000); while (com.example.call.CallManager.state.value.hasCall) delay(1000)
+                    if (com.example.call.CallManager.state.value.endedDurationSec > 0L) break
+                }
             }
-            _redialCountdown.value = null
-            executeCall(clean, redialSimSlot)
         }
     }
 
@@ -409,8 +409,7 @@ class AlHatefViewModel(application: Application) : AndroidViewModel(application)
     fun addCallNote(number: String, note: String, outcome: String = "ناجحة") = recordsHelper.addCallNote(number, note, outcome)
     fun deleteCallNote(id: Long) = recordsHelper.deleteCallNote(id)
     fun clearAllCallNotes() = recordsHelper.clearAllCallNotes()
-    fun addReminder(contactName: String, phone: String, title: String, dueAt: Long, priority: String = "عادي") =
-        recordsHelper.addReminder(contactName, phone, title, dueAt, priority)
+    fun addReminder(contactName: String, phone: String, title: String, dueAt: Long, priority: String = "عادي") = recordsHelper.addReminder(contactName, phone, title, dueAt, priority)
     fun toggleReminderDone(reminder: ReminderEntity) = recordsHelper.toggleReminderDone(reminder)
     fun deleteReminder(id: Long) = recordsHelper.deleteReminder(id)
     fun setSpeedDial(page: Int, slot: Int, label: String, phone: String) = recordsHelper.setSpeedDial(page, slot, label, phone)
@@ -419,14 +418,11 @@ class AlHatefViewModel(application: Application) : AndroidViewModel(application)
     fun deleteQuickReply(id: Long) = recordsHelper.deleteQuickReply(id)
     fun addUssdCode(title: String, code: String, carrier: String = "عام") = recordsHelper.addUssdCode(title, code, carrier)
     fun deleteUssdCode(id: Long) = recordsHelper.deleteUssdCode(id)
-    fun addAutomationRule(title: String, triggerType: String, triggerValue: String, actionType: String, actionValue: String) =
-        recordsHelper.addAutomationRule(title, triggerType, triggerValue, actionType, actionValue)
+    fun addAutomationRule(title: String, triggerType: String, triggerValue: String, actionType: String, actionValue: String) = recordsHelper.addAutomationRule(title, triggerType, triggerValue, actionType, actionValue)
     fun toggleAutomationRule(rule: AutomationRuleEntity) = recordsHelper.toggleAutomationRule(rule)
     fun deleteAutomationRule(id: Long) = recordsHelper.deleteAutomationRule(id)
-    fun addCampaignItem(name: String, phone: String, campaignName: String = "حملة المتابعة") =
-        recordsHelper.addCampaignItem(name, phone, campaignName)
-    fun updateCampaignStatus(item: CampaignItemEntity, status: String, note: String = item.note) =
-        recordsHelper.updateCampaignStatus(item, status, note)
+    fun addCampaignItem(name: String, phone: String, campaignName: String = "حملة المتابعة") = recordsHelper.addCampaignItem(name, phone, campaignName)
+    fun updateCampaignStatus(item: CampaignItemEntity, status: String, note: String = item.note) = recordsHelper.updateCampaignStatus(item, status, note)
     fun deleteCampaignItem(id: Long) = recordsHelper.deleteCampaignItem(id)
     fun saveEmergencyCard(card: EmergencyCardEntity) = recordsHelper.saveEmergencyCard(card)
     fun addCustomGroup(name: String, colorHex: String, preferredSim: Int = 0) = recordsHelper.addCustomGroup(name, colorHex, preferredSim)
@@ -438,35 +434,40 @@ class AlHatefViewModel(application: Application) : AndroidViewModel(application)
     fun verifyPin(pin: String): Boolean {
         val hash = ArabicPhoneUtils.sha256(pin)
         val s = settings.value
+        if (s.appPinHash.isBlank()) { _isLocked.value = false; _isRecentsUnlocked.value = true; return true }
         return when {
-            hash == s.appPinHash -> { _isLocked.value = false; _isDecoyMode.value = false; true }
-            s.decoyPinHash.isNotBlank() && hash == s.decoyPinHash -> { _isLocked.value = false; _isDecoyMode.value = true; true }
+            hash == s.appPinHash -> { _isLocked.value = false; _isRecentsUnlocked.value = true; _isDecoyMode.value = false; true }
+            s.decoyPinHash.isNotBlank() && hash == s.decoyPinHash -> { _isLocked.value = false; _isRecentsUnlocked.value = true; _isDecoyMode.value = true; true }
             else -> false
         }
     }
 
     fun lockNow() {
-        if (settings.value.pinEnabled && settings.value.appPinHash.isNotBlank()) _isLocked.value = true
+        val s = settings.value
+        if (s.pinEnabled && s.appPinHash.isNotBlank()) {
+            _isRecentsUnlocked.value = false; _isDecoyMode.value = false
+            if (!s.lockRecentsOnly) _isLocked.value = true
+        }
     }
 
     fun setAppPin(pin: String, decoyPin: String = "") {
-        if (pin.length >= 4 && decoyPin.length >= 4 && pin == decoyPin) {
-            showMessage("الرمز الوهمي يجب أن يختلف عن الرمز الحقيقي")
-            return
+        if (pin.length in 1..3 || decoyPin.length in 1..3) {
+            showMessage("رمز الحماية يجب أن يتكون من 4 أرقام على الأقل"); return
         }
+        val existingDecoy = settings.value.decoyPinHash
+        if (pin.length >= 4 && ((decoyPin.length >= 4 && pin == decoyPin) || (decoyPin.isBlank() && ArabicPhoneUtils.sha256(pin) == existingDecoy))) {
+            showMessage("الرمز الوهمي يجب أن يختلف عن الرمز الحقيقي"); return
+        }
+        val enabled = pin.length >= 4
+        if (!enabled) _isDecoyMode.value = false
         updateSettings {
-            val enabled = pin.length >= 4
             it.copy(
                 pinEnabled = enabled,
                 appPinHash = if (enabled) ArabicPhoneUtils.sha256(pin) else "",
-                decoyPinHash = when {
-                    !enabled -> ""
-                    decoyPin.length >= 4 -> ArabicPhoneUtils.sha256(decoyPin)
-                    else -> it.decoyPinHash
-                },
+                decoyPinHash = when { !enabled -> ""; decoyPin.length >= 4 -> ArabicPhoneUtils.sha256(decoyPin); else -> it.decoyPinHash },
             )
         }
-        showMessage(if (pin.length >= 4) "تم تفعيل رمز الحماية" else "تم إلغاء قفل التطبيق")
+        showMessage(if (enabled) "تم تفعيل رمز الحماية" else "تم إلغاء قفل التطبيق")
     }
 
     // Delegated merge / backup / export / reset
@@ -474,7 +475,9 @@ class AlHatefViewModel(application: Application) : AndroidViewModel(application)
     fun importContactsCsv(content: String) = backupHelper.importContactsCsv(content)
     suspend fun buildJsonBackup(password: String = ""): String =
         backupHelper.buildJsonBackup(password, allContacts.value, allCallLogs.value)
-    fun restoreJsonBackup(rawContent: String, password: String = "") = backupHelper.restoreJsonBackup(rawContent, password)
+    fun restoreJsonBackup(rawContent: String, password: String = "") = backupHelper.restoreJsonBackup(
+        rawContent, password, _rawSystemContacts.value.map { ArabicPhoneUtils.digitsOnly(it.primaryNumber).takeLast(9) }.filter { it.length >= 7 }.toSet(),
+    )
     fun buildVcfExport(): String = backupHelper.buildVcfExport(allContacts.value)
     fun importVcf(content: String) = backupHelper.importVcf(content)
     fun buildCsvExport(): String = backupHelper.buildCsvExport(allCallLogs.value)

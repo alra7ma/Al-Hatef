@@ -58,6 +58,9 @@ object CallReminderScheduler {
         }
     }
 
+    fun reminderReqCode(reminderId: Long, mask: Int = 0): Int =
+        ((reminderId xor (reminderId ushr 32)).toInt() and 0x1FFFFFFF) or mask
+
     fun cancel(context: Context, reminderId: Long) {
         if (reminderId <= 0L) return
         val alarmManager = context.getSystemService(AlarmManager::class.java) ?: return
@@ -66,12 +69,14 @@ object CallReminderScheduler {
         }
         val pi = PendingIntent.getBroadcast(
             context,
-            reminderId.toInt(),
+            reminderReqCode(reminderId),
             intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
         )
-        alarmManager.cancel(pi)
-        pi.cancel()
+        if (pi != null) {
+            alarmManager.cancel(pi)
+            pi.cancel()
+        }
     }
 
     private fun buildPendingIntent(context: Context, reminder: ReminderEntity): PendingIntent {
@@ -84,7 +89,7 @@ object CallReminderScheduler {
         }
         return PendingIntent.getBroadcast(
             context,
-            reminder.id.toInt(),
+            reminderReqCode(reminder.id),
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )

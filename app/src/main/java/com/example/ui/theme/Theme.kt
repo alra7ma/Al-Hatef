@@ -202,7 +202,7 @@ fun AlHatefTheme(
         }
     }
 
-    val effectiveScale = if (elderlyMode) maxOf(fontScale, 1.22f) else fontScale.coerceIn(0.88f, 1.38f)
+    val effectiveScale = if (elderlyMode) maxOf(fontScale, 1.22f) else fontScale.coerceIn(0.80f, 1.40f)
 
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         MaterialTheme(

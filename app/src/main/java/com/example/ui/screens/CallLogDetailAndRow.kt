@@ -100,7 +100,7 @@ internal fun CallLogDetailSheet(
         Triple(
             matching.size,
             matching.count { it.direction == CallDirection.MISSED },
-            matching.sumOf { it.durationSec },
+            matching.sumOf { it.durationSec.coerceAtLeast(0L) },
         )
     }
     var showReminderDialog by remember { mutableStateOf(false) }
@@ -115,7 +115,8 @@ internal fun CallLogDetailSheet(
                     CopyableText(log.cachedName ?: "رقم غير مسجل", style = MaterialTheme.typography.titleLarge)
                     LtrPhoneText(log.number, style = MaterialTheme.typography.bodyMedium)
                     Text(
-                        "${ArabicPhoneUtils.formatExactTime(log.timestamp)} • ${ArabicPhoneUtils.formatDuration(log.durationSec)}",
+                        "${ArabicPhoneUtils.formatExactTime(log.timestamp)} • ${ArabicPhoneUtils.formatDuration(log.durationSec)}" +
+                            if (log.countryName.isNotBlank()) " • ${log.countryFlag} ${log.countryName}" else "",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -175,11 +176,10 @@ internal fun CallLogDetailSheet(
             )
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
+                    enabled = noteText.isNotBlank(),
                     onClick = {
-                        if (noteText.isNotBlank()) {
-                            onAddNote(log.number, noteText)
-                            onNoteTextChange("")
-                        }
+                        onAddNote(log.number, noteText)
+                        onNoteTextChange("")
                         onDismiss()
                     },
                     modifier = Modifier.weight(1f),
@@ -191,6 +191,15 @@ internal fun CallLogDetailSheet(
                     Icon(Icons.Outlined.AccessAlarm, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(4.dp))
                     Text("تذكير بالاتصال")
+                }
+            }
+
+            if (log.direction == CallDirection.MISSED || log.direction == CallDirection.REJECTED || log.callbackDone) {
+                OutlinedButton(
+                    onClick = { onMarkCallbackDone(log, !log.callbackDone) },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(if (log.callbackDone) "تمت المعاودة ✓ (اضغط لإلغاء العلامة)" else "وضع علامة: تمت المعاودة")
                 }
             }
 
@@ -262,8 +271,8 @@ internal fun SwipeableCallLogRow(
             val dir = dismissState.dismissDirection
             val color by animateColorAsState(
                 targetValue = when (dir) {
-                    SwipeToDismissBoxValue.StartToEnd -> CallIncomingGreen
-                    SwipeToDismissBoxValue.EndToStart -> WhatsAppGreen
+                    SwipeToDismissBoxValue.StartToEnd -> swipeActionColor(settings.swipeRightAction)
+                    SwipeToDismissBoxValue.EndToStart -> swipeActionColor(settings.swipeLeftAction)
                     else -> Color.Transparent
                 },
                 label = "swipe_bg",
@@ -365,4 +374,12 @@ internal fun SwipeableCallLogRow(
             }
         }
     )
+}
+
+private fun swipeActionColor(action: SwipeAction): Color = when (action) {
+    SwipeAction.CALL -> CallIncomingGreen
+    SwipeAction.WHATSAPP -> WhatsAppGreen
+    SwipeAction.SMS, SwipeAction.COPY -> CallOutgoingBlue
+    SwipeAction.BLOCK -> CallMissedRed
+    SwipeAction.NONE -> Color.Transparent
 }

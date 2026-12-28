@@ -18,7 +18,9 @@ import org.json.JSONObject
 
 internal object JsonBackupCodec {
 
-    suspend fun exportJsonBackup(dao: AlHatefDao): String {
+    suspend fun exportJsonBackup(dao: AlHatefDao): String = exportJsonObject(dao).toString(2)
+
+    suspend fun exportJsonObject(dao: AlHatefDao): JSONObject {
         val root = JSONObject()
         root.put("app", "الهاتف")
         root.put("version", 2)
@@ -106,10 +108,12 @@ internal object JsonBackupCodec {
             put("isEnabled", it.isEnabled)
         })
         root.put("campaignItems", dao.dumpCampaignItems().toJsonArray {
+            put("campaignName", it.campaignName)
             put("contactName", it.contactName)
             put("phoneNumber", it.phoneNumber)
             put("status", it.status)
             put("note", it.note)
+            put("attempts", it.attempts)
         })
         root.put("customGroups", dao.dumpCustomGroups().toJsonArray {
             put("name", it.name)
@@ -121,10 +125,14 @@ internal object JsonBackupCodec {
             put("body", it.body)
             put("category", it.category)
         })
-        return root.toString(2)
+        return root
     }
 
-    suspend fun importJsonBackup(dao: AlHatefDao, json: String): Int {
+    suspend fun importJsonBackup(
+        dao: AlHatefDao,
+        json: String,
+        onReminderRestored: ((ReminderEntity) -> Unit)? = null,
+    ): Int {
         val root = JSONObject(json)
         if (root.optString("app") != "الهاتف" && !root.has("blockedRules")) {
             throw IllegalArgumentException("ملف النسخة الاحتياطية غير صالح")
@@ -135,7 +143,7 @@ internal object JsonBackupCodec {
         count += importCustomGroups(dao, root.optJSONArray("customGroups"))
         count += importCallScripts(dao, root.optJSONArray("callScripts"))
         count += importCallNotes(dao, root.optJSONArray("callNotes"))
-        count += importReminders(dao, root.optJSONArray("reminders"))
+        count += importReminders(dao, root.optJSONArray("reminders"), onReminderRestored)
         count += importSpeedDial(dao, root.optJSONArray("speedDial"))
         count += importLocalContacts(dao, root.optJSONArray("localContacts"))
         count += importQuickReplies(dao, root.optJSONArray("quickReplies"))
@@ -243,17 +251,25 @@ internal object JsonBackupCodec {
     }
 
     private suspend fun importCallNotes(dao: AlHatefDao, arr: JSONArray?): Int {
+        val existingNotes = dao.dumpCallNotes()
+        val existingWithTs = existingNotes.map { "${it.normalizedNumber.trim()}|${it.note.trim()}|${it.createdAt}" }.toMutableSet()
+        val existingText = existingNotes.map { "${it.normalizedNumber.trim()}|${it.note.trim()}" }.toMutableSet()
+        val now = System.currentTimeMillis()
         var count = 0
         arr.forEachObject { o ->
-            val norm = o.optString("normalizedNumber")
-            val note = o.optString("note", "")
-            if (norm.isNotBlank() && note.isNotBlank()) {
+            val norm = o.optString("normalizedNumber").trim()
+            val note = o.optString("note", "").trim()
+            val hasTs = o.has("createdAt") && o.optLong("createdAt", 0L) > 0L
+            val createdAt = if (hasTs) o.optLong("createdAt", now) else now
+            val isNew = if (hasTs) existingWithTs.add("$norm|$note|$createdAt") else existingText.add("$norm|$note")
+            if (norm.isNotBlank() && note.isNotBlank() && isNew) {
+                if (hasTs) existingText.add("$norm|$note")
                 dao.insertCallNote(
                     CallNoteEntity(
                         normalizedNumber = norm,
                         outcome = o.optString("outcome", "ناجحة"),
                         note = note,
-                        createdAt = o.optLong("createdAt", System.currentTimeMillis()),
+                        createdAt = createdAt,
                     )
                 )
                 count++
@@ -262,20 +278,33 @@ internal object JsonBackupCodec {
         return count
     }
 
-    private suspend fun importReminders(dao: AlHatefDao, arr: JSONArray?): Int {
+    private suspend fun importReminders(
+        dao: AlHatefDao,
+        arr: JSONArray?,
+        onReminderRestored: ((ReminderEntity) -> Unit)? = null,
+    ): Int {
+        val existing = dao.dumpReminders().map { "${it.phoneNumber.trim()}|${it.title.trim()}|${it.dueAt}" }.toMutableSet()
+        val now = System.currentTimeMillis()
         var count = 0
         arr.forEachObject { o ->
-            dao.upsertReminder(
-                ReminderEntity(
+            val phone = o.optString("phoneNumber", "").trim()
+            val title = o.optString("title", "").trim()
+            val dueAt = o.optLong("dueAt", now)
+            if ((phone.isNotBlank() || title.isNotBlank()) && existing.add("$phone|$title|$dueAt")) {
+                val entity = ReminderEntity(
                     contactName = o.optString("contactName", ""),
-                    phoneNumber = o.optString("phoneNumber", ""),
-                    title = o.optString("title", ""),
-                    dueAt = o.optLong("dueAt", System.currentTimeMillis()),
+                    phoneNumber = phone,
+                    title = title,
+                    dueAt = dueAt,
                     isDone = o.optBoolean("isDone", false),
                     priority = o.optString("priority", "عادي"),
                 )
-            )
-            count++
+                val newId = dao.upsertReminder(entity)
+                if (!entity.isDone && entity.dueAt > now) {
+                    onReminderRestored?.invoke(entity.copy(id = newId))
+                }
+                count++
+            }
         }
         return count
     }
@@ -283,15 +312,16 @@ internal object JsonBackupCodec {
     private suspend fun importSpeedDial(dao: AlHatefDao, arr: JSONArray?): Int {
         var count = 0
         arr.forEachObject { o ->
-            val slotKey = o.optString("slotKey")
-            if (slotKey.isNotBlank()) {
+            val slotKey = o.optString("slotKey").trim()
+            val phone = o.optString("phoneNumber", "").trim()
+            if (slotKey.isNotBlank() && phone.isNotBlank()) {
                 dao.upsertSpeedDial(
                     SpeedDialEntity(
                         slotKey = slotKey,
                         page = o.optInt("page", 1),
                         slot = o.optInt("slot", 0),
                         label = o.optString("label", ""),
-                        phoneNumber = o.optString("phoneNumber", ""),
+                        phoneNumber = phone,
                     )
                 )
                 count++
@@ -395,18 +425,26 @@ internal object JsonBackupCodec {
     }
 
     private suspend fun importCampaignItems(dao: AlHatefDao, arr: JSONArray?): Int {
-        val existing = dao.dumpCampaignItems().map { ArabicPhoneUtils.digitsOnly(it.phoneNumber).takeLast(9) }.toMutableSet()
+        val existing = dao.dumpCampaignItems()
+            .map { "${it.campaignName.trim()}|${ArabicPhoneUtils.digitsOnly(it.phoneNumber).takeLast(9)}" }
+            .toMutableSet()
         var count = 0
         arr.forEachObject { o ->
-            val phone = o.optString("phoneNumber")
+            val campaignName = o.optString("campaignName", "حملة المتابعة").trim().ifBlank { "حملة المتابعة" }
+            val rawPhone = o.optString("phoneNumber")
+            val phone = ArabicPhoneUtils.cleanDialInput(rawPhone).ifBlank { rawPhone.trim() }
             val phoneKey = ArabicPhoneUtils.digitsOnly(phone).takeLast(9)
-            if (phone.isNotBlank() && (phoneKey.length < 7 || existing.add(phoneKey))) {
+            val rawStatus = o.optString("status", "PENDING").trim()
+            val validStatus = if (rawStatus in setOf("PENDING", "NO_ANSWER", "BUSY", "ANSWERED", "SKIPPED")) rawStatus else "PENDING"
+            if (phone.isNotBlank() && (phoneKey.length < 7 || existing.add("$campaignName|$phoneKey"))) {
                 dao.upsertCampaignItem(
                     CampaignItemEntity(
+                        campaignName = campaignName,
                         contactName = o.optString("contactName", phone),
                         phoneNumber = phone,
-                        status = o.optString("status", "بانتظار الاتصال"),
+                        status = validStatus,
                         note = o.optString("note", ""),
+                        attempts = o.optInt("attempts", 0).coerceAtLeast(0),
                     )
                 )
                 count++
