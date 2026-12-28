@@ -27,7 +27,9 @@ class AlHatefInCallService : InCallService() {
     private var ringingAlertJob: Job? = null
     @Volatile private var hideOnLockscreen = false
     @Volatile private var disconnectVibrate = true
+    @Volatile private var connectVibrate = false
     @Volatile private var privacyLoaded = false
+    private var prevCallState = Call.STATE_NEW
 
     override fun onCreate() {
         super.onCreate()
@@ -39,6 +41,7 @@ class AlHatefInCallService : InCallService() {
                 val s = runCatching { app.preferences.current() }.getOrNull()
                 hideOnLockscreen = s?.hideCallerOnLockscreen ?: false
                 disconnectVibrate = s?.disconnectVibrate ?: true
+                connectVibrate = s?.connectVibrate ?: false
                 privacyLoaded = true
                 withContext(Dispatchers.Main.immediate) {
                     if (CallManager.state.value.hasCall) postCallNotification(CallManager.state.value)
@@ -49,6 +52,11 @@ class AlHatefInCallService : InCallService() {
         }
         serviceScope.launch {
             CallManager.state.collectLatest { st ->
+                val becameActive = prevCallState != Call.STATE_ACTIVE && st.callState == Call.STATE_ACTIVE
+                prevCallState = st.callState
+                if (becameActive && connectVibrate) {
+                    (application as? AlHatefApp)?.telecomHelper?.vibrateTap(enabled = true, strong = false)
+                }
                 if (!st.isIncoming) {
                     ringingAlertJob?.cancel()
                     ringingAlertJob = null
@@ -83,6 +91,7 @@ class AlHatefInCallService : InCallService() {
                 val s = runCatching { app.preferences.current() }.getOrNull()
                 hideOnLockscreen = s?.hideCallerOnLockscreen ?: false
                 disconnectVibrate = s?.disconnectVibrate ?: true
+                connectVibrate = s?.connectVibrate ?: false
                 privacyLoaded = true
                 withContext(Dispatchers.Main.immediate) {
                     if (CallManager.state.value.hasCall) postCallNotification(CallManager.state.value)

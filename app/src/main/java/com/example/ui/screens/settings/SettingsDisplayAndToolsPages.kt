@@ -13,8 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccessTime
-import androidx.compose.material.icons.filled.AddToHomeScreen
-import androidx.compose.material.icons.filled.Alarm
 import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Call
@@ -24,27 +22,22 @@ import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Dialpad
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.FiberManualRecord
+import androidx.compose.material.icons.filled.FlashOn
 import androidx.compose.material.icons.filled.Forum
-import androidx.compose.material.icons.filled.GraphicEq
-import androidx.compose.material.icons.filled.Group
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.Message
+import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.Numbers
+import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.PhoneCallback
 import androidx.compose.material.icons.filled.PhoneForwarded
 import androidx.compose.material.icons.filled.PhoneMissed
-import androidx.compose.material.icons.filled.Quickreply
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.SettingsApplications
 import androidx.compose.material.icons.filled.SimCard
-import androidx.compose.material.icons.filled.Sms
-import androidx.compose.material.icons.filled.Speed
-import androidx.compose.material.icons.filled.Swipe
-import androidx.compose.material.icons.filled.TextFormat
-import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.Vibration
 import androidx.compose.material.icons.filled.Warning
@@ -88,49 +81,50 @@ internal fun RecentsAndCallingPage(
         item { SettingsPageHeader(title = "الأخيرة والاتصال", showBack = true, onBack = onBack) }
         item {
             SettingsGroupedCard {
-                SettingsToggleItem("أسماء الشبكة في الأخيرة", "إظهار اسم شركة الاتصال بجانب الرقم.", icon = Icons.Default.Badge, iconColor = SettingsBadgeColors.Blue, checked = settings.recentsShowCarrierName, showDividerAfter = true) { v ->
+                SettingsToggleItem("أسماء الشبكة في الأخيرة", icon = Icons.Default.Badge, iconColor = SettingsBadgeColors.Indigo, checked = settings.recentsShowCarrierName, showDividerAfter = true) { v ->
                     onUpdateSettings { it.copy(recentsShowCarrierName = v) }
                 }
-                SettingsToggleItem("الاسم الأخير أولاً في الأحدث", icon = Icons.Default.TextFormat, iconColor = SettingsBadgeColors.Purple, checked = settings.recentsLastNameFirst, showDividerAfter = true) { v ->
+                SettingsToggleItem("الاسم الأخير أولاً في الأحدث", icon = Icons.Default.Badge, iconColor = SettingsBadgeColors.Indigo, checked = settings.recentsLastNameFirst, showDividerAfter = true) { v ->
                     onUpdateSettings { it.copy(recentsLastNameFirst = v) }
                 }
-                SettingsToggleItem("عدد المكالمات بجانب الاسم", icon = Icons.Default.Numbers, iconColor = SettingsBadgeColors.Indigo, checked = settings.recentsShowCallCount, showDividerAfter = true) { v ->
+                SettingsToggleItem("عدد المكالمات بجانب الاسم", icon = Icons.Default.Badge, iconColor = SettingsBadgeColors.Indigo, checked = settings.recentsShowCallCount, showDividerAfter = true) { v ->
                     onUpdateSettings { it.copy(recentsShowCallCount = v) }
                 }
-                SettingsToggleItem("مدة المكالمة في السجل", icon = Icons.Default.Timer, iconColor = SettingsBadgeColors.Teal, checked = settings.recentsShowDuration, showDividerAfter = true) { v ->
+                SettingsToggleItem("مدة المكالمة في السجل", icon = Icons.Default.Badge, iconColor = SettingsBadgeColors.Indigo, checked = settings.recentsShowDuration, showDividerAfter = true) { v ->
                     onUpdateSettings { it.copy(recentsShowDuration = v) }
                 }
-                SettingsToggleItem("الوقت في المكالمات الأقدم", "إظهار الساعة بجانب تاريخ المكالمات القديمة.", icon = Icons.Default.AccessTime, iconColor = SettingsBadgeColors.Amber, checked = settings.recentsShowTimeForOlder, showDividerAfter = true) { v ->
+                SettingsToggleItem("الوقت في المكالمات الأقدم", icon = Icons.Default.Badge, iconColor = SettingsBadgeColors.Indigo, checked = settings.recentsShowTimeForOlder, showDividerAfter = true) { v ->
                     onUpdateSettings { it.copy(recentsShowTimeForOlder = v) }
                 }
-                SettingsToggleItem("أسماء أخف في السجل", "وزن خط أخف لعرض أكثر هدوءاً.", icon = Icons.Default.TextFormat, iconColor = SettingsBadgeColors.Slate, checked = settings.recentsLighterNames, showDividerAfter = true) { v ->
+                SettingsToggleItem("أسماء أخف في السجل", icon = Icons.Default.Badge, iconColor = SettingsBadgeColors.Indigo, checked = settings.recentsLighterNames, showDividerAfter = true) { v ->
                     onUpdateSettings { it.copy(recentsLighterNames = v) }
                 }
-                SettingsToggleItem("رقم الشريحة في السجل", icon = Icons.Default.SimCard, iconColor = SettingsBadgeColors.Emerald, checked = settings.recentsShowSimBadge, showDividerAfter = true) { v ->
+                SettingsToggleItem("رقم الشريحة في السجل", icon = Icons.Default.Badge, iconColor = SettingsBadgeColors.Indigo, checked = settings.recentsShowSimBadge, showDividerAfter = true) { v ->
                     onUpdateSettings { it.copy(recentsShowSimBadge = v) }
                 }
-                SettingsToggleItem("التأكيد قبل الاتصال", "إظهار نافذة تأكيد قبل إجراء المكالمة.", icon = Icons.Default.PhoneCallback, iconColor = SettingsBadgeColors.Orange, checked = settings.confirmBeforeCall, showDividerAfter = true) { v ->
+                SettingsToggleItem("التأكيد قبل الاتصال", "يسأل أولاً حتى لا تجري لمسة عابرة اتصالاً", icon = Icons.Default.TouchApp, iconColor = SettingsBadgeColors.Amber, checked = settings.confirmBeforeCall, showDividerAfter = true) { v ->
                     onUpdateSettings { it.copy(confirmBeforeCall = v) }
                 }
-                SettingsToggleItem("تذكير بالمكالمات الفائتة", "تذكير تلقائي بعد 60 دقيقة من المكالمة الفائتة.", icon = Icons.Default.PhoneMissed, iconColor = SettingsBadgeColors.Red, checked = settings.missedCallReminder60Min, showDividerAfter = true) { v ->
+                SettingsToggleItem("تذكير بالمكالمات الفائتة", "إذا لم تعاود الاتصال خلال 60 دقيقة، يذكّرك الهاتف مرة واحدة", icon = Icons.Default.NotificationsActive, iconColor = SettingsBadgeColors.Amber, checked = settings.missedCallReminder60Min, showDividerAfter = true) { v ->
                     onUpdateSettings { it.copy(missedCallReminder60Min = v) }
                 }
-                SettingsToggleItem("تأكيد الحذف بالسحب", icon = Icons.Default.DeleteSweep, iconColor = SettingsBadgeColors.Red, checked = settings.confirmSwipeDelete, showDividerAfter = true) { v ->
+                SettingsToggleItem("تأكيد الحذف بالسحب", "السؤال قبل أن يحذف السحب مكالمة من الأخيرة", icon = Icons.Default.DeleteSweep, iconColor = SettingsBadgeColors.Red, checked = settings.confirmSwipeDelete, showDividerAfter = true) { v ->
                     onUpdateSettings { it.copy(confirmSwipeDelete = v) }
                 }
-                SettingsToggleItem("اسحب المكالمة لمعاودة الاتصال", icon = Icons.Default.Swipe, iconColor = SettingsBadgeColors.Green, checked = settings.swipeCallBackEnabled, showDividerAfter = true) { v ->
+                SettingsToggleItem("اسحب المكالمة لمعاودة الاتصال", icon = Icons.Default.Call, iconColor = SettingsBadgeColors.Green, checked = settings.swipeCallBackEnabled, showDividerAfter = true) { v ->
                     onUpdateSettings { it.copy(swipeCallBackEnabled = v) }
                 }
                 SettingsDropdownItem(
                     title = "فتح الهاتف على",
-                    icon = Icons.Default.Home,
+                    subtitle = "علامة التبويب التي يعرضها الهاتف عند فتحه",
+                    icon = Icons.Default.Dialpad,
                     iconColor = SettingsBadgeColors.Indigo,
                     selectedValue = settings.startTab,
                     options = AppTab.entries.filter { it != AppTab.SETTINGS }.map { it to it.labelAr },
                     showDividerAfter = true,
                     onSelect = { v -> onUpdateSettings { it.copy(startTab = v) } },
                 )
-                SettingsToggleItem("تجميع المكالمات حسب الشخص", "دمج جميع مكالمات الشخص في صف واحد.", icon = Icons.Default.Group, iconColor = SettingsBadgeColors.Blue, checked = settings.groupCallsByPerson, showDividerAfter = false) { v ->
+                SettingsToggleItem("تجميع المكالمات حسب الشخص", "صف واحد لكل شخص عبر الأيام، الأحدث أولاً", icon = Icons.Default.People, iconColor = SettingsBadgeColors.Teal, checked = settings.groupCallsByPerson, showDividerAfter = false) { v ->
                     onUpdateSettings { it.copy(groupCallsByPerson = v) }
                 }
             }
@@ -177,20 +171,21 @@ internal fun KeypadSettingsPage(
         item { SettingsPageHeader(title = "لوحة الأرقام", showBack = true, onBack = onBack) }
         item {
             SettingsGroupedCard {
-                SettingsToggleItem("زر اللصق في لوحة المفاتيح", icon = Icons.Default.ContentPaste, iconColor = SettingsBadgeColors.Blue, checked = settings.keypadShowPasteButton, showDividerAfter = true) { v ->
+                SettingsToggleItem("زر اللصق في لوحة المفاتيح", "يُظهر «لصق» في لوحة المفاتيح الفارغة عندما تنسخ شيئًا", icon = Icons.Default.ContentPaste, iconColor = SettingsBadgeColors.Indigo, checked = settings.keypadShowPasteButton, showDividerAfter = true) { v ->
                     onUpdateSettings { it.copy(keypadShowPasteButton = v) }
                 }
-                SettingsToggleItem("نغمات لوحة المفاتيح", icon = Icons.Default.GraphicEq, iconColor = SettingsBadgeColors.Indigo, checked = settings.keypadSound, showDividerAfter = true) { v ->
+                SettingsToggleItem("نغمات لوحة المفاتيح", icon = Icons.Default.MusicNote, iconColor = SettingsBadgeColors.Red, checked = settings.keypadSound, showDividerAfter = true) { v ->
                     onUpdateSettings { it.copy(keypadSound = v) }
                 }
-                SettingsToggleItem("نغمات أثناء المكالمة", icon = Icons.Default.Dialpad, iconColor = SettingsBadgeColors.Purple, checked = settings.inCallDialpadTones, showDividerAfter = true) { v ->
+                SettingsToggleItem("نغمات أثناء المكالمة", "نقرة لكل زر في لوحة الأرقام أثناء المكالمة", icon = Icons.Default.Dialpad, iconColor = SettingsBadgeColors.Red, checked = settings.inCallDialpadTones, showDividerAfter = true) { v ->
                     onUpdateSettings { it.copy(inCallDialpadTones = v) }
                 }
-                SettingsToggleItem("اهتزاز الأزرار", icon = Icons.Default.Vibration, iconColor = SettingsBadgeColors.Teal, checked = settings.keypadForceVibrate || settings.keypadVibrate, showDividerAfter = true) { v ->
+                SettingsToggleItem("اهتزاز الأزرار", "يهتز عند كل ضغطة حتى لو كان اهتزاز اللمس في الهاتف مغلقًا", icon = Icons.Default.Vibration, iconColor = SettingsBadgeColors.Red, checked = settings.keypadForceVibrate || settings.keypadVibrate, showDividerAfter = true) { v ->
                     onUpdateSettings { it.copy(keypadForceVibrate = v, keypadVibrate = v) }
                 }
                 SettingsDropdownItem(
                     title = "زر الاتصال",
+                    subtitle = "المس أو اسحب لإجراء مكالمة",
                     icon = Icons.Default.TouchApp,
                     iconColor = SettingsBadgeColors.Green,
                     selectedValue = settings.keypadCallButtonMode,
@@ -200,17 +195,18 @@ internal fun KeypadSettingsPage(
                 )
                 SettingsDropdownItem(
                     title = "قوة الاهتزاز",
+                    subtitle = "للاهتزاز أعلاه",
                     icon = Icons.Default.Vibration,
-                    iconColor = SettingsBadgeColors.Amber,
+                    iconColor = SettingsBadgeColors.Red,
                     selectedValue = settings.keypadVibrationStrength,
                     options = listOf(0 to "خفيف", 1 to "متوسط", 2 to "قوي"),
                     showDividerAfter = true,
                     onSelect = { v -> onUpdateSettings { it.copy(keypadVibrationStrength = v) } },
                 )
-                SettingsToggleItem("زر لوحة المفاتيح في الأخيرة", icon = Icons.Default.Dialpad, iconColor = SettingsBadgeColors.Orange, checked = settings.recentsShowKeypadFab, showDividerAfter = true) { v ->
+                SettingsToggleItem("زر لوحة المفاتيح في الأخيرة", "زر لوحة أرقام فوق قائمة المكالمات يفتح لوحة المفاتيح", icon = Icons.Default.Dialpad, iconColor = SettingsBadgeColors.Green, checked = settings.recentsShowKeypadFab, showDividerAfter = true) { v ->
                     onUpdateSettings { it.copy(recentsShowKeypadFab = v) }
                 }
-                SettingsToggleItem("إبقاء لوحة الأرقام مفتوحة في الأخيرة", icon = Icons.Default.History, iconColor = SettingsBadgeColors.Slate, checked = settings.recentsKeepKeypadOpen, showDividerAfter = false) { v ->
+                SettingsToggleItem("إبقاء لوحة الأرقام مفتوحة في الأخيرة", "تبقى لوحة الأرقام أسفل قائمة المكالمات كما كانت في تطبيق الهاتف. السهم يطويها.", icon = Icons.Default.Dialpad, iconColor = SettingsBadgeColors.Teal, checked = settings.recentsKeepKeypadOpen, showDividerAfter = false) { v ->
                     onUpdateSettings { it.copy(recentsKeepKeypadOpen = v) }
                 }
             }
@@ -305,7 +301,7 @@ internal fun ToolsAndSimsPage(
         )
     }
 
-    val simOptions = listOf(0 to "السؤال كل مرة", 1 to settings.sim1Label.ifBlank { "الشريحة 1" }, 2 to settings.sim2Label.ifBlank { "الشريحة 2" })
+    val simOptions = listOf(0 to "مثل الهاتف: يسأل في كل مرة", 1 to settings.sim1Label.ifBlank { "الشريحة 1" }, 2 to settings.sim2Label.ifBlank { "الشريحة 2" })
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
@@ -315,40 +311,40 @@ internal fun ToolsAndSimsPage(
         item { SettingsPageHeader(title = "الأدوات وشرائح SIM", showBack = true, onBack = onBack) }
         item {
             SettingsGroupedCard {
-                SettingsNavRow("التسجيل عبر مكبر الصوت", subtitle = "تسجيل المكالمات عبر مكبر الصوت وتشغيلها محلياً.", icon = Icons.Default.Mic, iconColor = SettingsBadgeColors.Red, showDividerAfter = true, onClick = onOpenCallRecordings)
-                SettingsNavRow("الاتصال السريع", icon = Icons.Default.Speed, iconColor = SettingsBadgeColors.Amber, showDividerAfter = true, onClick = onOpenSpeedDial)
-                SettingsNavRow("ردود الرفض السريعة", icon = Icons.Default.Quickreply, iconColor = SettingsBadgeColors.Blue, showDividerAfter = true, onClick = onOpenQuickReject)
-                SettingsToggleItem("اختيار شريحة SIM للرسائل", "إظهار زر تبديل الشريحة داخل المحادثة.", icon = Icons.Default.SimCard, iconColor = SettingsBadgeColors.Teal, checked = settings.smsShowSimPickerPerMsg, showDividerAfter = true) { v ->
+                SettingsNavRow("التسجيل عبر مكبر الصوت", subtitle = "تسجيل المكالمات عبر مكبر الصوت مجاناً وبلا حدود.", icon = Icons.Default.FiberManualRecord, iconColor = SettingsBadgeColors.Red, showDividerAfter = true, onClick = onOpenCallRecordings)
+                SettingsNavRow("الاتصال السريع", icon = Icons.Default.FlashOn, iconColor = SettingsBadgeColors.Amber, showDividerAfter = true, onClick = onOpenSpeedDial)
+                SettingsNavRow("ردود الرفض السريعة", icon = Icons.Default.Message, iconColor = SettingsBadgeColors.Green, showDividerAfter = true, onClick = onOpenQuickReject)
+                SettingsToggleItem("اختيار شريحة SIM للرسائل", "زر SIM بجوار إرسال على الهواتف ثنائية الشريحة. يُحفظ الاختيار لكل محادثة", icon = Icons.Default.SimCard, iconColor = SettingsBadgeColors.Teal, checked = settings.smsShowSimPickerPerMsg, showDividerAfter = true) { v ->
                     onUpdateSettings { it.copy(smsShowSimPickerPerMsg = v) }
                 }
-                SettingsNavRow("إشعارات الرسائل", icon = Icons.Default.Notifications, iconColor = SettingsBadgeColors.Purple, showDividerAfter = true) {
+                SettingsNavRow("إشعارات الرسائل", subtitle = "الصوت والنافذة المنبثقة وشاشة القفل للرسائل الجديدة. يفتح إعدادات الإشعارات في النظام", icon = Icons.Default.Notifications, iconColor = SettingsBadgeColors.Coral, showDividerAfter = true) {
                     SystemSettingsHelper.openNotificationChannelSettings(context, SmsDeliverReceiver.CHANNEL_ID)
                 }
-                SettingsToggleItem("إشعارات الرسائل بنمط الدردشة", "عرض الرسائل الواردة كمحادثة متتابعة.", icon = Icons.Default.ChatBubble, iconColor = SettingsBadgeColors.Indigo, checked = settings.smsChatBubbleNotifs, showDividerAfter = true) { v ->
+                SettingsToggleItem("إشعارات الرسائل بنمط الدردشة", icon = Icons.Default.ChatBubble, iconColor = SettingsBadgeColors.Green, checked = settings.smsChatBubbleNotifs, showDividerAfter = true) { v ->
                     onUpdateSettings { it.copy(smsChatBubbleNotifs = v) }
                 }
-                SettingsNavRow("تطبيق الرسائل الافتراضي", valueText = if (isDefaultSms) "مفعّل" else "غير مفعّل", icon = Icons.Default.Sms, iconColor = SettingsBadgeColors.Green, showDividerAfter = true, onClick = onRequestSmsRole)
-                SettingsNavRow("إضافة الرسائل إلى الشاشة الرئيسية", icon = Icons.Default.AddToHomeScreen, iconColor = SettingsBadgeColors.Emerald, showDividerAfter = true) {
+                SettingsNavRow("تطبيق الرسائل الافتراضي", subtitle = "اختر التطبيق الذي يستقبل رسائلك النصية ويرسلها. يفتح نافذة النظام", valueText = if (isDefaultSms) "مفعّل" else "غير مفعّل", icon = Icons.Default.ChatBubble, iconColor = SettingsBadgeColors.Indigo, showDividerAfter = true, onClick = onRequestSmsRole)
+                SettingsNavRow("إضافة الرسائل إلى الشاشة الرئيسية", subtitle = "يضع اختصار الرسائل على شاشتك الرئيسية. سيطلب منك المشغّل التأكيد", icon = Icons.Default.ChatBubble, iconColor = SettingsBadgeColors.Green, showDividerAfter = true) {
                     val ok = TabShortcutHelper.pinTabShortcut(context, AppTab.MESSAGES)
                     onShowMessage(if (ok) "تم إرسال طلب إضافة الاختصار" else "تعذر إضافة الاختصار على هذا المشغل")
                 }
                 SettingsNavRow("مسح سجل المكالمات", icon = Icons.Default.DeleteSweep, iconColor = SettingsBadgeColors.Red, showDividerAfter = true) {
                     showClearDialog = true
                 }
-                SettingsNavRow("مكالمة وهمية", subtitle = "جدولة مكالمة واردة للخروج اللطيف.", icon = Icons.Default.Alarm, iconColor = SettingsBadgeColors.Orange, showDividerAfter = true, onClick = onOpenFakeCall)
-                SettingsNavRow("تسميات SIM", valueText = "${settings.sim1Label} • ${settings.sim2Label}", icon = Icons.Default.Badge, iconColor = SettingsBadgeColors.Slate, showDividerAfter = true) {
+                SettingsNavRow("مكالمة وهمية", icon = Icons.Default.AccessTime, iconColor = SettingsBadgeColors.Purple, showDividerAfter = true, onClick = onOpenFakeCall)
+                SettingsNavRow("تسميات SIM", valueText = "${settings.sim1Label} • ${settings.sim2Label}", icon = Icons.Default.Palette, iconColor = SettingsBadgeColors.Amber, showDividerAfter = true) {
                     showSimDialog = true
                 }
                 SettingsDropdownItem(
                     title = "شريحة SIM الرئيسية",
                     icon = Icons.Default.SimCard,
-                    iconColor = SettingsBadgeColors.Blue,
+                    iconColor = SettingsBadgeColors.Slate,
                     selectedValue = settings.defaultSim,
                     options = simOptions,
                     showDividerAfter = true,
                     onSelect = { v -> onUpdateSettings { it.copy(defaultSim = v) } },
                 )
-                SettingsToggleItem("زر اتصال لكل شريحة", "عرض زرَّي اتصال منفصلين للشريحتين في لوحة الأرقام.", icon = Icons.Default.Call, iconColor = SettingsBadgeColors.Green, checked = settings.keypadDualSimCallButtons, showDividerAfter = false) { v ->
+                SettingsToggleItem("زر اتصال لكل شريحة", "زرّا اتصال على لوحة المفاتيح، واحد لكل شريحة، بدل اختيار الشريحة", icon = Icons.Default.Call, iconColor = SettingsBadgeColors.Green, checked = settings.keypadDualSimCallButtons, showDividerAfter = false) { v ->
                     onUpdateSettings { it.copy(keypadDualSimCallButtons = v) }
                 }
             }

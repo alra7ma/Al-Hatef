@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.AccessAlarm
 import androidx.compose.material.icons.filled.AddIcCall
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
@@ -28,6 +29,7 @@ import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.CallEnd
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Dialpad
+import androidx.compose.material.icons.filled.Message
 import androidx.compose.material.icons.filled.MicOff
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.People
@@ -103,8 +105,14 @@ internal fun AnswerStylePickerPage(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Spacer(Modifier.height(10.dp))
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+                            Text(
+                                "9:41",
+                                color = Color.White.copy(alpha = 0.85f),
+                                fontSize = 9.sp,
+                                modifier = Modifier.align(Alignment.End),
+                            )
+                            Spacer(Modifier.height(6.dp))
                             Box(
                                 modifier = Modifier.size(48.dp).clip(CircleShape).background(Color(0xFF0EA5E9)),
                                 contentAlignment = Alignment.Center,
@@ -115,7 +123,20 @@ internal fun AnswerStylePickerPage(
                             Text("أحمد محمد", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                             Text("مكالمة واردة", color = Color.White.copy(alpha = 0.8f), fontSize = 11.sp)
                         }
-                        AnswerStyleMiniPreviewBar(settings.answerStyle, settings.answerGoldHandle, settings.answerGreenHandle)
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                                Box(Modifier.size(22.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.24f)), contentAlignment = Alignment.Center) {
+                                    Icon(Icons.Default.AccessAlarm, null, tint = Color.White, modifier = Modifier.size(12.dp))
+                                }
+                                Box(Modifier.size(26.dp).clip(CircleShape).background(Color(0xFFEF4444)), contentAlignment = Alignment.Center) {
+                                    Icon(Icons.Default.CallEnd, null, tint = Color.White, modifier = Modifier.size(13.dp))
+                                }
+                                Box(Modifier.size(22.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.24f)), contentAlignment = Alignment.Center) {
+                                    Icon(Icons.Default.Message, null, tint = Color.White, modifier = Modifier.size(12.dp))
+                                }
+                            }
+                            AnswerStyleMiniPreviewBar(settings.answerStyle, settings.answerGoldHandle, settings.answerGreenHandle)
+                        }
                     }
                 }
             }

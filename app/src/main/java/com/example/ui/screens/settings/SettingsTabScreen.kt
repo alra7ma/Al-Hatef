@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Dialpad
@@ -172,11 +173,12 @@ fun SettingsTabScreen(
         )
     }
 
-    AnimatedContent(
-        targetState = currentRoute,
-        transitionSpec = { fadeIn(tween(120)) togetherWith fadeOut(tween(90)) },
-        label = "settings_nav",
-    ) { route ->
+    Surface(modifier = Modifier.fillMaxSize(), color = settingsScreenBg()) {
+        AnimatedContent(
+            targetState = currentRoute,
+            transitionSpec = { fadeIn(tween(120)) togetherWith fadeOut(tween(90)) },
+            label = "settings_nav",
+        ) { route ->
         when (route) {
             SettingsRoute.MAIN -> SettingsMainHomePage(
                 query = searchQuery,
@@ -332,6 +334,7 @@ fun SettingsTabScreen(
             )
         }
     }
+    }
 }
 
 @Composable
@@ -396,7 +399,7 @@ private fun SettingsMainHomePage(
                     SettingsNavRow("حظر المكالمات", icon = Icons.Default.Block, iconColor = SettingsBadgeColors.Red, showDividerAfter = true) {
                         onNavigate(SettingsRoute.CALL_BLOCKING)
                     }
-                    SettingsNavRow("مكالمات من تطبيقات أخرى", icon = Icons.Default.Forum, iconColor = SettingsBadgeColors.Teal, showDividerAfter = true) {
+                    SettingsNavRow("مكالمات من تطبيقات أخرى", icon = Icons.Default.Apps, iconColor = SettingsBadgeColors.Teal, showDividerAfter = true) {
                         onNavigate(SettingsRoute.OTHER_APPS)
                     }
                     SettingsNavRow("النظام", icon = Icons.Default.Settings, iconColor = SettingsBadgeColors.Slate, showDividerAfter = false) {

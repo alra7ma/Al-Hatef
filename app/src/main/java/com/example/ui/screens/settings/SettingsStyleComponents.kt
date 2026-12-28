@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -78,7 +79,22 @@ internal object SettingsBadgeColors {
     val Purple = Color(0xFF8B5CF6)
     val Orange = Color(0xFFF97316)
     val Emerald = Color(0xFF059669)
+    val Coral = Color(0xFFFF6B4A)
+    val ScreenBgLight = Color(0xFFF2F3FA)
+    val TipCloseBgLight = Color(0xFFEEF0F6)
+    val SwitchOffTrackLight = Color(0xFFE4E6EE)
+    val SwitchOffBorderLight = Color(0xFFD6D9E4)
 }
+
+@Composable
+internal fun settingsScreenBg(): Color =
+    if (MaterialTheme.colorScheme.background.luminance() > 0.5f) SettingsBadgeColors.ScreenBgLight
+    else MaterialTheme.colorScheme.background
+
+@Composable
+internal fun settingsCardBg(): Color =
+    if (MaterialTheme.colorScheme.background.luminance() > 0.5f) Color.White
+    else MaterialTheme.colorScheme.surfaceContainerLowest
 
 @Composable
 internal fun SettingsPageHeader(
@@ -101,8 +117,8 @@ internal fun SettingsPageHeader(
                 if (showBack) {
                     Surface(
                         shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                        shadowElevation = 2.dp,
+                        color = settingsCardBg(),
+                        shadowElevation = 3.dp,
                         onClick = onBack,
                         modifier = Modifier.size(48.dp),
                     ) {
@@ -147,8 +163,8 @@ internal fun SettingsSearchBar(
 ) {
     Surface(
         shape = RoundedCornerShape(50),
-        color = MaterialTheme.colorScheme.surfaceContainerLowest,
-        shadowElevation = 1.dp,
+        color = settingsCardBg(),
+        shadowElevation = 2.dp,
         modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp),
     ) {
         TextField(
@@ -185,7 +201,7 @@ internal fun SettingsGroupedCard(
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(26.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        color = settingsCardBg(),
         shadowElevation = 2.dp,
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
@@ -271,7 +287,7 @@ internal fun SettingsNavRow(
                 }
             }
             Icon(
-                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                 modifier = Modifier.size(22.dp),
@@ -317,12 +333,17 @@ internal fun SettingsToggleItem(
                     )
                 }
             }
+            val isLight = MaterialTheme.colorScheme.background.luminance() > 0.5f
             Switch(
                 checked = checked,
                 onCheckedChange = onCheckedChange,
                 colors = SwitchDefaults.colors(
                     checkedTrackColor = SettingsBadgeColors.Indigo,
                     checkedThumbColor = Color.White,
+                    checkedBorderColor = Color.Transparent,
+                    uncheckedTrackColor = if (isLight) SettingsBadgeColors.SwitchOffTrackLight else MaterialTheme.colorScheme.surfaceContainerHighest,
+                    uncheckedThumbColor = Color.White,
+                    uncheckedBorderColor = if (isLight) SettingsBadgeColors.SwitchOffBorderLight else MaterialTheme.colorScheme.outlineVariant,
                 ),
             )
         }
@@ -377,7 +398,7 @@ internal fun <T> SettingsDropdownItem(
                     )
                 }
                 Icon(
-                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                     modifier = Modifier.size(22.dp),
@@ -386,7 +407,9 @@ internal fun <T> SettingsDropdownItem(
             DropdownMenu(
                 expanded = expanded,
                 onDismissRequest = { expanded = false },
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(20.dp),
+                containerColor = settingsCardBg(),
+                shadowElevation = 6.dp,
             ) {
                 options.forEach { (value, label) ->
                     val isSelected = value == selectedValue
@@ -437,8 +460,16 @@ internal fun SettingsTipCard(
                 Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Text(body, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            val tipCloseBg = if (MaterialTheme.colorScheme.background.luminance() > 0.5f) {
+                SettingsBadgeColors.TipCloseBgLight
+            } else MaterialTheme.colorScheme.surfaceContainerHigh
             IconButton(onClick = onDismiss) {
-                Icon(Icons.Default.Close, contentDescription = "إغلاق النصيحة", modifier = Modifier.size(20.dp))
+                Box(
+                    modifier = Modifier.size(30.dp).clip(CircleShape).background(tipCloseBg),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(Icons.Default.Close, contentDescription = "إغلاق النصيحة", modifier = Modifier.size(16.dp))
+                }
             }
         }
         HorizontalDivider(thickness = 0.7.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))

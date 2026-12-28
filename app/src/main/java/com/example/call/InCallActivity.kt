@@ -119,6 +119,9 @@ class InCallActivity : ComponentActivity(), SensorEventListener {
                         }
                     } else {
                         stopFakeRingtone()
+                        if (settings.connectVibrate) {
+                            app.telecomHelper.vibrateTap(enabled = true, strong = false)
+                        }
                     }
                 }
             } else {
