@@ -19,6 +19,7 @@ import com.example.data.model.SwipeAction
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 
 private val Context.dataStore by preferencesDataStore(name = "alhatef_settings")
 
@@ -138,9 +139,14 @@ class PreferencesManager(private val context: Context) {
 
     private val fastPrefs = context.getSharedPreferences("alhatef_fast_boot", Context.MODE_PRIVATE)
 
-    val settingsFlow: Flow<AppSettings> = context.dataStore.data.map { p -> p.toSettings() }
+    @Volatile
+    private var cachedSettings: AppSettings? = null
 
-    suspend fun current(): AppSettings = settingsFlow.first()
+    val settingsFlow: Flow<AppSettings> = context.dataStore.data
+        .map { p -> p.toSettings() }
+        .onEach { cachedSettings = it }
+
+    suspend fun current(): AppSettings = cachedSettings ?: settingsFlow.first()
 
     fun fastStartTab(): AppTab {
         val raw = fastPrefs.getString("start_tab", null) ?: return AppTab.KEYPAD
@@ -260,6 +266,7 @@ class PreferencesManager(private val context: Context) {
             prefs[Keys.PRAYER_ON_HASH] = updated.prayerModeOnHashLongPress
             prefs[Keys.PRAYER_DURATION_MIN] = updated.prayerModeDurationMin
             fastPrefs.edit().putString("start_tab", updated.startTab.name).apply()
+            cachedSettings = updated
         }
     }
 
@@ -269,6 +276,7 @@ class PreferencesManager(private val context: Context) {
             prefs.clear()
             prefs[Keys.ONBOARDING_DONE] = onboarded
         }
+        cachedSettings = null
     }
 
     private fun Preferences.toSettings(): AppSettings = AppSettings(

@@ -35,6 +35,9 @@ interface AlHatefDao {
     @Query("DELETE FROM blocked_events")
     suspend fun clearBlockedEvents()
 
+    @Query("DELETE FROM blocked_events WHERE id NOT IN (SELECT id FROM blocked_events ORDER BY timestamp DESC LIMIT 500)")
+    suspend fun pruneOldBlockedEvents()
+
     // Contact Meta
     @Query("SELECT * FROM contact_meta")
     fun observeAllContactMeta(): Flow<List<ContactMetaEntity>>

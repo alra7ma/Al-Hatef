@@ -9,21 +9,25 @@ import javax.crypto.spec.PBEKeySpec
 import javax.crypto.spec.SecretKeySpec
 
 /**
- * Real AES-256-GCM encryption utility with PBKDF2 key derivation for password-protected
+ * Real AES-256-GCM encryption utility with PBKDF2-HMAC-SHA256 key derivation for password-protected
  * local JSON backups. Zero third-party dependencies.
+ * Writes V2 (100,000 iterations) and seamlessly decrypts legacy V1 (10,000 iterations).
  */
 object BackupCryptoUtils {
-    private const val MAGIC = "ALHATEF_ENC_V1:"
+    private const val MAGIC_V1 = "ALHATEF_ENC_V1:"
+    private const val MAGIC_V2 = "ALHATEF_ENC_V2:"
     private const val SALT_LEN = 16
     private const val IV_LEN = 12
-    private const val ITERATIONS = 10_000
+    private const val ITERATIONS_V1 = 10_000
+    private const val ITERATIONS_V2 = 100_000
     private const val KEY_BITS = 256
 
     fun encrypt(plainText: String, password: String): String {
         if (password.isBlank()) return plainText
-        val salt = ByteArray(SALT_LEN).also { SecureRandom().nextBytes(it) }
-        val iv = ByteArray(IV_LEN).also { SecureRandom().nextBytes(it) }
-        val key = deriveKey(password, salt)
+        val rng = SecureRandom()
+        val salt = ByteArray(SALT_LEN).also { rng.nextBytes(it) }
+        val iv = ByteArray(IV_LEN).also { rng.nextBytes(it) }
+        val key = deriveKey(password, salt, ITERATIONS_V2)
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, key, GCMParameterSpec(128, iv))
         val ciphertext = cipher.doFinal(plainText.toByteArray(Charsets.UTF_8))
@@ -31,33 +35,46 @@ object BackupCryptoUtils {
         System.arraycopy(salt, 0, combined, 0, SALT_LEN)
         System.arraycopy(iv, 0, combined, SALT_LEN, IV_LEN)
         System.arraycopy(ciphertext, 0, combined, SALT_LEN + IV_LEN, ciphertext.size)
-        return MAGIC + Base64.encodeToString(combined, Base64.NO_WRAP)
+        return MAGIC_V2 + Base64.encodeToString(combined, Base64.NO_WRAP)
     }
 
-    fun isEncrypted(content: String): Boolean = content.trimStart().startsWith(MAGIC)
+    fun isEncrypted(content: String): Boolean {
+        val t = content.trimStart()
+        return t.startsWith(MAGIC_V2) || t.startsWith(MAGIC_V1)
+    }
 
     fun decrypt(payload: String, password: String): String {
         val trimmed = payload.trim()
-        if (!trimmed.startsWith(MAGIC)) return trimmed
-        val raw = Base64.decode(trimmed.removePrefix(MAGIC), Base64.NO_WRAP)
+        val (encoded, iterations) = when {
+            trimmed.startsWith(MAGIC_V2) -> trimmed.removePrefix(MAGIC_V2) to ITERATIONS_V2
+            trimmed.startsWith(MAGIC_V1) -> trimmed.removePrefix(MAGIC_V1) to ITERATIONS_V1
+            else -> return trimmed
+        }
+        require(password.isNotBlank()) { "أدخل كلمة مرور فك التشفير" }
+        val raw = runCatching { Base64.decode(encoded, Base64.NO_WRAP) }
+            .getOrElse { throw IllegalArgumentException("ملف مشفّر تالف") }
         require(raw.size > SALT_LEN + IV_LEN) { "ملف مشفّر تالف" }
         val salt = raw.copyOfRange(0, SALT_LEN)
         val iv = raw.copyOfRange(SALT_LEN, SALT_LEN + IV_LEN)
         val ciphertext = raw.copyOfRange(SALT_LEN + IV_LEN, raw.size)
-        val key = deriveKey(password, salt)
+        val key = deriveKey(password, salt, iterations)
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, iv))
         return String(cipher.doFinal(ciphertext), Charsets.UTF_8)
     }
 
-    private fun deriveKey(password: String, salt: ByteArray): SecretKeySpec {
-        val spec = PBEKeySpec(password.toCharArray(), salt, ITERATIONS, KEY_BITS)
+    private fun deriveKey(password: String, salt: ByteArray, iterations: Int): SecretKeySpec {
+        val chars = password.toCharArray()
+        val spec = PBEKeySpec(chars, salt, iterations, KEY_BITS)
+        var bytes: ByteArray? = null
         return try {
             val factory = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
-            val bytes = factory.generateSecret(spec).encoded
+            bytes = factory.generateSecret(spec).encoded
             SecretKeySpec(bytes, "AES")
         } finally {
             spec.clearPassword()
+            chars.fill('\u0000')
+            bytes?.fill(0)
         }
     }
 }

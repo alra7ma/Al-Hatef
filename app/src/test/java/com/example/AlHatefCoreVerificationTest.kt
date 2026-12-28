@@ -445,4 +445,54 @@ class AlHatefCoreVerificationTest {
         assertEquals(1.0f, com.example.system.clampPreviewScale(1.0f), 0.0001f)
         assertEquals(3, com.example.system.FloatingPreviewMode.entries.size)
     }
+
+    @Test
+    fun `backup crypto writes V2, decrypts legacy V1, and rejects blank password or bad Base64`() {
+        val plain = """{"app":"الهاتف","v":"test"}"""
+        val pass = "Strong#Pass2026"
+        val encV2 = BackupCryptoUtils.encrypt(plain, pass)
+        assertTrue(encV2.startsWith("ALHATEF_ENC_V2:"))
+
+        var blankRejected = false
+        try { BackupCryptoUtils.decrypt(encV2, "   ") } catch (_: IllegalArgumentException) { blankRejected = true }
+        assertTrue(blankRejected)
+
+        var badB64Rejected = false
+        try { BackupCryptoUtils.decrypt("ALHATEF_ENC_V2:!!!not-base64!!!", pass) } catch (_: IllegalArgumentException) { badB64Rejected = true }
+        assertTrue(badB64Rejected)
+
+        // Construct a genuine legacy V1 payload (10,000 PBKDF2 iterations)
+        val salt = ByteArray(16) { (it + 1).toByte() }
+        val iv = ByteArray(12) { (it + 21).toByte() }
+        val spec = javax.crypto.spec.PBEKeySpec(pass.toCharArray(), salt, 10_000, 256)
+        val key = javax.crypto.spec.SecretKeySpec(javax.crypto.SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded, "AES")
+        val cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding").apply { init(javax.crypto.Cipher.ENCRYPT_MODE, key, javax.crypto.spec.GCMParameterSpec(128, iv)) }
+        val ct = cipher.doFinal(plain.toByteArray(Charsets.UTF_8))
+        val packed = ByteArray(salt.size + iv.size + ct.size)
+        System.arraycopy(salt, 0, packed, 0, salt.size)
+        System.arraycopy(iv, 0, packed, salt.size, iv.size)
+        System.arraycopy(ct, 0, packed, salt.size + iv.size, ct.size)
+        val legacyV1 = "ALHATEF_ENC_V1:" + android.util.Base64.encodeToString(packed, android.util.Base64.NO_WRAP)
+        assertTrue(BackupCryptoUtils.isEncrypted(legacyV1))
+        assertEquals(plain, BackupCryptoUtils.decrypt(legacyV1, pass))
+    }
+
+    @Test
+    fun `pruneOldBlockedEvents retains only the newest 500 events`() = runTest {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = Room.inMemoryDatabaseBuilder(context, AlHatefDatabase::class.java).allowMainThreadQueries().build()
+        try {
+            val dao = db.dao()
+            for (i in 1..520) {
+                dao.insertBlockedEvent(com.example.data.local.BlockedEventEntity(number = "0100000$i", reason = "حظر", timestamp = i.toLong()))
+            }
+            dao.pruneOldBlockedEvents()
+            val remaining = dao.dumpBlockedEvents()
+            assertEquals(500, remaining.size)
+            assertEquals(520L, remaining.first().timestamp)
+            assertEquals(21L, remaining.last().timestamp)
+        } finally {
+            db.close()
+        }
+    }
 }

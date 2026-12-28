@@ -2,6 +2,7 @@ package com.example.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -30,6 +31,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -44,6 +46,10 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected as semanticsSelected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -67,6 +73,11 @@ fun AlHatefBottomBar(
     var movingTab by remember { mutableStateOf<AppTab?>(null) }
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
+    LaunchedEffect(items) {
+        if (movingTab != null && items.none { it.first == movingTab }) {
+            movingTab = null
+        }
+    }
 
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainer,
@@ -140,11 +151,22 @@ fun AlHatefBottomBar(
                         },
                         label = "nav_tint_${tab.name}",
                     )
+                    val pillHorizontalPad by animateDpAsState(
+                        targetValue = when {
+                            selected || isMoving -> if (items.size >= 7) 10.dp else 14.dp
+                            else -> if (items.size >= 7) 4.dp else 6.dp
+                        },
+                        label = "nav_pad_${tab.name}",
+                    )
                     Column(
                         modifier = Modifier
                             .weight(1f)
                             .heightIn(min = 52.dp)
                             .clip(RoundedCornerShape(14.dp))
+                            .semantics {
+                                role = Role.Tab
+                                semanticsSelected = selected
+                            }
                             .then(
                                 if (isMoving) Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(14.dp))
                                 else Modifier
@@ -180,7 +202,7 @@ fun AlHatefBottomBar(
                                 .height(28.dp)
                                 .clip(RoundedCornerShape(14.dp))
                                 .background(pillColor)
-                                .padding(horizontal = if (items.size >= 7) 8.dp else 12.dp),
+                                .padding(horizontal = pillHorizontalPad),
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
@@ -197,7 +219,7 @@ fun AlHatefBottomBar(
                             color = contentColor,
                             maxLines = 1,
                             softWrap = false,
-                            overflow = TextOverflow.Clip,
+                            overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.padding(top = 2.dp),
                         )
                     }

@@ -14,13 +14,18 @@ import com.example.R
 import com.example.util.ArabicPhoneUtils
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class AlHatefInCallService : InCallService() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var ringingAlertJob: Job? = null
+    @Volatile private var hideOnLockscreen = false
 
     override fun onCreate() {
         super.onCreate()
@@ -28,6 +33,10 @@ class AlHatefInCallService : InCallService() {
         ensureChannels()
         serviceScope.launch {
             CallManager.state.collectLatest { st ->
+                if (!st.isIncoming) {
+                    ringingAlertJob?.cancel()
+                    ringingAlertJob = null
+                }
                 if (st.hasCall) {
                     postCallNotification(st)
                 } else {
@@ -56,13 +65,23 @@ class AlHatefInCallService : InCallService() {
             callState = st,
             isIncoming = st == Call.STATE_RINGING,
         )
+        val app = application as? AlHatefApp
+        if (app != null) {
+            serviceScope.launch(Dispatchers.IO) {
+                hideOnLockscreen = runCatching { app.preferences.current().hideCallerOnLockscreen }.getOrDefault(false)
+                withContext(Dispatchers.Main.immediate) {
+                    if (CallManager.state.value.hasCall) postCallNotification(CallManager.state.value)
+                }
+            }
+        }
         postCallNotification(snapshot)
         launchInCallUi()
 
-        val app = application as? AlHatefApp
         if (app != null && st == Call.STATE_RINGING) {
-            serviceScope.launch {
-                val settings = app.preferences.current()
+            ringingAlertJob?.cancel()
+            ringingAlertJob = serviceScope.launch(Dispatchers.IO) {
+                val settings = runCatching { app.preferences.current() }.getOrNull() ?: return@launch
+                hideOnLockscreen = settings.hideCallerOnLockscreen
                 val autoRuleSilence = runCatching {
                     app.database.dao().getEnabledAutomationRules().any { rule ->
                         (rule.triggerType == "TIME_WINDOW" || rule.triggerType == "TIME_RANGE") &&
@@ -78,7 +97,7 @@ class AlHatefInCallService : InCallService() {
                     autoRuleSilence || outsideBusinessHours
                 if (!quietActive) {
                     if (settings.flashAlertEnabled) {
-                        app.telecomHelper.blinkFlash(times = 4)
+                        launch { app.telecomHelper.blinkFlash(times = 4) }
                     }
                     if (settings.announceCallerEnabled) {
                         val phrase = if (settings.hideCallerOnLockscreen) {
@@ -89,7 +108,7 @@ class AlHatefInCallService : InCallService() {
                         val repeats = settings.announceRepeatCount.coerceIn(1, 3)
                         repeat(repeats) { idx ->
                             app.telecomHelper.speakArabic(phrase)
-                            if (idx < repeats - 1) kotlinx.coroutines.delay(2500)
+                            if (idx < repeats - 1) delay(2500)
                         }
                     }
                 }
@@ -99,6 +118,8 @@ class AlHatefInCallService : InCallService() {
 
     override fun onCallRemoved(call: Call) {
         super.onCallRemoved(call)
+        ringingAlertJob?.cancel()
+        ringingAlertJob = null
         CallManager.onCallRemoved(call)
         if (!CallManager.state.value.hasCall) {
             val nm = getSystemService(NotificationManager::class.java)
@@ -115,6 +136,7 @@ class AlHatefInCallService : InCallService() {
 
     override fun onDestroy() {
         super.onDestroy()
+        ringingAlertJob?.cancel()
         CallManager.attachService(null)
         serviceScope.cancel()
     }
@@ -160,13 +182,14 @@ class AlHatefInCallService : InCallService() {
         val channelId = if (st.isIncoming) INCOMING_CHANNEL_ID else ONGOING_CHANNEL_ID
         val priority = if (st.isIncoming) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_LOW
 
+        val visibility = if (hideOnLockscreen) NotificationCompat.VISIBILITY_PRIVATE else NotificationCompat.VISIBILITY_PUBLIC
         val builder = NotificationCompat.Builder(this, channelId)
             .setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle(title)
+            .setContentTitle(if (hideOnLockscreen) "مكالمة" else title)
             .setContentText(statusText)
             .setPriority(priority)
             .setCategory(NotificationCompat.CATEGORY_CALL)
-            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setVisibility(visibility)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setSilent(true)

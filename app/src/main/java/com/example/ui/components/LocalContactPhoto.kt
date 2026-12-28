@@ -24,19 +24,25 @@ private object ContactPhotoCache {
             (value.width * value.height * 4).coerceAtLeast(1)
     }
 
-    fun decodeSampled(context: Context, uriString: String, targetPx: Int): ImageBitmap? {
+    fun bucketFor(targetPx: Int): Int = when {
+        targetPx <= 128 -> 128
+        targetPx <= 256 -> 256
+        else -> 512
+    }
+
+    fun decodeSampled(context: Context, uriString: String, bucketPx: Int): ImageBitmap? {
         val uri = runCatching { Uri.parse(uriString) }.getOrNull() ?: return null
-        val reqSize = targetPx.coerceIn(64, 512)
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         runCatching {
             context.contentResolver.openInputStream(uri)?.use { stream ->
                 BitmapFactory.decodeStream(stream, null, bounds)
             }
         }
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
         var sample = 1
         val maxDim = maxOf(bounds.outWidth, bounds.outHeight)
-        if (maxDim > reqSize) {
-            while (maxDim / (sample * 2) >= reqSize) {
+        if (maxDim > bucketPx) {
+            while (maxDim / (sample * 2) >= bucketPx) {
                 sample *= 2
             }
         }
@@ -49,6 +55,10 @@ private object ContactPhotoCache {
     }
 }
 
+fun clearContactPhotoCache() {
+    ContactPhotoCache.cache.evictAll()
+}
+
 @Composable
 fun LocalContactPhoto(
     photoUri: String,
@@ -59,15 +69,17 @@ fun LocalContactPhoto(
 ) {
     val context = LocalContext.current
     val targetPx = with(LocalDensity.current) { size.roundToPx() }
-    val cached = ContactPhotoCache.cache.get(photoUri)
-    val bitmapState = produceState<ImageBitmap?>(initialValue = cached, photoUri, targetPx) {
+    val bucketPx = ContactPhotoCache.bucketFor(targetPx)
+    val cacheKey = "$photoUri#$bucketPx"
+    val cached = ContactPhotoCache.cache.get(cacheKey)
+    val bitmapState = produceState<ImageBitmap?>(initialValue = cached, cacheKey) {
         value = cached
         if (value == null) {
             val loaded = withContext(Dispatchers.IO) {
-                ContactPhotoCache.decodeSampled(context, photoUri, targetPx)
+                ContactPhotoCache.decodeSampled(context, photoUri, bucketPx)
             }
             if (loaded != null) {
-                ContactPhotoCache.cache.put(photoUri, loaded)
+                ContactPhotoCache.cache.put(cacheKey, loaded)
                 value = loaded
             }
         }

@@ -27,6 +27,7 @@ class InCallActivity : ComponentActivity(), SensorEventListener {
     private var sensorManager: SensorManager? = null
     private var accelSensor: Sensor? = null
     private var flipSilenceEnabled = true
+    private var flipSilenced = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -40,6 +41,7 @@ class InCallActivity : ComponentActivity(), SensorEventListener {
             val settings by app.preferences.settingsFlow.collectAsStateWithLifecycle(initialValue = AppSettings())
             val callState by CallManager.state.collectAsStateWithLifecycle()
             flipSilenceEnabled = settings.flipToSilence
+            if (!callState.isIncoming) flipSilenced = false
 
             var sawCall by remember { mutableStateOf(callState.hasCall) }
             LaunchedEffect(callState.hasCall) {
@@ -98,8 +100,9 @@ class InCallActivity : ComponentActivity(), SensorEventListener {
     }
 
     override fun onSensorChanged(event: SensorEvent?) {
-        if (!flipSilenceEnabled || event == null) return
+        if (!flipSilenceEnabled || flipSilenced || event == null || event.values.size < 3) return
         if (CallManager.state.value.isIncoming && event.values[2] < -8.0f) {
+            flipSilenced = true
             runCatching {
                 val am = getSystemService(AudioManager::class.java)
                 am?.adjustStreamVolume(AudioManager.STREAM_RING, AudioManager.ADJUST_MUTE, 0)

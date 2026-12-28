@@ -22,6 +22,8 @@ import com.example.R
 import com.example.util.ArabicPhoneUtils
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
@@ -105,7 +107,7 @@ class SmsDeliverReceiver : BroadcastReceiver() {
         }
         val pi = PendingIntent.getActivity(
             context,
-            address.hashCode(),
+            address.hashCode() and 0x7FFFFFFF,
             openIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
@@ -134,6 +136,8 @@ class WapPushDeliverReceiver : BroadcastReceiver() {
 }
 
 class HeadlessSmsSendService : Service() {
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -143,7 +147,7 @@ class HeadlessSmsSendService : Service() {
         if (decoded.isNotBlank() && body.isNotBlank()) {
             val recipients = decoded.split(';', ',').map { it.trim() }.filter { it.isNotBlank() }
             val appCtx = applicationContext
-            CoroutineScope(Dispatchers.IO).launch {
+            serviceScope.launch {
                 try {
                     recipients.forEach { recipient ->
                         SmsRepository.sendSmsDirect(appCtx, recipient, body, simSlot = 0)
@@ -156,6 +160,11 @@ class HeadlessSmsSendService : Service() {
             stopSelf(startId)
         }
         return START_NOT_STICKY
+    }
+
+    override fun onDestroy() {
+        serviceScope.cancel()
+        super.onDestroy()
     }
 }
 
@@ -247,7 +256,7 @@ object SmsRepository {
                     projection,
                     null,
                     null,
-                    "${Telephony.Sms.DATE} ASC",
+                    "${Telephony.Sms.DATE} DESC",
                 )?.use { cursor ->
                     val idCol = cursor.getColumnIndexOrThrow(Telephony.Sms._ID)
                     val addrCol = cursor.getColumnIndexOrThrow(Telephony.Sms.ADDRESS)
@@ -255,7 +264,7 @@ object SmsRepository {
                     val dateCol = cursor.getColumnIndexOrThrow(Telephony.Sms.DATE)
                     val typeCol = cursor.getColumnIndexOrThrow(Telephony.Sms.TYPE)
                     val readCol = cursor.getColumnIndexOrThrow(Telephony.Sms.READ)
-                    while (cursor.moveToNext()) {
+                    while (cursor.moveToNext() && result.size < MAX_THREAD_MESSAGES) {
                         val rowAddr = cursor.getString(addrCol).orEmpty().trim()
                         val rowKey = ArabicPhoneUtils.digitsOnly(rowAddr).takeLast(9).ifBlank { rowAddr }
                         if (rowKey == targetKey) {
@@ -275,6 +284,7 @@ object SmsRepository {
                     }
                 }
             }
+            result.reverse()
             // Mark matched unread incoming messages read accurately across number formats
             if (unreadIds.isNotEmpty()) {
                 runCatching {
@@ -292,6 +302,8 @@ object SmsRepository {
             }
             result
         }
+
+    private const val MAX_THREAD_MESSAGES = 1000
 
     fun sendSmsDirect(context: Context, address: String, body: String, simSlot: Int): Boolean {
         if (address.isBlank() || body.isBlank() || !hasSendSms(context)) return false

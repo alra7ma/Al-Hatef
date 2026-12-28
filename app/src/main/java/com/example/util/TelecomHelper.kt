@@ -33,6 +33,10 @@ class TelecomHelper(private val context: Context) {
     private var tts: TextToSpeech? = null
     private var ttsReady = false
     private var pendingTtsText: String? = null
+    private var cachedTorchCameraId: String? = null
+    private var torchLookedUp = false
+    private var cachedVibrator: Vibrator? = null
+    private var vibratorLookedUp = false
 
     fun hasPermission(permission: String): Boolean =
         ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
@@ -276,13 +280,14 @@ class TelecomHelper(private val context: Context) {
 
     fun openTelegram(number: String) {
         val d = ArabicPhoneUtils.normalizeNumberForMatch(number)
+        if (d.isBlank()) return
         val cleanPhone = d.removePrefix("+")
-        val direct = Intent(Intent.ACTION_VIEW, Uri.parse("tg://resolve?phone=$cleanPhone")).apply {
+        val direct = Intent(Intent.ACTION_VIEW, Uri.parse("tg://resolve?phone=${Uri.encode(cleanPhone)}")).apply {
             setPackage("org.telegram.messenger")
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         if (runCatching { context.startActivity(direct) }.isSuccess) return
-        val url = "https://t.me/$d"
+        val url = "https://t.me/${Uri.encode(d)}"
         runCatching {
             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }.onFailure {
@@ -291,9 +296,10 @@ class TelecomHelper(private val context: Context) {
     }
 
     fun openEmail(email: String) {
-        if (email.isBlank()) return
+        val trimmed = email.trim()
+        if (trimmed.isBlank()) return
         runCatching {
-            context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:$email")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:${Uri.encode(trimmed)}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }.onFailure {
             Toast.makeText(context, "لا يوجد تطبيق بريد متاح", Toast.LENGTH_SHORT).show()
         }
@@ -399,17 +405,20 @@ class TelecomHelper(private val context: Context) {
     fun vibrateTap(enabled: Boolean, strong: Boolean = false) {
         if (!enabled) return
         runCatching {
-            val vib: Vibrator? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                context.getSystemService(VibratorManager::class.java)?.defaultVibrator
-            } else {
-                @Suppress("DEPRECATION")
-                context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+            if (!vibratorLookedUp) {
+                vibratorLookedUp = true
+                cachedVibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    context.getSystemService(VibratorManager::class.java)?.defaultVibrator
+                } else {
+                    @Suppress("DEPRECATION")
+                    context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+                }
             }
-            if (vib == null || !vib.hasVibrator()) return
+            val vib = cachedVibrator ?: return
+            if (!vib.hasVibrator()) return
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 val ms = if (strong) 45L else 18L
-                val amp = if (strong) VibrationEffect.DEFAULT_AMPLITUDE else 95
-                vib.vibrate(VibrationEffect.createOneShot(ms, amp))
+                vib.vibrate(VibrationEffect.createOneShot(ms, if (strong) VibrationEffect.DEFAULT_AMPLITUDE else 95))
             } else {
                 @Suppress("DEPRECATION")
                 vib.vibrate(if (strong) 45L else 18L)
@@ -417,31 +426,37 @@ class TelecomHelper(private val context: Context) {
         }
     }
 
-    suspend fun blinkFlash(times: Int = 3) {
-        runCatching {
-            val cm = context.getSystemService(CameraManager::class.java) ?: return
-            val camId = cm.cameraIdList.firstOrNull { id ->
+    private fun resolveTorchCameraId(cm: CameraManager): String? {
+        if (!torchLookedUp) {
+            torchLookedUp = true
+            cachedTorchCameraId = cm.cameraIdList.firstOrNull { id ->
                 cm.getCameraCharacteristics(id).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
-            } ?: return
+            }
+        }
+        return cachedTorchCameraId
+    }
+
+    suspend fun blinkFlash(times: Int = 3) {
+        val cm = context.getSystemService(CameraManager::class.java) ?: return
+        val camId = runCatching { resolveTorchCameraId(cm) }.getOrNull() ?: return
+        try {
             repeat(times) {
-                cm.setTorchMode(camId, true)
+                runCatching { cm.setTorchMode(camId, true) }
                 delay(180)
-                cm.setTorchMode(camId, false)
+                runCatching { cm.setTorchMode(camId, false) }
                 delay(180)
             }
+        } finally {
+            runCatching { cm.setTorchMode(camId, false) }
         }
     }
 
-    fun setTorch(on: Boolean): Boolean {
-        return runCatching {
-            val cm = context.getSystemService(CameraManager::class.java) ?: return false
-            val camId = cm.cameraIdList.firstOrNull { id ->
-                cm.getCameraCharacteristics(id).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
-            } ?: return false
-            cm.setTorchMode(camId, on)
-            true
-        }.getOrDefault(false)
-    }
+    fun setTorch(on: Boolean): Boolean = runCatching {
+        val cm = context.getSystemService(CameraManager::class.java) ?: return false
+        val camId = resolveTorchCameraId(cm) ?: return false
+        cm.setTorchMode(camId, on)
+        true
+    }.getOrDefault(false)
 
     fun speakArabic(text: String) {
         if (tts == null) {
