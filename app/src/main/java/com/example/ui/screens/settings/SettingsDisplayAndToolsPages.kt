@@ -180,14 +180,14 @@ internal fun KeypadSettingsPage(
                 SettingsToggleItem("زر اللصق في لوحة المفاتيح", icon = Icons.Default.ContentPaste, iconColor = SettingsBadgeColors.Blue, checked = settings.keypadShowPasteButton, showDividerAfter = true) { v ->
                     onUpdateSettings { it.copy(keypadShowPasteButton = v) }
                 }
-                SettingsToggleItem("نغمات لوحة المفاتيح", icon = Icons.Default.GraphicEq, iconColor = SettingsBadgeColors.Indigo, checked = settings.dialpadTones, showDividerAfter = true) { v ->
-                    onUpdateSettings { it.copy(dialpadTones = v) }
+                SettingsToggleItem("نغمات لوحة المفاتيح", icon = Icons.Default.GraphicEq, iconColor = SettingsBadgeColors.Indigo, checked = settings.keypadSound, showDividerAfter = true) { v ->
+                    onUpdateSettings { it.copy(keypadSound = v) }
                 }
                 SettingsToggleItem("نغمات أثناء المكالمة", icon = Icons.Default.Dialpad, iconColor = SettingsBadgeColors.Purple, checked = settings.inCallDialpadTones, showDividerAfter = true) { v ->
                     onUpdateSettings { it.copy(inCallDialpadTones = v) }
                 }
-                SettingsToggleItem("اهتزاز الأزرار", icon = Icons.Default.Vibration, iconColor = SettingsBadgeColors.Teal, checked = settings.keypadForceVibrate || settings.hapticFeedback, showDividerAfter = true) { v ->
-                    onUpdateSettings { it.copy(keypadForceVibrate = v, hapticFeedback = v) }
+                SettingsToggleItem("اهتزاز الأزرار", icon = Icons.Default.Vibration, iconColor = SettingsBadgeColors.Teal, checked = settings.keypadForceVibrate || settings.keypadVibrate, showDividerAfter = true) { v ->
+                    onUpdateSettings { it.copy(keypadForceVibrate = v, keypadVibrate = v) }
                 }
                 SettingsDropdownItem(
                     title = "زر الاتصال",

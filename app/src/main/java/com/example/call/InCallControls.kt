@@ -22,7 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.CallMerge
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
-import androidx.compose.material.icons.filled.AddCall
+import androidx.compose.material.icons.filled.AddIcCall
 import androidx.compose.material.icons.filled.Calculate
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.CallEnd
@@ -182,7 +182,7 @@ internal fun InCallActiveControls(
                         InCallActionKey.SPEAKER -> InCallActionButton(Icons.AutoMirrored.Filled.VolumeUp, "مكبر", state.isSpeaker, btnSz) {
                             if (!isPreview) CallManager.toggleSpeaker()
                         }
-                        InCallActionKey.ADD -> InCallActionButton(Icons.Default.AddCall, "إضافة", false, btnSz) { onOpenContacts() }
+                        InCallActionKey.ADD -> InCallActionButton(Icons.Default.AddIcCall, "إضافة", false, btnSz) { onOpenContacts() }
                         InCallActionKey.HOLD -> InCallActionButton(if (state.isHeld) Icons.Default.PlayArrow else Icons.Default.Pause, if (state.isHeld) "استئناف" else "تعليق", state.isHeld, btnSz) {
                             if (!isPreview) CallManager.toggleHold()
                         }

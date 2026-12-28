@@ -21,7 +21,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
-import androidx.compose.material.icons.filled.AddCall
+import androidx.compose.material.icons.filled.AddIcCall
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Call
@@ -220,7 +220,7 @@ internal fun CallButtonOrderPage(
         InCallActionKey.MUTE -> Icons.Default.MicOff
         InCallActionKey.KEYPAD -> Icons.Default.Dialpad
         InCallActionKey.SPEAKER -> Icons.AutoMirrored.Filled.VolumeUp
-        InCallActionKey.ADD -> Icons.Default.AddCall
+        InCallActionKey.ADD -> Icons.Default.AddIcCall
         InCallActionKey.HOLD -> Icons.Default.Pause
         InCallActionKey.CONTACTS -> Icons.Default.People
     }

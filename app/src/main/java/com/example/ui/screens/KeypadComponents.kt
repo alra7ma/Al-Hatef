@@ -235,7 +235,7 @@ internal fun KeypadGridSection(
                                 speedLabel = sdSlot?.label.orEmpty(),
                                 modifier = Modifier.weight(1f).height(keyHeight),
                                 onClick = {
-                                    if (settings.keypadForceVibrate || settings.hapticFeedback) {
+                                    if (settings.keypadForceVibrate || settings.keypadVibrate) {
                                         com.example.util.SystemSettingsHelper.vibrateWithStrength(keyCtx, settings.keypadVibrationStrength, settings.keypadForceVibrate)
                                     }
                                     onAppend(key.digit)

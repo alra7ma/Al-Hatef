@@ -203,32 +203,6 @@ fun RecentsScreen(
             }
             byDay
         }
-        if (settings.recentsKeepKeypadOpen) {
-            RecentsMiniKeypad(
-                input = miniPadInput,
-                expanded = miniPadExpanded,
-                onToggleExpanded = { miniPadExpanded = !miniPadExpanded },
-                onDigit = { miniPadInput += it },
-                onBackspace = { miniPadInput = miniPadInput.dropLast(1) },
-                onCall = {
-                    val target = miniPadInput.ifBlank { settings.lastCallNumber }
-                    if (target.isNotBlank()) onCall(target, settings.defaultSim)
-                },
-            )
-        }
-    }
-    if (settings.recentsShowKeypadFab && !settings.recentsKeepKeypadOpen) {
-        androidx.compose.material3.FloatingActionButton(
-            onClick = onOpenKeypad,
-            shape = CircleShape,
-            modifier = Modifier.align(Alignment.BottomEnd).padding(18.dp),
-        ) {
-            Icon(
-                androidx.compose.material.icons.Icons.Default.Dialpad,
-                contentDescription = "فتح لوحة الأرقام",
-            )
-        }
-    }
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -347,6 +321,32 @@ fun RecentsScreen(
                 }
             }
         }
+        if (settings.recentsKeepKeypadOpen) {
+            RecentsMiniKeypad(
+                input = miniPadInput,
+                expanded = miniPadExpanded,
+                onToggleExpanded = { miniPadExpanded = !miniPadExpanded },
+                onDigit = { miniPadInput += it },
+                onBackspace = { miniPadInput = miniPadInput.dropLast(1) },
+                onCall = {
+                    val target = miniPadInput.ifBlank { settings.lastCallNumber }
+                    if (target.isNotBlank()) onCall(target, settings.defaultSim)
+                },
+            )
+        }
+    }
+    if (settings.recentsShowKeypadFab && !settings.recentsKeepKeypadOpen) {
+        androidx.compose.material3.FloatingActionButton(
+            onClick = onOpenKeypad,
+            shape = CircleShape,
+            modifier = Modifier.align(Alignment.BottomEnd).padding(18.dp),
+        ) {
+            Icon(
+                androidx.compose.material.icons.Icons.Default.Dialpad,
+                contentDescription = "فتح لوحة الأرقام",
+            )
+        }
+    }
     }
 
     detailLog?.let { log ->

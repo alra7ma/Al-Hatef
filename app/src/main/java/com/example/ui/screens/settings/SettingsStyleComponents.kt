@@ -125,7 +125,7 @@ internal fun SettingsPageHeader(
             style = MaterialTheme.typography.headlineLarge,
             fontWeight = FontWeight.ExtraBold,
             color = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier.padding(top = 4.dp, horizontal = 4.dp),
+            modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 4.dp),
         )
         if (!subtitle.isNullOrBlank()) {
             Text(
