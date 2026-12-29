@@ -150,47 +150,6 @@ internal fun KeypadClipboardBanner(
 }
 
 @Composable
-internal fun KeypadSimSelectorRow(
-    sims: List<SimInfo>,
-    activeSim: Int,
-    settings: AppSettings,
-    onSelect: (Int) -> Unit,
-) {
-    if (sims.size < 2 && settings.defaultSim == 0) return
-    val sim1Color = simColorFor(settings.sim1ColorHex, 1)
-    val sim2Color = simColorFor(settings.sim2ColorHex, 2)
-    val sim1Icon = simIconFor(settings.sim1IconName)
-    val sim2Icon = simIconFor(settings.sim2IconName)
-
-    val alignment = when (settings.simButtonsAlign) {
-        "RIGHT" -> Arrangement.Start
-        "LEFT" -> Arrangement.End
-        else -> Arrangement.Center
-    }
-    val orderedSlots = if (settings.simButtonsSwapped) listOf(2, 1) else listOf(1, 2)
-
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
-        horizontalArrangement = alignment,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        orderedSlots.forEachIndexed { idx, slot ->
-            if (idx > 0) Spacer(Modifier.width(10.dp))
-            val color = if (slot == 1) sim1Color else sim2Color
-            val icon = if (slot == 1) sim1Icon else sim2Icon
-            val label = if (slot == 1) settings.sim1Label else settings.sim2Label
-            FilterChip(
-                selected = activeSim == slot,
-                onClick = { onSelect(slot) },
-                leadingIcon = { Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp), tint = color) },
-                label = { Text(label, color = if (activeSim == slot) color else MaterialTheme.colorScheme.onSurface) },
-                modifier = Modifier.testTag("sim_btn_$slot"),
-            )
-        }
-    }
-}
-
-@Composable
 internal fun KeypadGridSection(
     settings: AppSettings,
     speedDial: List<SpeedDialEntity>,

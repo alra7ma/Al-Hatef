@@ -135,7 +135,7 @@ internal fun PostCallSummaryCard(
 }
 
 @Composable
-internal fun InCallActiveControls(
+fun InCallActiveControls(
     state: ActiveCallUiState,
     settings: AppSettings,
     isPreview: Boolean,
@@ -149,6 +149,10 @@ internal fun InCallActiveControls(
     onTogglePanel: (String) -> Unit,
     onToggleTorch: () -> Unit,
     onOpenContacts: () -> Unit = {},
+    onToggleMutePreview: () -> Unit = {},
+    onToggleSpeakerPreview: () -> Unit = {},
+    onToggleHoldPreview: () -> Unit = {},
+    showPreviewExitHint: Boolean = true,
     onEnd: () -> Unit,
 ) {
     val btnSz = settings.inCallButtonSizeDp.coerceIn(48, 84)
@@ -178,15 +182,15 @@ internal fun InCallActiveControls(
                 rowKeys.forEach { key ->
                     when (key) {
                         InCallActionKey.MUTE -> InCallActionButton(if (state.isMuted) Icons.Default.MicOff else Icons.Default.Mic, "كتم", state.isMuted, btnSz) {
-                            if (!isPreview) CallManager.toggleMute()
+                            if (isPreview) onToggleMutePreview() else CallManager.toggleMute()
                         }
                         InCallActionKey.KEYPAD -> InCallActionButton(Icons.Default.Dialpad, "الأرقام", showDtmf, btnSz) { onTogglePanel("dtmf") }
                         InCallActionKey.SPEAKER -> InCallActionButton(Icons.AutoMirrored.Filled.VolumeUp, "مكبر", state.isSpeaker, btnSz) {
-                            if (!isPreview) CallManager.toggleSpeaker()
+                            if (isPreview) onToggleSpeakerPreview() else CallManager.toggleSpeaker()
                         }
                         InCallActionKey.ADD -> InCallActionButton(Icons.Default.AddIcCall, "إضافة", false, btnSz) { onOpenContacts() }
                         InCallActionKey.HOLD -> InCallActionButton(if (state.isHeld) Icons.Default.PlayArrow else Icons.Default.Pause, if (state.isHeld) "استئناف" else "تعليق", state.isHeld, btnSz) {
-                            if (!isPreview) CallManager.toggleHold()
+                            if (isPreview) onToggleHoldPreview() else CallManager.toggleHold()
                         }
                         InCallActionKey.CONTACTS -> InCallActionButton(Icons.Default.People, "جهات الاتصال", false, btnSz) { onOpenContacts() }
                     }
@@ -271,7 +275,7 @@ internal fun InCallActiveControls(
                 )
             }
         }
-        if (isPreview) {
+        if (isPreview && showPreviewExitHint) {
             Text("اضغط زر الإنهاء للخروج من المعاينة", color = Color(0xFFDDC5BE), style = MaterialTheme.typography.bodySmall)
         }
     }

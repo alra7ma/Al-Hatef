@@ -58,6 +58,9 @@ import com.example.data.model.AppSettings
 import com.example.data.model.CallLogEntry
 import com.example.data.model.CallStats
 import com.example.data.model.ContactEntry
+import com.example.ui.components.AppCardShape
+import com.example.ui.components.AppScreenHeader
+import com.example.ui.components.appCardBorder
 import com.example.ui.components.ContactAvatar
 import com.example.ui.components.CopyableText
 import com.example.ui.components.EmptyCallsIllustration
@@ -146,11 +149,10 @@ fun FavoritesScreen(
         contentPadding = PaddingValues(top = 10.dp, bottom = 20.dp),
     ) {
         item {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Column {
-                    Text("المفضلة", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.ExtraBold)
-                    Text("الأشخاص الأقرب والطلب السريع", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+            AppScreenHeader(
+                title = "المفضلة",
+                subtitle = "الأشخاص الأقرب والطلب السريع",
+            ) {
                 Surface(
                     shape = RoundedCornerShape(14.dp),
                     color = FavoriteGold.copy(alpha = 0.16f),
@@ -167,9 +169,10 @@ fun FavoritesScreen(
         item {
             Card(
                 onClick = onOpenEmergency,
-                shape = RoundedCornerShape(22.dp),
-                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-                colors = CardDefaults.cardColors(containerColor = CallMissedRed.copy(alpha = 0.11f)),
+                shape = AppCardShape,
+                border = appCardBorder(alpha = 0.35f),
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+                colors = CardDefaults.cardColors(containerColor = CallMissedRed.copy(alpha = 0.10f)),
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(14.dp),
@@ -209,7 +212,8 @@ fun FavoritesScreen(
                         Card(
                             onClick = { onCall(c.primaryNumber, c.preferredSim) },
                             modifier = Modifier.width(if (settings.elderlyMode) 150.dp else 118.dp),
-                            shape = RoundedCornerShape(22.dp),
+                            shape = AppCardShape,
+                            border = appCardBorder(alpha = 0.4f),
                             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
                         ) {
                             Column(

@@ -9,9 +9,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,48 +16,42 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.OpenInFull
-import androidx.compose.material.icons.filled.PictureInPictureAlt
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 /**
  * Reusable in-app draggable & pinch-to-zoom Vivo V25e floating preview host.
  * Automatically mounts when the user enters the matching settings page and unmounts on exit.
  */
+@Suppress("UNUSED_PARAMETER")
 @Composable
 internal fun VivoV25eDraggablePreviewHost(
     visible: Boolean,
@@ -73,10 +64,18 @@ internal fun VivoV25eDraggablePreviewHost(
     onToggleSystemFloating: (() -> Unit)? = null,
     phoneContent: @Composable BoxScope.(scale: Float) -> Unit,
 ) {
-    val haptic = LocalHapticFeedback.current
+
     var targetScale by remember { mutableFloatStateOf(VIVO_DEFAULT_IN_APP_SCALE) }
     var offsetX by remember { mutableFloatStateOf(0f) }
     var offsetY by remember { mutableFloatStateOf(0f) }
+    var showHint by remember(visible) { mutableStateOf(visible) }
+    LaunchedEffect(visible) {
+        if (visible) {
+            showHint = true
+            delay(5000L)
+            showHint = false
+        }
+    }
     val smoothScale by animateFloatAsState(
         targetValue = targetScale,
         animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
@@ -149,83 +148,24 @@ internal fun VivoV25eDraggablePreviewHost(
                     }
                     .semantics { contentDescription = "معاينة Vivo V25e الحية — اسحب للتحريك واقرص بإصبعين للتحكم في الحجم" },
             ) {
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.94f),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
-                    shadowElevation = 6.dp,
-                ) {
-                    Row(
-                        modifier = Modifier.padding(start = 12.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(2.dp),
-                    ) {
-                        Box(Modifier.size(8.dp).clip(CircleShape).background(SettingsBadgeColors.Green))
-                        Spacer(Modifier.width(4.dp))
-                        Text(
-                            text = "Vivo V25e • ${(targetScale * 100).roundToInt()}%",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        Spacer(Modifier.width(4.dp))
-                        Box(
-                            modifier = Modifier
-                                .minimumInteractiveComponentSize()
-                                .size(34.dp)
-                                .clip(CircleShape)
-                                .clickable {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    targetScale = VIVO_DEFAULT_IN_APP_SCALE
-                                    offsetX = 0f
-                                    offsetY = 0f
-                                },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(Icons.Default.Refresh, contentDescription = "إعادة ضبط الحجم والمكان", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
-                        }
-                        if (onToggleSystemFloating != null) {
-                            Box(
-                                modifier = Modifier
-                                    .minimumInteractiveComponentSize()
-                                    .size(34.dp)
-                                    .clip(CircleShape)
-                                    .clickable { onToggleSystemFloating() },
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(
-                                    Icons.Default.PictureInPictureAlt,
-                                    contentDescription = if (hasOverlayPerm) "معاينة فوق التطبيقات" else "تفعيل الظهور فوق التطبيقات",
-                                    tint = if (isSystemFloatingShowing) SettingsBadgeColors.Green else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                            }
-                        }
-                        Box(
-                            modifier = Modifier
-                                .minimumInteractiveComponentSize()
-                                .size(34.dp)
-                                .clip(CircleShape)
-                                .clickable { onDismiss() },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(Icons.Default.Remove, contentDescription = "تصغير المعاينة", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
-                        }
-                    }
-                }
-
                 Box { phoneContent(smoothScale) }
 
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = MaterialTheme.colorScheme.inverseSurface.copy(alpha = 0.72f),
+                AnimatedVisibility(
+                    visible = showHint,
+                    enter = fadeIn(tween(220)),
+                    exit = fadeOut(tween(900)),
                 ) {
-                    Text(
-                        text = "اسحب للتحريك • اقرص بإصبعين للحجم",
-                        fontSize = 10.sp,
-                        color = MaterialTheme.colorScheme.inverseOnSurface,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
-                    )
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = MaterialTheme.colorScheme.inverseSurface.copy(alpha = 0.72f),
+                    ) {
+                        Text(
+                            text = "اسحب للتحريك • اقرص بإصبعين للحجم",
+                            fontSize = 10.sp,
+                            color = MaterialTheme.colorScheme.inverseOnSurface,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
+                        )
+                    }
                 }
             }
         }

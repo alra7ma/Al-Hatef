@@ -70,6 +70,7 @@ import com.example.data.model.AppSettings
 import com.example.data.model.ContactEntry
 import com.example.data.model.SimInfo
 import com.example.system.PrayerModeHelper
+import com.example.ui.components.appCardBorder
 import com.example.ui.components.ContactAvatar
 import com.example.ui.components.CopyableText
 import com.example.ui.components.DefaultDialerPromptBanner
@@ -110,7 +111,9 @@ fun KeypadScreen(
     var showPrayerDialog by remember { mutableStateOf(false) }
     var prayerBannerTick by remember { mutableIntStateOf(0) }
     var newName by remember { mutableStateOf("") }
-    var activeSim by remember(settings.defaultSim) { mutableIntStateOf(settings.defaultSim) }
+    val activeSim = settings.defaultSim
+    @Suppress("UNUSED_EXPRESSION")
+    sims
     val country = remember(input) { ArabicPhoneUtils.detectCountry(input) }
     val carrier = remember(input) { ArabicPhoneUtils.detectCarrierHint(input) }
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -213,6 +216,7 @@ fun KeypadScreen(
                             onClick = { onContactClick(contact) },
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(18.dp),
+                            border = appCardBorder(alpha = 0.35f),
                             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
                         ) {
                             Row(
@@ -371,13 +375,6 @@ fun KeypadScreen(
                 }
             }
         }
-
-        KeypadSimSelectorRow(
-            sims = sims,
-            activeSim = activeSim,
-            settings = settings,
-            onSelect = { activeSim = it },
-        )
 
         KeypadGridSection(
             settings = settings,

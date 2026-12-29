@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -29,6 +30,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Chat
@@ -76,18 +79,28 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.data.model.AppSettings
 import com.example.data.model.ContactEntry
 import com.example.data.model.CrmStage
+import com.example.ui.components.AppCardShape
+import com.example.ui.components.AppScreenHeader
+import com.example.ui.components.AppSearchPill
+import com.example.ui.components.appCardBorder
+import com.example.ui.components.appFilterChipColors
 import com.example.ui.components.ContactAvatar
 import com.example.ui.components.CopyableText
 import com.example.ui.components.EmptyCallsIllustration
@@ -156,31 +169,23 @@ fun ContactsScreen(
     }
 
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        // Header
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 6.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
+        AppScreenHeader(
+            title = if (showArchived) "الأرشيف" else "جهات الاتصال",
+            subtitle = "${filtered.size} جهة اتصال",
         ) {
-            Column {
-                Text(if (showArchived) "الأرشيف" else "جهات الاتصال", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.ExtraBold)
-                Text("${filtered.size} جهة اتصال", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (duplicateCount > 0) {
+                IconButton(onClick = onOpenDuplicates) {
+                    Icon(Icons.Outlined.CleaningServices, contentDescription = "تنظيف المكررات", tint = MaterialTheme.colorScheme.primary)
+                }
             }
-            Row {
-                if (duplicateCount > 0) {
-                    IconButton(onClick = onOpenDuplicates) {
-                        Icon(Icons.Outlined.CleaningServices, contentDescription = "تنظيف المكررات", tint = MaterialTheme.colorScheme.primary)
-                    }
-                }
-                IconButton(onClick = { showArchived = !showArchived }) {
-                    Icon(Icons.Outlined.Archive, contentDescription = "الأرشيف", tint = if (showArchived) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                IconButton(onClick = onToggleGrid) {
-                    Icon(if (settings.showContactGrid) Icons.AutoMirrored.Filled.ViewList else Icons.Default.GridView, contentDescription = "تغيير العرض")
-                }
-                IconButton(onClick = { showAddSheet = true }) {
-                    Icon(Icons.Default.Add, contentDescription = "إضافة جهة اتصال", tint = MaterialTheme.colorScheme.primary)
-                }
+            IconButton(onClick = { showArchived = !showArchived }) {
+                Icon(Icons.Outlined.Archive, contentDescription = "الأرشيف", tint = if (showArchived) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            IconButton(onClick = onToggleGrid) {
+                Icon(if (settings.showContactGrid) Icons.AutoMirrored.Filled.ViewList else Icons.Default.GridView, contentDescription = "تغيير العرض")
+            }
+            IconButton(onClick = { showAddSheet = true }) {
+                Icon(Icons.Default.Add, contentDescription = "إضافة جهة اتصال", tint = MaterialTheme.colorScheme.primary)
             }
         }
 
@@ -194,37 +199,16 @@ fun ContactsScreen(
             )
         }
 
-        Surface(
-            shape = RoundedCornerShape(50),
-            color = MaterialTheme.colorScheme.surfaceContainerLowest,
-            tonalElevation = 1.dp,
-            shadowElevation = 1.dp,
-            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-        ) {
-            TextField(
-                value = query,
-                onValueChange = onQueryChange,
-                placeholder = { Text("ابحث بالاسم أو الرقم أو الشركة...") },
-                leadingIcon = { Icon(Icons.Default.Search, contentDescription = "بحث") },
-                trailingIcon = {
-                    if (query.isNotEmpty()) {
-                        IconButton(onClick = { onQueryChange("") }) {
-                            Icon(Icons.Default.Close, contentDescription = "مسح")
-                        }
-                    }
-                },
-                singleLine = true,
-                colors = TextFieldDefaults.colors(
-                    focusedContainerColor = androidx.compose.ui.graphics.Color.Transparent,
-                    unfocusedContainerColor = androidx.compose.ui.graphics.Color.Transparent,
-                    focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
-                    unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
-                ),
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
+        AppSearchPill(
+            query = query,
+            onQueryChange = onQueryChange,
+            placeholder = null,
+            clearContentDescription = "مسح",
+            modifier = Modifier.padding(vertical = 4.dp),
+        )
 
         val customTags = remember(settings.customTagsCsv) { settings.customTags() }
+        val chipColors = appFilterChipColors()
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 6.dp)) {
             items(customTags) { tag ->
                 val selected = selectedTag == tag
@@ -234,11 +218,7 @@ fun ContactsScreen(
                     label = { Text(tag, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium) },
                     shape = RoundedCornerShape(50),
                     border = null,
-                    colors = FilterChipDefaults.filterChipColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        selectedContainerColor = MaterialTheme.colorScheme.primary,
-                        selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-                    ),
+                    colors = chipColors,
                 )
             }
             item {
@@ -248,9 +228,7 @@ fun ContactsScreen(
                     label = { Text("تصدير VCF") },
                     shape = RoundedCornerShape(50),
                     border = null,
-                    colors = FilterChipDefaults.filterChipColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    ),
+                    colors = chipColors,
                 )
             }
         }
@@ -277,7 +255,8 @@ fun ContactsScreen(
                             if (settings.contactsTapAction == "CALL") onCall(contact.primaryNumber, contact.preferredSim)
                             else onOpenContact(contact)
                         },
-                        shape = RoundedCornerShape(22.dp),
+                        shape = AppCardShape,
+                        border = appCardBorder(alpha = 0.45f),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
                     ) {
                         Column(
@@ -296,6 +275,68 @@ fun ContactsScreen(
             }
         } else {
             Row(modifier = Modifier.weight(1f)) {
+                // Quick Arabic Letter Index Strip (first child in RTL => right edge of screen)
+                val availableLetters = remember(letterIndexMap) { ArabicPhoneUtils.ARABIC_ALPHABET.filter { it in letterIndexMap } }
+                if (availableLetters.size > 3) {
+                    val latestLetters by rememberUpdatedState(availableLetters)
+                    val latestIndexMap by rememberUpdatedState(letterIndexMap)
+                    val jumpToOffset: (Float, Float) -> Unit = { yPx, totalHeightPx ->
+                        val letters = latestLetters
+                        if (letters.isNotEmpty() && totalHeightPx > 0f) {
+                            val idx = ((yPx / totalHeightPx) * letters.size)
+                                .toInt()
+                                .coerceIn(0, letters.lastIndex)
+                            latestIndexMap[letters[idx]]?.let { targetIdx ->
+                                scope.launch { listState.scrollToItem(targetIdx) }
+                            }
+                        }
+                    }
+                    BoxWithConstraints(
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .width(22.dp)
+                            .padding(end = 4.dp, top = 4.dp, bottom = 4.dp)
+                            .pointerInput(Unit) {
+                                detectTapGestures { offset ->
+                                    jumpToOffset(offset.y, size.height.toFloat())
+                                }
+                            }
+                            .pointerInput(Unit) {
+                                detectVerticalDragGestures { change, _ ->
+                                    change.consume()
+                                    jumpToOffset(change.position.y, size.height.toFloat())
+                                }
+                            },
+                    ) {
+                        val slotDp = ((maxHeight / availableLetters.size)).value
+                        val letterSizeSp = (slotDp * 0.68f).coerceIn(7.5f, 10.5f).sp
+                        Column(
+                            modifier = Modifier.fillMaxSize(),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            availableLetters.forEach { letter ->
+                                Box(
+                                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = letter,
+                                        style = TextStyle(
+                                            fontSize = letterSizeSp,
+                                            lineHeight = letterSizeSp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.primary,
+                                            textAlign = TextAlign.Center,
+                                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                        ),
+                                        maxLines = 1,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
                 LazyColumn(
                     state = listState,
                     modifier = Modifier.weight(1f),
@@ -313,6 +354,7 @@ fun ContactsScreen(
                             },
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(cardCorner),
+                            border = appCardBorder(alpha = 0.35f),
                             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
                         ) {
                             Row(
@@ -369,33 +411,6 @@ fun ContactsScreen(
                                     }
                                 }
                             }
-                        }
-                    }
-                }
-
-                // Quick Arabic Letter Index Strip
-                val availableLetters = remember(letterIndexMap) { ArabicPhoneUtils.ARABIC_ALPHABET.filter { it in letterIndexMap } }
-                if (availableLetters.size > 3) {
-                    Column(
-                        modifier = Modifier.fillMaxHeight().padding(start = 4.dp, top = 8.dp, bottom = 8.dp),
-                        verticalArrangement = Arrangement.SpaceEvenly,
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        availableLetters.forEach { letter ->
-                            Text(
-                                text = letter,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.primary,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier
-                                    .clip(CircleShape)
-                                    .clickable {
-                                        letterIndexMap[letter]?.let { idx ->
-                                            scope.launch { listState.animateScrollToItem(idx) }
-                                        }
-                                    }
-                                    .padding(horizontal = 4.dp, vertical = 1.dp),
-                            )
                         }
                     }
                 }

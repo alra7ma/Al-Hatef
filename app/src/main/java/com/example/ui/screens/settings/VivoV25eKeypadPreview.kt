@@ -1,6 +1,5 @@
 package com.example.ui.screens.settings
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -75,7 +74,7 @@ fun VivoV25eKeypadPreview(
     modifier: Modifier = Modifier,
 ) {
     var previewInput by remember { mutableStateOf("01022360003") }
-    var activeSim by remember(settings.defaultSim) { mutableStateOf(settings.defaultSim.takeIf { it in 1..2 } ?: 1) }
+    val activeSim = settings.defaultSim
 
     VivoV25ePhoneShell(
         scale = scale,
@@ -88,7 +87,6 @@ fun VivoV25eKeypadPreview(
             input = previewInput,
             activeSim = activeSim,
             interactive = interactive,
-            onSelectSim = { activeSim = it },
             onAppend = { ch -> if (previewInput.length < 18) previewInput += ch },
             onDelete = { if (previewInput.isNotEmpty()) previewInput = previewInput.dropLast(1) },
             onClear = { previewInput = "" },
@@ -104,7 +102,6 @@ private fun VivoKeypadViewportContent(
     input: String,
     activeSim: Int,
     interactive: Boolean,
-    onSelectSim: (Int) -> Unit,
     onAppend: (Char) -> Unit,
     onDelete: () -> Unit,
     onClear: () -> Unit,
@@ -262,43 +259,6 @@ private fun VivoKeypadViewportContent(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
                         )
-                    }
-                }
-            }
-
-            if (!settings.keypadDualSimCallButtons) {
-                val simAlign = when (settings.simButtonsAlign) {
-                    "RIGHT" -> Arrangement.Start
-                    "LEFT" -> Arrangement.End
-                    else -> Arrangement.Center
-                }
-                val simOrder = if (settings.simButtonsSwapped) listOf(2, 1) else listOf(1, 2)
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
-                    horizontalArrangement = simAlign,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    simOrder.forEachIndexed { idx, slot ->
-                        if (idx > 0) Spacer(Modifier.width(10.dp))
-                        val c = simColorFor(if (slot == 1) settings.sim1ColorHex else settings.sim2ColorHex, slot)
-                        val ic = simIconFor(if (slot == 1) settings.sim1IconName else settings.sim2IconName)
-                        val label = (if (slot == 1) settings.sim1Label else settings.sim2Label).ifBlank { "SIM $slot" }
-                        val sel = activeSim == slot
-                        Surface(
-                            shape = RoundedCornerShape(50),
-                            color = if (sel) c.copy(alpha = 0.18f) else MaterialTheme.colorScheme.surfaceContainerHigh,
-                            border = if (sel) BorderStroke(1.2.dp, c) else null,
-                            onClick = { if (interactive) onSelectSim(slot) },
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp),
-                            ) {
-                                Icon(ic, contentDescription = null, tint = c, modifier = Modifier.size(15.dp))
-                                Text(label.take(10), fontSize = 12.sp, fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium, color = if (sel) c else MaterialTheme.colorScheme.onSurface)
-                            }
-                        }
                     }
                 }
             }

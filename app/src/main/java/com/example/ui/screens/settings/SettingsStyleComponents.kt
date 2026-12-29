@@ -47,6 +47,18 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.ui.components.AppCardRadius
+import com.example.ui.components.AppSearchPill
+import com.example.ui.components.appCardBorder
+import com.example.ui.theme.CallBlockedAmber
+import com.example.ui.theme.CallIncomingGreen
+import com.example.ui.theme.CallMissedRed
+import com.example.ui.theme.CallOutgoingBlue
+import com.example.ui.theme.EspressoMuted
+import com.example.ui.theme.SalmonDeep
+import com.example.ui.theme.SalmonPrimary
+import com.example.ui.theme.SimTwoColor
+import com.example.ui.theme.TagService
 
 internal enum class SettingsRoute {
     MAIN,
@@ -69,32 +81,28 @@ internal enum class SettingsRoute {
 }
 
 internal object SettingsBadgeColors {
-    val Green = Color(0xFF10B981)
-    val Indigo = Color(0xFF5B5FF5)
-    val Red = Color(0xFFEF4444)
-    val Teal = Color(0xFF0D9488)
-    val Slate = Color(0xFF64748B)
-    val Amber = Color(0xFFF59E0B)
-    val Blue = Color(0xFF3B82F6)
-    val Purple = Color(0xFF8B5CF6)
-    val Orange = Color(0xFFF97316)
-    val Emerald = Color(0xFF059669)
-    val Coral = Color(0xFFFF6B4A)
-    val ScreenBgLight = Color(0xFFF2F3FA)
-    val TipCloseBgLight = Color(0xFFEEF0F6)
-    val SwitchOffTrackLight = Color(0xFFE4E6EE)
-    val SwitchOffBorderLight = Color(0xFFD6D9E4)
+    val Green = CallIncomingGreen
+    val Indigo = SalmonDeep
+    val Red = CallMissedRed
+    val Teal = SimTwoColor
+    val Slate = EspressoMuted
+    val Amber = CallBlockedAmber
+    val Blue = CallOutgoingBlue
+    val Purple = TagService
+    val Orange = SalmonPrimary
+    val Emerald = CallIncomingGreen
+    val Coral = SalmonPrimary
+    val ScreenBgLight = Color(0xFFFFF8F5)
+    val TipCloseBgLight = Color(0xFFF3DDD5)
+    val SwitchOffTrackLight = Color(0xFFEDD2C8)
+    val SwitchOffBorderLight = Color(0xFFDCC3BC)
 }
 
 @Composable
-internal fun settingsScreenBg(): Color =
-    if (MaterialTheme.colorScheme.background.luminance() > 0.5f) MaterialTheme.colorScheme.surfaceContainerLow
-    else MaterialTheme.colorScheme.background
+internal fun settingsScreenBg(): Color = MaterialTheme.colorScheme.background
 
 @Composable
-internal fun settingsCardBg(): Color =
-    if (MaterialTheme.colorScheme.background.luminance() > 0.5f) MaterialTheme.colorScheme.surfaceContainerLowest
-    else MaterialTheme.colorScheme.surfaceContainerLow
+internal fun settingsCardBg(): Color = MaterialTheme.colorScheme.surfaceContainerLow
 
 @Composable
 internal fun settingsAccent(): Color = MaterialTheme.colorScheme.primary
@@ -121,7 +129,8 @@ internal fun SettingsPageHeader(
                     Surface(
                         shape = CircleShape,
                         color = settingsCardBg(),
-                        shadowElevation = 3.dp,
+                        border = appCardBorder(alpha = 0.5f),
+                        shadowElevation = 0.dp,
                         onClick = onBack,
                         modifier = Modifier.size(48.dp),
                     ) {
@@ -164,36 +173,12 @@ internal fun SettingsSearchBar(
     onQueryChange: (String) -> Unit,
     placeholder: String = "البحث في الإعدادات",
 ) {
-    Surface(
-        shape = RoundedCornerShape(50),
-        color = settingsCardBg(),
-        shadowElevation = 2.dp,
-        modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp),
-    ) {
-        TextField(
-            value = query,
-            onValueChange = onQueryChange,
-            placeholder = { Text(placeholder, color = MaterialTheme.colorScheme.onSurfaceVariant) },
-            leadingIcon = {
-                Icon(Icons.Default.Search, contentDescription = "بحث", tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            },
-            trailingIcon = {
-                if (query.isNotEmpty()) {
-                    IconButton(onClick = { onQueryChange("") }) {
-                        Icon(Icons.Default.Close, contentDescription = "مسح البحث")
-                    }
-                }
-            },
-            singleLine = true,
-            colors = TextFieldDefaults.colors(
-                focusedContainerColor = Color.Transparent,
-                unfocusedContainerColor = Color.Transparent,
-                focusedIndicatorColor = Color.Transparent,
-                unfocusedIndicatorColor = Color.Transparent,
-            ),
-            modifier = Modifier.fillMaxWidth(),
-        )
-    }
+    AppSearchPill(
+        query = query,
+        onQueryChange = onQueryChange,
+        placeholder = placeholder,
+        modifier = Modifier.padding(bottom = 14.dp),
+    )
 }
 
 @Composable
@@ -203,10 +188,11 @@ internal fun SettingsGroupedCard(
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(AppCardRadius),
         color = settingsCardBg(),
-        tonalElevation = 1.dp,
-        shadowElevation = 1.dp,
+        border = appCardBorder(alpha = 0.45f),
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp,
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             content()

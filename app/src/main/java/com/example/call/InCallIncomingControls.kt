@@ -65,7 +65,7 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 @Composable
-internal fun InCallIncomingControls(
+fun InCallIncomingControls(
     settings: AppSettings,
     onAnswer: () -> Unit,
     onReject: () -> Unit,

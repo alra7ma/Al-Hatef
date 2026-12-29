@@ -62,6 +62,7 @@ import com.example.data.model.CallDirection
 import com.example.data.model.CallLogEntry
 import com.example.data.model.SwipeAction
 import com.example.ui.components.CallReminderDialog
+import com.example.ui.components.appCardBorder
 import com.example.ui.components.ContactAvatar
 import com.example.ui.components.CopyableText
 import com.example.ui.components.LtrPhoneText
@@ -310,6 +311,7 @@ internal fun SwipeableCallLogRow(
                 onClick = onClick,
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(cardCorner),
+                border = appCardBorder(alpha = 0.35f),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
             ) {
                 Row(

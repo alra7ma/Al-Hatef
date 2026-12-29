@@ -45,8 +45,11 @@ import com.example.data.model.CallLogEntry
 import com.example.data.model.ContactEntry
 import com.example.system.SmsMessageItem
 import com.example.system.SmsThreadSummary
+import com.example.ui.components.AppScreenHeader
+import com.example.ui.components.AppSearchPill
 import com.example.ui.components.DefaultSmsPromptBanner
 import com.example.ui.components.EmptyCallsIllustration
+import com.example.ui.components.appFilterChipColors
 import com.example.ui.components.simColorFor
 import com.example.ui.components.simIconFor
 import com.example.ui.viewmodel.contactCallCount
@@ -142,23 +145,10 @@ fun MessagesScreen(
     }
 
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 6.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
+        AppScreenHeader(
+            title = "الرسائل",
+            subtitle = if (smsThreads.isNotEmpty()) "${smsThreads.size} محادثة" else "رسائل سريعة وقوالب جاهزة",
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "الرسائل",
-                    style = MaterialTheme.typography.headlineLarge,
-                    fontWeight = FontWeight.ExtraBold,
-                )
-                Text(
-                    text = if (smsThreads.isNotEmpty()) "${smsThreads.size} محادثة" else "رسائل سريعة وقوالب جاهزة",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
             val simColor = when (settings.defaultSmsSim) {
                 1 -> simColorFor(settings.sim1ColorHex, 1)
                 2 -> simColorFor(settings.sim2ColorHex, 2)
@@ -205,11 +195,7 @@ fun MessagesScreen(
             )
         }
 
-        val msgChipColors = FilterChipDefaults.filterChipColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            selectedContainerColor = MaterialTheme.colorScheme.primary,
-            selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-        )
+        val msgChipColors = appFilterChipColors()
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 8.dp)) {
             if (isDefaultSmsApp || smsThreads.isNotEmpty()) {
                 item {
@@ -283,35 +269,12 @@ fun MessagesScreen(
             }
 
             0 -> {
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                    tonalElevation = 1.dp,
-                    shadowElevation = 1.dp,
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
-                ) {
-                    TextField(
-                        value = query,
-                        onValueChange = { query = it },
-                        placeholder = { Text("ابحث بالاسم أو الرقم للمراسلة...") },
-                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = "بحث") },
-                        trailingIcon = {
-                            if (query.isNotEmpty()) {
-                                IconButton(onClick = { query = "" }) {
-                                    Icon(Icons.Default.Close, contentDescription = "مسح البحث")
-                                }
-                            }
-                        },
-                        singleLine = true,
-                        colors = TextFieldDefaults.colors(
-                            focusedContainerColor = androidx.compose.ui.graphics.Color.Transparent,
-                            unfocusedContainerColor = androidx.compose.ui.graphics.Color.Transparent,
-                            focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
-                            unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
-                        ),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
+                AppSearchPill(
+                    query = query,
+                    onQueryChange = { query = it },
+                    placeholder = "ابحث بالاسم أو الرقم للمراسلة...",
+                    modifier = Modifier.padding(bottom = 8.dp),
+                )
 
                 if (recentNumbers.isEmpty() && visibleContacts.isEmpty()) {
                     EmptyCallsIllustration(

@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -48,6 +49,8 @@ internal fun CallBackgroundSettingsCard(
     settings: AppSettings,
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
     onShowMessage: (String) -> Unit,
+    onPreviewIncoming: (() -> Unit)? = null,
+    onPreviewOutgoing: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
 
@@ -105,6 +108,7 @@ internal fun CallBackgroundSettingsCard(
                 onReset = {
                     onUpdateSettings { it.copy(inCallIncomingBgStyle = "", inCallIncomingBgUri = "") }
                 },
+                onPreview = onPreviewIncoming,
             )
             SettingsRowDivider()
             SingleCallBgPickerSection(
@@ -122,6 +126,7 @@ internal fun CallBackgroundSettingsCard(
                 onReset = {
                     onUpdateSettings { it.copy(inCallOutgoingBgStyle = "", inCallOutgoingBgUri = "") }
                 },
+                onPreview = onPreviewOutgoing,
             )
         }
     }
@@ -135,6 +140,7 @@ private fun SingleCallBgPickerSection(
     onSelectPreset: (String) -> Unit,
     onPickImage: () -> Unit,
     onReset: () -> Unit,
+    onPreview: (() -> Unit)? = null,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(
@@ -143,6 +149,13 @@ private fun SingleCallBgPickerSection(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            if (onPreview != null) {
+                TextButton(onClick = onPreview) {
+                    Icon(Icons.Default.PhoneAndroid, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("معاينة", fontSize = 12.sp)
+                }
+            }
             TextButton(onClick = onReset) {
                 Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(4.dp))

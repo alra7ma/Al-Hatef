@@ -68,6 +68,7 @@ import com.example.data.model.AppTab
 import com.example.system.FakeCallReceiver
 import com.example.system.FloatingPreviewMode
 import com.example.system.FloatingPreviewOverlay
+import com.example.ui.components.appCardBorder
 import kotlin.math.roundToInt
 
 private data class SettingsSearchEntry(
@@ -161,10 +162,10 @@ fun SettingsTabScreen(
             SettingsSearchEntry("الرد", "نمط الرد، اقلب للكتم، وضع الجيب، المقبض الذهبي", "الرد سحب مقبض هواوي جيب silence pocket", SettingsRoute.ANSWERING, Icons.Default.Call, SettingsBadgeColors.Green),
             SettingsSearchEntry("نمط الرد", "11 نمطاً للرد على المكالمات الواردة", "نمط الرد أزرار شريط دوائر تمرير", SettingsRoute.ANSWER_STYLE, Icons.Default.Swipe, SettingsBadgeColors.Green),
             SettingsSearchEntry("النغمة والاهتزاز", "نغمة الرنين، اهتزاز قوي، وميض، نطق الاسم", "نغمة رنين اهتزاز فلاش وميض نطق", SettingsRoute.RINGTONE_VIBRATION, Icons.Default.NotificationsActive, SettingsBadgeColors.Amber),
-            SettingsSearchEntry("شاشة المكالمة", "خلفية الواردة والصادرة، صورة المتصل، أزرار، طريقة الرد", "شاشة مكالمة خلفية واردة صادرة صورة أزرار فقاعة عمودي", SettingsRoute.CALL_SCREEN, Icons.Default.PhoneInTalk, SettingsBadgeColors.Indigo),
+            SettingsSearchEntry("شاشة المكالمة", "خلفية الواردة والصادرة، صورة المتصل، أزرار مع معاينة Vivo V25e حية", "شاشة مكالمة خلفية واردة صادرة صورة أزرار فقاعة عمودي معاينة حية vivo v25e", SettingsRoute.CALL_SCREEN, Icons.Default.PhoneInTalk, SettingsBadgeColors.Indigo),
             SettingsSearchEntry("ترتيب أزرار المكالمة", "إعادة ترتيب كتم الصوت ولوحة الأرقام والتعليق", "ترتيب أزرار شاشة المكالمة", SettingsRoute.CALL_BUTTON_ORDER, Icons.Default.PhoneInTalk, SettingsBadgeColors.Teal),
             SettingsSearchEntry("سجل المكالمات ومظهره", "تجميع المكالمات، التفاصيل، السحب والأحجام مع معاينة Vivo V25e الحية", "الأخيرة سجل مكالمات مظهر ضغط اتصال مباشر عرض تفاصيل شبكة تذكير فائتة سحب تجميع كثافة معاينة حية vivo v25e", SettingsRoute.RECENTS_CALLING, Icons.Default.History, SettingsBadgeColors.Blue),
-            SettingsSearchEntry("لوحة الأرقام ومظهرها", "تخصيص الأزرار والأحرف والشرائح مع معاينة Vivo V25e الحية", "لوحة أرقام مظهر لصق اهتزاز T9 نغمات شرائح SIM صلاة معاينة حية vivo v25e", SettingsRoute.KEYPAD, Icons.Default.Dialpad, SettingsBadgeColors.Teal),
+            SettingsSearchEntry("لوحة الأرقام ومظهرها", "تحديد شريحة الاتصال، الأزرار والأحرف والشرائح مع معاينة Vivo V25e الحية", "لوحة أرقام مظهر لصق اهتزاز T9 نغمات تحديد شريحة الاتصال شرائح SIM صلاة معاينة حية vivo v25e", SettingsRoute.KEYPAD, Icons.Default.Dialpad, SettingsBadgeColors.Teal),
             SettingsSearchEntry("الأدوات وشرائح SIM", "التسجيل، مكالمة وهمية، ردود الرفض، تسميات الشرائح، مسح السجل", "أدوات شريحة SIM رسائل مسح اتصال سريع تسجيل", SettingsRoute.TOOLS_SIMS, Icons.Default.SimCard, SettingsBadgeColors.Slate),
             SettingsSearchEntry("التسجيل عبر مكبر الصوت", "تسجيل المكالمات وتشغيلها وحذفها محلياً", "تسجيل صوت مكبر الصوت مكالمات", SettingsRoute.CALL_RECORDINGS, Icons.Default.Mic, SettingsBadgeColors.Red),
             SettingsSearchEntry("مكالمة وهمية", "جدولة مكالمة واردة وهمية", "وهمية مزيفة خروج جدولة", SettingsRoute.FAKE_CALL, Icons.Default.Call, SettingsBadgeColors.Orange),
@@ -564,10 +565,11 @@ internal fun SettingsSectionCard(
     }
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(cornerDp.coerceIn(18.dp, 26.dp)),
+        shape = RoundedCornerShape(cornerDp.coerceIn(16.dp, 24.dp)),
         color = settingsCardBg(),
-        tonalElevation = 1.dp,
-        shadowElevation = 1.dp,
+        border = appCardBorder(alpha = 0.45f),
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp,
     ) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (showHeader) {

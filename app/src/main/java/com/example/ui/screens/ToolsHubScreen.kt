@@ -72,6 +72,12 @@ import com.example.ui.theme.FavoriteGold
 import com.example.ui.theme.SalmonDeep
 import com.example.ui.theme.SalmonPrimary
 import com.example.ui.theme.SimTwoColor
+import com.example.ui.components.AppCardShape
+import com.example.ui.components.AppScreenHeader
+import com.example.ui.components.AppSearchPill
+import com.example.ui.components.appCardBorder
+import com.example.ui.components.appFilterChipColors
+import com.example.ui.theme.EspressoMuted
 import com.example.ui.theme.TagFamily
 import com.example.ui.theme.TagService
 import com.example.ui.theme.TagWork
@@ -114,7 +120,7 @@ fun ToolsHubGrid(
         ToolTile(ToolsDestination.PRIVACY_VAULT, "الخصوصية والخزينة", "قفل PIN ووهمي وإخفاء", "بصمة سري قفل اخفاء خصوصية", "الحماية", Icons.Outlined.Lock, TagService),
         ToolTile(ToolsDestination.SMART_MODES, "الأوضاع الذكية والرنين", "كبار السن • رنين • مؤقت", "تباين خط حجم صامت اهتزاز إعادة اتصال", "التخصيص", Icons.Outlined.Speed, FavoriteGold),
         ToolTile(ToolsDestination.APPEARANCE, "المظهر والثيمات", "سيموني • AMOLED • سحب", "الوان خطوط كثافة لوحة دوائر", "التخصيص", Icons.Outlined.Palette, TagFamily),
-        ToolTile(ToolsDestination.DIAGNOSTICS_BACKUP, "التشخيص والتشفير", "AES-256 • فلاش • TTS", "نسخ احتياطي استعادة بطارية صوت", "النظام", Icons.Outlined.Settings, Color(0xFF6B534C)),
+        ToolTile(ToolsDestination.DIAGNOSTICS_BACKUP, "التشخيص والتشفير", "AES-256 • فلاش • TTS", "نسخ احتياطي استعادة بطارية صوت", "النظام", Icons.Outlined.Settings, EspressoMuted),
         ToolTile(ToolsDestination.DUPLICATES_CLEANER, "تنظيف ودمج المكررات", "$duplicateCount مجموعة مكررة", "دمج تدقيق تنظيف اسماء قصيرة", "النظام", Icons.Outlined.CleaningServices, SimTwoColor),
         ToolTile(ToolsDestination.EMERGENCY_CARD, "بطاقة الطوارئ SOS", "بيانات طبية وأرقام عاجلة", "دم حساسية دواء طوارئ", "الحماية", Icons.Outlined.HealthAndSafety, CallMissedRed),
         ToolTile(ToolsDestination.MY_CARD_QR, "بطاقتي الشخصية vCard", "مشاركة بطاقة ونمط مرئي", "كرت بطاقة باركود vcf", "العملاء", Icons.Outlined.QrCode2, SalmonPrimary),
@@ -134,47 +140,17 @@ fun ToolsHubGrid(
     }
 
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        Text(
-            "الأدوات",
-            style = MaterialTheme.typography.headlineLarge,
-            fontWeight = FontWeight.ExtraBold,
-            modifier = Modifier.padding(top = 10.dp),
+        AppScreenHeader(
+            title = "الأدوات",
+            subtitle = "كل المزايا الاحترافية مرتّبة حسب الفئة",
         )
-        Text(
-            "كل المزايا الاحترافية مرتّبة حسب الفئة",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(bottom = 10.dp),
+        AppSearchPill(
+            query = search,
+            onQueryChange = { search = it },
+            placeholder = "ابحث في الأدوات (فلاش، تشفير، قيادة...)",
+            clearContentDescription = "مسح",
         )
-        Surface(
-            shape = RoundedCornerShape(50),
-            color = MaterialTheme.colorScheme.surfaceContainerLowest,
-            tonalElevation = 1.dp,
-            shadowElevation = 1.dp,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            TextField(
-                value = search,
-                onValueChange = { search = it },
-                placeholder = { Text("ابحث في الأدوات (فلاش، تشفير، قيادة...)") },
-                leadingIcon = { Icon(Icons.Default.Search, contentDescription = "بحث") },
-                trailingIcon = {
-                    if (search.isNotEmpty()) {
-                        IconButton(onClick = { search = "" }) {
-                            Icon(Icons.Default.Close, contentDescription = "مسح")
-                        }
-                    }
-                },
-                singleLine = true,
-                colors = TextFieldDefaults.colors(
-                    focusedContainerColor = Color.Transparent,
-                    unfocusedContainerColor = Color.Transparent,
-                    focusedIndicatorColor = Color.Transparent,
-                    unfocusedIndicatorColor = Color.Transparent,
-                ),
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
+        val toolChipColors = appFilterChipColors()
         LazyRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             contentPadding = PaddingValues(vertical = 10.dp),
@@ -187,11 +163,7 @@ fun ToolsHubGrid(
                     label = { Text(cat, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium) },
                     shape = RoundedCornerShape(50),
                     border = null,
-                    colors = FilterChipDefaults.filterChipColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        selectedContainerColor = MaterialTheme.colorScheme.primary,
-                        selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-                    ),
+                    colors = toolChipColors,
                 )
             }
         }
@@ -206,9 +178,10 @@ fun ToolsHubGrid(
             items(filtered, key = { it.dest.name }) { tile ->
                 Card(
                     onClick = { onOpen(tile.dest) },
-                    shape = RoundedCornerShape(22.dp),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
+                    shape = AppCardShape,
+                    border = appCardBorder(alpha = 0.45f),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
                 ) {
                     Column(
                         modifier = Modifier.fillMaxWidth().padding(14.dp),

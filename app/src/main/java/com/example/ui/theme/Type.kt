@@ -13,6 +13,7 @@ val CairoFontFamily = FontFamily(
     Font(R.font.cairo, FontWeight.Medium),
     Font(R.font.cairo, FontWeight.SemiBold),
     Font(R.font.cairo, FontWeight.Bold),
+    Font(R.font.cairo, FontWeight.ExtraBold),
 )
 
 val TajawalFontFamily = FontFamily(
@@ -33,6 +34,18 @@ fun buildAlHatefTypography(scale: Float = 1f): Typography = Typography(
         fontWeight = FontWeight.Bold,
         fontSize = (28f * scale).sp,
         lineHeight = (36f * scale).sp,
+    ),
+    displaySmall = TextStyle(
+        fontFamily = CairoFontFamily,
+        fontWeight = FontWeight.Bold,
+        fontSize = (26f * scale).sp,
+        lineHeight = (34f * scale).sp,
+    ),
+    headlineLarge = TextStyle(
+        fontFamily = CairoFontFamily,
+        fontWeight = FontWeight.ExtraBold,
+        fontSize = (26f * scale).sp,
+        lineHeight = (34f * scale).sp,
     ),
     headlineMedium = TextStyle(
         fontFamily = CairoFontFamily,

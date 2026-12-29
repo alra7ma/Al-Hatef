@@ -82,6 +82,9 @@ import com.example.data.model.CallDirection
 import com.example.data.model.CallFilter
 import com.example.data.model.CallLogEntry
 import com.example.data.model.SwipeAction
+import com.example.ui.components.AppScreenHeader
+import com.example.ui.components.AppSearchPill
+import com.example.ui.components.appFilterChipColors
 import com.example.ui.components.ContactAvatar
 import com.example.ui.components.DefaultDialerPromptBanner
 import com.example.ui.components.EmptyCallsIllustration
@@ -209,24 +212,16 @@ fun RecentsScreen(
 
     Box(modifier = Modifier.fillMaxSize()) {
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        // Header
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 6.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
+        AppScreenHeader(
+            title = "سجل المكالمات",
+            subtitle = "${logs.size} مكالمة",
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text("سجل المكالمات", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.ExtraBold)
-                Text("${logs.size} مكالمة", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            IconButton(onClick = onExportCsv) {
+                Icon(Icons.Default.FileDownload, contentDescription = "تصدير CSV")
             }
-            Row {
-                IconButton(onClick = onExportCsv) {
-                    Icon(Icons.Default.FileDownload, contentDescription = "تصدير CSV")
-                }
-                if (logs.isNotEmpty()) {
-                    IconButton(onClick = { showClearConfirm = true }) {
-                        Icon(Icons.Default.Delete, contentDescription = "مسح السجل", tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
+            if (logs.isNotEmpty()) {
+                IconButton(onClick = { showClearConfirm = true }) {
+                    Icon(Icons.Default.Delete, contentDescription = "مسح السجل", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -248,37 +243,15 @@ fun RecentsScreen(
             )
         }
 
-        Surface(
-            shape = RoundedCornerShape(50),
-            color = MaterialTheme.colorScheme.surfaceContainerLowest,
-            tonalElevation = 1.dp,
-            shadowElevation = 1.dp,
-            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-        ) {
-            TextField(
-                value = query,
-                onValueChange = onQueryChange,
-                placeholder = { Text("ابحث في السجل بالاسم أو الرقم...") },
-                leadingIcon = { Icon(Icons.Default.Search, contentDescription = "بحث") },
-                trailingIcon = {
-                    if (query.isNotEmpty()) {
-                        IconButton(onClick = { onQueryChange("") }) {
-                            Icon(Icons.Default.Close, contentDescription = "مسح البحث")
-                        }
-                    }
-                },
-                singleLine = true,
-                colors = TextFieldDefaults.colors(
-                    focusedContainerColor = androidx.compose.ui.graphics.Color.Transparent,
-                    unfocusedContainerColor = androidx.compose.ui.graphics.Color.Transparent,
-                    focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
-                    unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
-                ),
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
+        AppSearchPill(
+            query = query,
+            onQueryChange = onQueryChange,
+            placeholder = "ابحث في السجل بالاسم أو الرقم...",
+            modifier = Modifier.padding(vertical = 4.dp),
+        )
 
         // Filter Chips
+        val recentsChipColors = appFilterChipColors()
         LazyRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             contentPadding = PaddingValues(vertical = 6.dp),
@@ -291,11 +264,7 @@ fun RecentsScreen(
                     label = { Text(f.labelAr, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium) },
                     shape = RoundedCornerShape(50),
                     border = null,
-                    colors = FilterChipDefaults.filterChipColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        selectedContainerColor = MaterialTheme.colorScheme.primary,
-                        selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-                    ),
+                    colors = recentsChipColors,
                 )
             }
         }
