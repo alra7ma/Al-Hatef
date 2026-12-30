@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Dialpad
@@ -29,12 +31,13 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Sms
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.Call
-import androidx.compose.material.icons.outlined.Dialpad
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.People
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Sms
 import androidx.compose.material.icons.outlined.StarOutline
+import androidx.compose.material3.FabPosition
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationRail
@@ -55,6 +58,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -141,12 +145,15 @@ internal fun AlHatefRoot(
     LaunchedEffect(Unit) { viewModel.snackbar.collect { msg -> snackbarHostState.showSnackbar(msg) } }
 
     val homeTab = remember(settings.tabOrderCsv, settings.hiddenTabsCsv) {
-        settings.visibleTabs().let { if (AppTab.RECENTS in it) AppTab.RECENTS else it.firstOrNull() ?: AppTab.KEYPAD }
+        val visible = settings.visibleTabs().filter { it != AppTab.SETTINGS && it != AppTab.KEYPAD }
+        if (AppTab.RECENTS in visible) AppTab.RECENTS else visible.firstOrNull() ?: AppTab.RECENTS
     }
+    var lastTabBeforeKeypad by rememberSaveable { mutableStateOf(AppTab.RECENTS.name) }
     BackHandler {
         when {
             selectedTab == AppTab.TOOLS && toolsDest != ToolsDestination.HUB -> viewModel.goBackFromTools()
             selectedTab == AppTab.MESSAGES && activeThreadAddress != null -> viewModel.openSmsThread(null)
+            selectedTab == AppTab.KEYPAD -> viewModel.setTab(runCatching { AppTab.valueOf(lastTabBeforeKeypad) }.getOrDefault(homeTab))
             selectedTab != homeTab -> viewModel.setTab(homeTab)
             else -> onExitApp()
         }
@@ -236,12 +243,11 @@ internal fun AlHatefRoot(
     }
 
     if (!settings.onboardingDone) {
-        OnboardingScreen { profileId, requestPerms ->
-            val start = if (profileId == "business") AppTab.RECENTS else AppTab.KEYPAD
+        OnboardingScreen { profileId, _ ->
             viewModel.updateSettings {
-                it.copy(onboardingDone = true, userProfileMode = profileId, elderlyMode = profileId == "simple", startTab = start)
+                it.copy(onboardingDone = true, userProfileMode = profileId, elderlyMode = profileId == "simple", startTab = AppTab.RECENTS)
             }
-            viewModel.setTab(start)
+            viewModel.setTab(AppTab.RECENTS)
         }
         return
     }
@@ -269,37 +275,51 @@ internal fun AlHatefRoot(
 
     val iconMap = remember { mapOf(
         AppTab.FAVORITES to (Icons.Filled.Star to Icons.Outlined.StarOutline), AppTab.RECENTS to (Icons.Filled.Call to Icons.Outlined.Call),
-        AppTab.CONTACTS to (Icons.Filled.People to Icons.Outlined.People), AppTab.KEYPAD to (Icons.Filled.Dialpad to Icons.Outlined.Dialpad),
+        AppTab.CONTACTS to (Icons.Filled.People to Icons.Outlined.People),
         AppTab.MESSAGES to (Icons.Filled.Sms to Icons.Outlined.Sms), AppTab.TOOLS to (Icons.Filled.GridView to Icons.Outlined.GridView),
         AppTab.SETTINGS to (Icons.Filled.Settings to Icons.Outlined.Settings),
     ) }
     val navItems = remember(settings.tabOrderCsv, settings.hiddenTabsCsv) {
-        settings.visibleTabs().filter { it != AppTab.SETTINGS }.map { tab -> val p = iconMap[tab] ?: (Icons.Filled.GridView to Icons.Outlined.GridView); Triple(tab, p.first, p.second) }
+        settings.visibleTabs().filter { it != AppTab.SETTINGS && it != AppTab.KEYPAD }.map { tab ->
+            val p = iconMap[tab] ?: (Icons.Filled.GridView to Icons.Outlined.GridView); Triple(tab, p.first, p.second)
+        }
     }
     val moveTab: (AppTab, Int) -> Unit = remember(settings.tabOrderCsv, settings.hiddenTabsCsv) {
         { tab, delta ->
             val ordered = settings.orderedTabs().toMutableList()
-            val visible = settings.visibleTabs().filter { it != AppTab.SETTINGS }
+            val visible = settings.visibleTabs().filter { it != AppTab.SETTINGS && it != AppTab.KEYPAD }
             val visIdx = visible.indexOf(tab)
             val targetVisIdx = visIdx + delta
             if (visIdx >= 0 && targetVisIdx in visible.indices) {
-                val swapTab = visible[targetVisIdx]
-                val a = ordered.indexOf(tab)
-                val b = ordered.indexOf(swapTab)
+                val swapTab = visible[targetVisIdx]; val a = ordered.indexOf(tab); val b = ordered.indexOf(swapTab)
                 if (a >= 0 && b >= 0) {
-                    ordered[a] = swapTab
-                    ordered[b] = tab
+                    ordered[a] = swapTab; ordered[b] = tab
                     viewModel.updateSettings { it.copy(tabOrderCsv = ordered.joinToString(",") { t -> t.name }) }
                 }
             }
         }
     }
+    val showKeypadFab = selectedTab == AppTab.RECENTS || selectedTab == AppTab.FAVORITES || selectedTab == AppTab.CONTACTS
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         val isExpanded = maxWidth >= 600.dp
         Scaffold(
             contentWindowInsets = WindowInsets.safeDrawing,
             snackbarHost = { SnackbarHost(snackbarHostState) },
+            floatingActionButtonPosition = FabPosition.End,
+            floatingActionButton = {
+                if (showKeypadFab) {
+                    FloatingActionButton(
+                        onClick = { lastTabBeforeKeypad = selectedTab.name; viewModel.setTab(AppTab.KEYPAD) },
+                        shape = CircleShape,
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier.size(60.dp).testTag("fab_open_keypad"),
+                    ) {
+                        Icon(Icons.Filled.Dialpad, contentDescription = "لوحة الأرقام", modifier = Modifier.size(26.dp))
+                    }
+                }
+            },
             bottomBar = {
                 if (!isExpanded && !(selectedTab == AppTab.TOOLS && toolsDest != ToolsDestination.HUB)) {
                     AlHatefBottomBar(

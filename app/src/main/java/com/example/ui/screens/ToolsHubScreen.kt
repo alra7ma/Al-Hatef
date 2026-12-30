@@ -92,6 +92,7 @@ private data class ToolTile(
     val tint: Color,
 )
 
+@Suppress("UNUSED_PARAMETER")
 @Composable
 fun ToolsHubGrid(
     blockedCount: Int,
@@ -104,27 +105,16 @@ fun ToolsHubGrid(
 ) {
     var search by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf("الكل") }
-    val categories = listOf("الكل", "المكالمات", "الحماية", "العملاء", "التخصيص", "النظام")
+    val categories = listOf("الكل", "المكالمات", "العملاء", "النظام")
 
     val tiles = listOf(
-        ToolTile(ToolsDestination.BLOCKLIST, "الحماية والحظر", "$blockedCount قاعدة نشطة", "سبام مزعج دولي مخفي بيضاء سوداء اختبار حزم", "الحماية", Icons.Outlined.Shield, CallMissedRed),
-        ToolTile(ToolsDestination.NUMBER_TOOLS, "أدوات الأرقام والاستخراج", "استخراج وتحويل وروابط", "نص واتساب لصق رابط تحليل خصوصية", "العملاء", Icons.AutoMirrored.Outlined.TextSnippet, CallOutgoingBlue),
         ToolTile(ToolsDestination.NOTES_HUB, "ملاحظات المكالمات", "$notesCount ملاحظة محفوظة", "اتفاق متابعة تقارير بحث", "المكالمات", Icons.Outlined.NoteAlt, FavoriteGold),
         ToolTile(ToolsDestination.ANALYTICS, "الإحصائيات والباقات", "خريطة حرارية ودقائق SIM", "رسوم بيانية تقارير باقة شهري", "العملاء", Icons.Outlined.BarChart, CallOutgoingBlue),
         ToolTile(ToolsDestination.AUTOMATION, "الأتمتة الذكية", "$activeRulesCount قاعدة مفعّلة", "صلاة نوم هدوء قواعد تلقائي", "النظام", Icons.Outlined.AutoAwesome, SalmonPrimary),
         ToolTile(ToolsDestination.TEMPLATES_USSD, "الرسائل و USSD", "قوالب رد ورموز الشبكة", "بريد صوتي رسائل رفض رصيد", "المكالمات", Icons.AutoMirrored.Filled.Message, CallIncomingGreen),
         ToolTile(ToolsDestination.CRM_QUEUE, "العملاء والتذكيرات", "$pendingReminders متابعة قادمة", "مبيعات حملات قائمة اتصال CSV", "العملاء", Icons.Outlined.BusinessCenter, TagWork),
-        ToolTile(ToolsDestination.GROUPS_SCRIPTS, "المجموعات والنصوص", "$groupsCount مجموعة مخصصة", "رسالة جماعية سكريبت محادثة", "العملاء", Icons.Outlined.Group, TagFamily),
-        ToolTile(ToolsDestination.DRIVER_PANEL, "وضع القيادة الآمن", "أزرار ضخمة للسيارة", "سيارة سواقة بلوتوث سريع", "المكالمات", Icons.Outlined.DirectionsCar, SalmonDeep),
-        ToolTile(ToolsDestination.TRAVEL_WORLD, "السفر والتوقيت العالمي", "40+ دولة وطوارئ وتجوال", "دولي تجوال وقت فرق توقيت تكلفة", "النظام", Icons.Outlined.Public, SimTwoColor),
-        ToolTile(ToolsDestination.PRIVACY_VAULT, "الخصوصية والخزينة", "قفل PIN ووهمي وإخفاء", "بصمة سري قفل اخفاء خصوصية", "الحماية", Icons.Outlined.Lock, TagService),
-        ToolTile(ToolsDestination.SMART_MODES, "الأوضاع الذكية والرنين", "كبار السن • رنين • مؤقت", "تباين خط حجم صامت اهتزاز إعادة اتصال", "التخصيص", Icons.Outlined.Speed, FavoriteGold),
-        ToolTile(ToolsDestination.APPEARANCE, "المظهر والثيمات", "سيموني • AMOLED • سحب", "الوان خطوط كثافة لوحة دوائر", "التخصيص", Icons.Outlined.Palette, TagFamily),
-        ToolTile(ToolsDestination.DIAGNOSTICS_BACKUP, "التشخيص والتشفير", "AES-256 • فلاش • TTS", "نسخ احتياطي استعادة بطارية صوت", "النظام", Icons.Outlined.Settings, EspressoMuted),
         ToolTile(ToolsDestination.DUPLICATES_CLEANER, "تنظيف ودمج المكررات", "$duplicateCount مجموعة مكررة", "دمج تدقيق تنظيف اسماء قصيرة", "النظام", Icons.Outlined.CleaningServices, SimTwoColor),
-        ToolTile(ToolsDestination.EMERGENCY_CARD, "بطاقة الطوارئ SOS", "بيانات طبية وأرقام عاجلة", "دم حساسية دواء طوارئ", "الحماية", Icons.Outlined.HealthAndSafety, CallMissedRed),
         ToolTile(ToolsDestination.MY_CARD_QR, "بطاقتي الشخصية vCard", "مشاركة بطاقة ونمط مرئي", "كرت بطاقة باركود vcf", "العملاء", Icons.Outlined.QrCode2, SalmonPrimary),
-        ToolTile(ToolsDestination.CALL_PREVIEW, "معاينة شاشة الاتصال", "تجربة الثيم والآلة الحاسبة", "تجربة مكالمة رنين شاشة", "التخصيص", Icons.Outlined.PhoneInTalk, CallIncomingGreen),
         ToolTile(ToolsDestination.FEATURE_CATALOG, "دليل المزايا التفاعلي", "خريطة شاملة والوصول السريع", "قائمة ميزات 700 دليل", "النظام", Icons.Outlined.Checklist, SalmonDeep),
     )
 
