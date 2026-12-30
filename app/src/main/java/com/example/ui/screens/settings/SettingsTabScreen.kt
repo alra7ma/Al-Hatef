@@ -192,6 +192,7 @@ fun SettingsTabScreen(
                 onQueryChange = { searchQuery = it },
                 searchIndex = searchIndex,
                 onNavigate = ::navigate,
+                onUpdateSettings = onUpdateSettings,
             )
             SettingsRoute.CALLS -> CallsHubPage(onBack = ::goBack, onNavigate = ::navigate)
             SettingsRoute.ANSWERING -> AnsweringPage(
@@ -356,6 +357,7 @@ private fun SettingsMainHomePage(
     onQueryChange: (String) -> Unit,
     searchIndex: List<SettingsSearchEntry>,
     onNavigate: (SettingsRoute) -> Unit,
+    onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
 ) {
     val context = LocalContext.current
     var showAboutDialog by remember { mutableStateOf(false) }
@@ -441,6 +443,12 @@ private fun SettingsMainHomePage(
                     onOpenSystem = { onNavigate(SettingsRoute.SYSTEM) },
                     onOpenBlocking = { onNavigate(SettingsRoute.CALL_BLOCKING) },
                     onOpenAppearance = { onNavigate(SettingsRoute.APPEARANCE) },
+                )
+            }
+            item {
+                SettingsQuickTogglesCard(
+                    settings = settings,
+                    onUpdateSettings = onUpdateSettings,
                 )
             }
             item {

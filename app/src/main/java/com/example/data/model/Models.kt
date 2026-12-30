@@ -286,6 +286,7 @@ data class AppSettings(
     val myCardPhone: String = "",
     val myCardEmail: String = "",
     val myCardOrg: String = "",
+    val showMyCardInContacts: Boolean = true,
     val intlRatePerMin: Double = 5.0,
     val lastCallNumber: String = "",
     val favoritePagesCount: Int = 2,

@@ -48,6 +48,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.call.ActiveCallUiState
@@ -80,12 +81,16 @@ internal fun VivoV25eIncomingCallPreview(
     interactive: Boolean = true,
     showLabel: Boolean = false,
     modifier: Modifier = Modifier,
+    viewportWidthDp: Dp = VIVO_VIEWPORT_W_DP,
+    viewportHeightDp: Dp = VIVO_VIEWPORT_H_DP,
 ) {
     VivoV25ePhoneShell(
         scale = scale,
         showLabel = showLabel,
         labelText = "معاينة الواردة • Vivo V25e (20:9)",
         modifier = modifier,
+        viewportWidthDp = viewportWidthDp,
+        viewportHeightDp = viewportHeightDp,
     ) {
         VivoIncomingCallViewport(settings = settings, interactive = interactive)
     }

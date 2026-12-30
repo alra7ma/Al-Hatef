@@ -31,9 +31,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -47,8 +49,9 @@ import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.example.data.model.AppSettings
-import com.example.ui.screens.settings.LiveContactsPreview
-import com.example.ui.screens.settings.LiveInCallPreview
+import com.example.ui.screens.settings.VIVO_BASE_SCREEN_W_DP
+import com.example.ui.screens.settings.VivoV25eContactsPreview
+import com.example.ui.screens.settings.VivoV25eIncomingCallPreview
 import com.example.ui.screens.settings.VivoV25eKeypadPreview
 import com.example.ui.theme.AlHatefTheme
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -279,6 +282,14 @@ private fun FloatingPhonePreview(
     onDragBy: (Float, Float) -> Unit,
     onClose: () -> Unit,
 ) {
+    val context = LocalContext.current
+    val dm = context.resources.displayMetrics
+    val realWidthDp: Dp = (dm.widthPixels / dm.density.coerceAtLeast(1f)).coerceIn(300f, 520f).dp
+    val realHeightDp: Dp = (dm.heightPixels / dm.density.coerceAtLeast(1f)).coerceIn(560f, 1100f).dp
+    // Scale proportionally to the real device screen so the floating replica shares its exact dimensions & aspect ratio.
+    val matchedBaseScale = (realWidthDp.value * 0.68f) / VIVO_BASE_SCREEN_W_DP.value
+    val effectiveScale = (matchedBaseScale * (scale / DEFAULT_PREVIEW_SCALE)).coerceIn(0.60f, 1.55f)
+
     // Only the realistic phone mockup + a single floating close (X) button.
     // Dragging and pinch-to-zoom work directly with fingers on the phone frame.
     Box(
@@ -294,9 +305,29 @@ private fun FloatingPhonePreview(
     ) {
         Box(modifier = Modifier.padding(top = 12.dp, end = 12.dp, start = 4.dp, bottom = 6.dp)) {
             when (mode) {
-                FloatingPreviewMode.KEYPAD -> VivoV25eKeypadPreview(settings = settings, scale = scale, interactive = true, showLabel = false)
-                FloatingPreviewMode.INCALL -> LiveInCallPreview(settings = settings, scale = scale, showLabel = false)
-                FloatingPreviewMode.CONTACTS -> LiveContactsPreview(settings = settings, scale = scale, showLabel = false)
+                FloatingPreviewMode.KEYPAD -> VivoV25eKeypadPreview(
+                    settings = settings,
+                    scale = effectiveScale,
+                    interactive = true,
+                    showLabel = false,
+                    viewportWidthDp = realWidthDp,
+                    viewportHeightDp = realHeightDp,
+                )
+                FloatingPreviewMode.INCALL -> VivoV25eIncomingCallPreview(
+                    settings = settings,
+                    scale = effectiveScale,
+                    interactive = true,
+                    showLabel = false,
+                    viewportWidthDp = realWidthDp,
+                    viewportHeightDp = realHeightDp,
+                )
+                FloatingPreviewMode.CONTACTS -> VivoV25eContactsPreview(
+                    settings = settings,
+                    scale = effectiveScale,
+                    showLabel = false,
+                    viewportWidthDp = realWidthDp,
+                    viewportHeightDp = realHeightDp,
+                )
             }
         }
         Surface(

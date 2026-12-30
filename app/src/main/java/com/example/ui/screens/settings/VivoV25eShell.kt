@@ -49,6 +49,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -74,11 +75,13 @@ internal const val VIVO_DEFAULT_IN_APP_SCALE = 0.78f
 internal fun ScaledVivoViewport(
     factor: Float,
     modifier: Modifier = Modifier,
+    viewportWidthDp: Dp = VIVO_VIEWPORT_W_DP,
+    viewportHeightDp: Dp = VIVO_VIEWPORT_H_DP,
     content: @Composable () -> Unit,
 ) {
     val density = LocalDensity.current
-    val rawW = with(density) { VIVO_VIEWPORT_W_DP.roundToPx() }
-    val rawH = with(density) { VIVO_VIEWPORT_H_DP.roundToPx() }
+    val rawW = with(density) { viewportWidthDp.roundToPx() }.coerceAtLeast(1)
+    val rawH = with(density) { viewportHeightDp.roundToPx() }.coerceAtLeast(1)
     val f = factor.coerceIn(0.25f, 1.35f)
     Layout(
         content = content,
@@ -100,6 +103,7 @@ internal fun ScaledVivoViewport(
 /**
  * Shared authentic Vivo V25e (9:20) hardware shell with frosted flat-edge chassis,
  * right-side volume/power buttons, earpiece slit, curved glass reflection, and waterdrop notch.
+ * Accepts optional real-device viewportWidthDp/viewportHeightDp so floating previews match the real screen.
  */
 @Composable
 internal fun VivoV25ePhoneShell(
@@ -107,12 +111,16 @@ internal fun VivoV25ePhoneShell(
     showLabel: Boolean,
     labelText: String,
     modifier: Modifier = Modifier,
+    viewportWidthDp: Dp = VIVO_VIEWPORT_W_DP,
+    viewportHeightDp: Dp = VIVO_VIEWPORT_H_DP,
     screenContent: @Composable () -> Unit,
 ) {
     val s = scale.coerceIn(VIVO_MIN_SCALE, VIVO_MAX_SCALE)
     val screenW = VIVO_BASE_SCREEN_W_DP * s
-    val viewportFactor = screenW.value / VIVO_VIEWPORT_W_DP.value
-    val screenH = VIVO_VIEWPORT_H_DP * viewportFactor
+    val safeViewportW = viewportWidthDp.value.coerceAtLeast(240f)
+    val safeViewportH = viewportHeightDp.value.coerceAtLeast(480f)
+    val viewportFactor = screenW.value / safeViewportW
+    val screenH = (safeViewportH * viewportFactor).dp
 
     val frameSide = VIVO_FRAME_SIDE_DP * s
     val frameTop = VIVO_FRAME_TOP_DP * s
@@ -239,7 +247,11 @@ internal fun VivoV25ePhoneShell(
                             )
                         },
                 ) {
-                    ScaledVivoViewport(factor = viewportFactor) {
+                    ScaledVivoViewport(
+                        factor = viewportFactor,
+                        viewportWidthDp = safeViewportW.dp,
+                        viewportHeightDp = safeViewportH.dp,
+                    ) {
                         screenContent()
                     }
                     VivoWaterdropNotch(

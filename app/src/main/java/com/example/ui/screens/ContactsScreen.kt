@@ -53,9 +53,11 @@ import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.CleaningServices
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Sms
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -140,6 +142,7 @@ fun ContactsScreen(
     onAddContact: (String, String, String, String, String, String, String, String, String, String, String?, Int) -> Unit,
     onExportVcf: () -> Unit,
     onOpenSettings: () -> Unit = {},
+    onOpenMyCard: () -> Unit = {},
 ) {
     var showAddSheet by remember { mutableStateOf(false) }
     var showArchived by remember { mutableStateOf(false) }
@@ -236,6 +239,65 @@ fun ContactsScreen(
                     border = null,
                     colors = chipColors,
                 )
+            }
+        }
+
+        if (settings.showMyCardInContacts && !showArchived && query.isBlank()) {
+            Card(
+                onClick = onOpenMyCard,
+                shape = AppCardShape,
+                border = appCardBorder(alpha = 0.55f),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.52f),
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 6.dp)
+                    .testTag("contacts_my_card"),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(44.dp),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Outlined.Person,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onPrimary,
+                                modifier = Modifier.size(22.dp),
+                            )
+                        }
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "بطاقتي",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        )
+                        val summary = settings.myCardName.ifBlank { "أضف معلوماتك الشخصية" }
+                        Text(
+                            text = if (settings.myCardPhone.isNotBlank() && settings.myCardName.isNotBlank()) "$summary • ${settings.myCardPhone}" else summary,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.82f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        contentDescription = "فتح بطاقتي",
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    )
+                }
             }
         }
 

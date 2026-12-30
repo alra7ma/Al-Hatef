@@ -451,8 +451,9 @@ private fun PreviewCallLogCard(
                                 ) {
                                     Icon(simIcon, contentDescription = null, tint = simColor, modifier = Modifier.size(10.dp))
                                     Text(
-                                        text = if (item.simSlot == 1) settings.sim1Label.take(6) else settings.sim2Label.take(6),
+                                        text = item.simSlot.toString(),
                                         fontSize = 9.sp,
+                                        fontWeight = FontWeight.Bold,
                                         color = simColor,
                                         maxLines = 1,
                                     )

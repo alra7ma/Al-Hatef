@@ -38,6 +38,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -372,3 +375,126 @@ fun LiveContactsPreview(
     }
 }
 
+@Composable
+internal fun VivoV25eContactsPreview(
+    settings: AppSettings,
+    scale: Float = 1f,
+    showLabel: Boolean = false,
+    viewportWidthDp: Dp = VIVO_VIEWPORT_W_DP,
+    viewportHeightDp: Dp = VIVO_VIEWPORT_H_DP,
+) {
+    val isDark = MaterialTheme.colorScheme.background.let { (it.red + it.green + it.blue) / 3f < 0.5f }
+    val corner = settings.cardCornerRadiusDp.coerceIn(10, 26).dp
+    val avatarSize = settings.avatarSizeDp.coerceIn(36, 52).dp
+    val rowPadV = (if (settings.compactDensity) settings.listRowPaddingDp - 3 else settings.listRowPaddingDp).coerceIn(6, 16).dp
+    val samples = listOf(
+        Triple("الرحمة للألوميتال - أحمد قطب", "01022360003", SalmonPrimary),
+        Triple("سارة محمود", "01122334455", Color(0xFF00897B)),
+        Triple("محمد حسن", "01255667788", Color(0xFF3949AB)),
+        Triple("يوسف علي", "01544332211", Color(0xFFFB8C00)),
+        Triple("فاطمة أحمد", "01099887766", Color(0xFF8E24AA)),
+    )
+    VivoV25ePhoneShell(
+        scale = scale,
+        showLabel = showLabel,
+        labelText = "معاينة الأسماء",
+        viewportWidthDp = viewportWidthDp,
+        viewportHeightDp = viewportHeightDp,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background),
+        ) {
+            VivoV25eStatusBar(isDark = isDark)
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = "جهات الاتصال",
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = MaterialTheme.colorScheme.onBackground,
+                )
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                    border = androidx.compose.foundation.BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
+                    modifier = Modifier.fillMaxWidth().height(42.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(Icons.Default.Search, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(19.dp))
+                    }
+                }
+                if (settings.showMyCardInContacts) {
+                    Surface(
+                        shape = RoundedCornerShape(corner),
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier.size(avatarSize).clip(CircleShape).background(MaterialTheme.colorScheme.primary),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(Icons.Default.Person, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(avatarSize * 0.55f))
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("بطاقتي", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                                Text(
+                                    settings.myCardName.ifBlank { "أضف معلوماتك الشخصية" },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+                    }
+                }
+                samples.forEach { (name, num, tint) ->
+                    Surface(
+                        shape = RoundedCornerShape(corner),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = rowPadV),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            if (settings.showAvatars) {
+                                Box(
+                                    modifier = Modifier.size(avatarSize).clip(CircleShape).background(tint.copy(alpha = 0.2f)),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(name.take(1), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = tint)
+                                }
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                if (settings.contactsShowNumber) {
+                                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                                        Text(num, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                                    }
+                                }
+                            }
+                            Icon(Icons.Default.Call, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                        }
+                    }
+                }
+            }
+            VivoV25eBottomNavBar(selectedTabIndex = 3, isDark = isDark)
+        }
+    }
+}

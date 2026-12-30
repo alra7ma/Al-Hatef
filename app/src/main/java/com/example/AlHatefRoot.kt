@@ -242,7 +242,6 @@ internal fun AlHatefRoot(
                 it.copy(onboardingDone = true, userProfileMode = profileId, elderlyMode = profileId == "simple", startTab = start)
             }
             viewModel.setTab(start)
-            if (requestPerms) { overlayPerm.armChainPrompt(); safeLaunchPerms() }
         }
         return
     }
@@ -332,7 +331,8 @@ internal fun AlHatefRoot(
                         transitionSpec = { fadeIn(tween(110)) togetherWith fadeOut(tween(80)) },
                         label = "main_content",
                     ) { (tab, dest) ->
-                        stateHolder.SaveableStateProvider(key = tab.name) {
+                        val stateKey = if (tab == AppTab.TOOLS) "${tab.name}_${dest.name}" else tab.name
+                        stateHolder.SaveableStateProvider(key = stateKey) {
                             when (tab) {
                                 AppTab.KEYPAD -> KeypadScreen(
                                     input = dialInput, matches = keypadMatches,
@@ -398,6 +398,7 @@ internal fun AlHatefRoot(
                                     },
                                     onExportVcf = { scope.launch { pendingExportContent = withContext(Dispatchers.IO) { viewModel.buildVcfExport() }; runCatching { createDocLauncher.launch("alhatef_contacts.vcf") }.onFailure { pendingExportContent = ""; viewModel.showMessage("لا يوجد تطبيق لحفظ الملفات") } } },
                                     onOpenSettings = { viewModel.setTab(AppTab.SETTINGS) },
+                                    onOpenMyCard = { viewModel.openTools(ToolsDestination.MY_CARD_QR) },
                                 )
                                 AppTab.FAVORITES -> FavoritesScreen(
                                     contacts = allContacts, callLogs = allCallLogs, speedDial = if (isDecoyMode) emptyList() else speedDial,

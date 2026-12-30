@@ -84,8 +84,8 @@ internal fun SmsInboxThreadsList(
                     if (showAvatars) ContactAvatar(title, matched?.photoUri, size = avatarDp)
                     Column(modifier = Modifier.weight(1f)) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            CopyableText(
-                                title,
+                            Text(
+                                text = title,
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = if (thread.unreadCount > 0) FontWeight.Bold else FontWeight.SemiBold,
                                 maxLines = 1,
@@ -98,8 +98,8 @@ internal fun SmsInboxThreadsList(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        CopyableText(
-                            if (thread.isOutgoingLast) "أنت: ${thread.lastBody}" else thread.lastBody,
+                        Text(
+                            text = if (thread.isOutgoingLast) "أنت: ${thread.lastBody}" else thread.lastBody,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 2,

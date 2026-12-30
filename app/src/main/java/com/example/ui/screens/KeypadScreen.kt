@@ -7,12 +7,15 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -256,26 +259,39 @@ fun KeypadScreen(
                 }
             } else if (input.isNotBlank()) {
                 // Quick Actions for Unsaved / Typed Number
+                @Suppress("UNUSED_EXPRESSION")
+                onAutoRedial
                 Column(
                     modifier = Modifier.fillMaxWidth().align(Alignment.Center),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        OutlinedButton(onClick = { showAddDialog = true }, modifier = Modifier.testTag("keypad_add_contact")) {
-                            Icon(Icons.Default.PersonAdd, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("حفظ الرقم")
-                        }
-                        OutlinedButton(onClick = { onWhatsApp(input) }, modifier = Modifier.testTag("keypad_whatsapp")) {
-                            WhatsAppBrandIcon(size = 18.dp, contentDescription = null)
-                            Spacer(Modifier.width(4.dp))
-                            Text("واتساب")
-                        }
-                        OutlinedButton(onClick = { onSms(input) }) {
-                            Icon(Icons.Outlined.Sms, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("رسالة")
+                    BoxWithConstraints(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
+                        val isCompact = maxWidth < 340.dp
+                        val labelStyle = if (isCompact) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelMedium
+                        val iconSz = if (isCompact) 16.dp else 18.dp
+                        val pad = PaddingValues(horizontal = if (isCompact) 6.dp else 10.dp, vertical = 8.dp)
+                        val actions = listOf<Triple<String, String?, () -> Unit>>(
+                            Triple("حفظ الرقم", "keypad_add_contact") { showAddDialog = true },
+                            Triple("واتساب", "keypad_whatsapp") { onWhatsApp(input) },
+                            Triple("رسالة", null) { onSms(input) },
+                        )
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (isCompact) 6.dp else 8.dp)) {
+                            actions.forEachIndexed { idx, (label, tag, action) ->
+                                OutlinedButton(
+                                    onClick = action,
+                                    contentPadding = pad,
+                                    modifier = Modifier.weight(1f).heightIn(min = 48.dp).let { if (tag != null) it.testTag(tag) else it },
+                                ) {
+                                    when (idx) {
+                                        0 -> Icon(Icons.Default.PersonAdd, contentDescription = null, modifier = Modifier.size(iconSz))
+                                        1 -> WhatsAppBrandIcon(size = iconSz, contentDescription = null)
+                                        else -> Icon(Icons.Outlined.Sms, contentDescription = null, modifier = Modifier.size(iconSz))
+                                    }
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(label, style = labelStyle, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
                         }
                     }
                     if (input.startsWith("+") || input.startsWith("00")) {
@@ -283,17 +299,6 @@ fun KeypadScreen(
                             Icon(Icons.Default.SwapHoriz, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(4.dp))
                             Text("تحويل بين + و 00")
-                        }
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TextButton(onClick = { onAppend(',') }) {
-                            Text("وقفة IVR (,)")
-                        }
-                        TextButton(onClick = { onAppend(';') }) {
-                            Text("انتظار تحويل (;)")
-                        }
-                        TextButton(onClick = { onAutoRedial(input, settings.defaultSim) }) {
-                            Text("إعادة مؤقتة")
                         }
                     }
                 }
