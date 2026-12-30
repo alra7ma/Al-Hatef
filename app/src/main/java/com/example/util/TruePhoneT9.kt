@@ -1,13 +1,15 @@
 package com.example.util
 
 /**
- * True Phone-style multi-token Arabic/English T9 matcher.
- * Supports:
- * 1. Exact contiguous matching (highest priority: name start -> word start -> substring).
- * 2. Cross-word & cross-field jumping (e.g. "868538688" matches "محمد أسامة الجمل",
- *    ". محمد الحلبي. ماما كير", and "8685977" matches "محمد عبد اللطيف" + "هيام").
- * 3. Mid-word continuation chunks of length >= 2 (e.g. "8685977" matches "محمد ... فرعوني").
- * 4. Returning exact character indices for UI highlighting in the original strings.
+ * Strict word-start Arabic/English T9 matcher across all contact fields.
+ * Rules:
+ * 1. Every segment MUST start at the beginning of a word (no mid-word starts).
+ * 2. Every segment BEFORE the last MUST match the entire word letter-for-letter.
+ * 3. Only the final segment may match a word prefix (still being typed).
+ * 4. Definite article "ال" is optional: words starting with "ال" (length > 2)
+ *    can match either with "ال" or starting immediately after "ال".
+ * 5. Words may come from ANY contact field in ANY order (including jumping
+ *    from field A to field B and back to field A), each word used at most once.
  */
 object TruePhoneT9 {
 
@@ -52,24 +54,63 @@ object TruePhoneT9 {
 
     private val EMPTY_INT_ARRAY = IntArray(0)
     private const val MAX_T9_QUERY_LEN = 24
-    private const val MAX_STREAM_LEN = 180
-    private const val NEG_INF = -1_000_000
+    private const val MAX_WORDS = 64
+    private const val MAX_DFS_NODES = 1500
+    private const val MAX_SOLUTIONS = 8
 
-    private class T9Stream(
+    private class WordToken(
+        val id: Int,
+        val fieldIndex: Int,
+        val orderInField: Int,
         val digits: CharArray,
         val altDigits: CharArray,
         val origIndices: IntArray,
-        val wordStart: BooleanArray,
-        val fieldIds: ByteArray,
-        val size: Int,
-        val bitmask: Int,
+        val startsWithAl: Boolean,
     ) {
-        fun matchesAt(ti: Int, qCh: Char): Boolean =
-            digits[ti] == qCh || altDigits[ti] == qCh
+        val length: Int get() = digits.size
+
+        fun matches(offset: Int, segStart: Int, segLen: Int, qDigits: String): Int {
+            // Returns altHits count (>= 0) if matched, or -1 if mismatch.
+            var altHits = 0
+            for (k in 0 until segLen) {
+                val q = qDigits[segStart + k]
+                val idx = offset + k
+                if (digits[idx] == q) continue
+                if (altDigits[idx] == q) {
+                    altHits++
+                } else {
+                    return -1
+                }
+            }
+            return altHits
+        }
     }
+
+    private class Candidate(
+        val token: WordToken,
+        val offset: Int,
+        val matchLen: Int,
+        val altHits: Int,
+    )
+
+    private class Solution(
+        val picks: List<Candidate>,
+        val score: Int,
+        val isContiguous: Boolean,
+    )
 
     private fun isTashkeelOrTatweel(ch: Char): Boolean =
         ch in '\u064B'..'\u065F' || ch == '\u0670' || ch == '\u0640'
+
+    private fun mapCharToDigitPair(ch: Char): Pair<Char, Char>? {
+        val digit = when (ch) {
+            in '٠'..'٩' -> ('0' + (ch - '٠'))
+            in '۰'..'۹' -> ('0' + (ch - '۰'))
+            else -> ArabicPhoneUtils.charToT9Digit(ch)
+        } ?: return null
+        val alt = if (ch == 'ة') '7' else '\u0000'
+        return digit to alt
+    }
 
     private fun queryMask(qDigits: String): Int {
         var mask = 0
@@ -80,59 +121,89 @@ object TruePhoneT9 {
         return mask
     }
 
-    private fun buildStream(primary: String, secondary: String = ""): T9Stream {
-        val totalCap = (primary.length + secondary.length).coerceAtMost(MAX_STREAM_LEN)
-        val digits = CharArray(totalCap)
-        val altDigits = CharArray(totalCap)
-        val origIndices = IntArray(totalCap)
-        val wordStart = BooleanArray(totalCap)
-        val fieldIds = ByteArray(totalCap)
-        var size = 0
-        var mask = 0
+    private fun tokenizeFields(
+        displayName: String,
+        secondaryFields: List<String>,
+        qDigits: String,
+        qMask: Int,
+    ): Pair<List<WordToken>, Int> {
+        val tokens = ArrayList<WordToken>(24)
+        var allMask = 0
+        val qChars = BooleanArray(10)
+        for (ch in qDigits) {
+            val d = ch - '0'
+            if (d in 0..9) qChars[d] = true
+        }
 
-        fun appendField(text: String, fieldId: Byte) {
-            var nextIsWordStart = true
-            for (i in text.indices) {
-                if (size >= totalCap) return
-                val ch = text[i]
-                if (isTashkeelOrTatweel(ch)) continue
-                val d = ArabicPhoneUtils.charToT9Digit(ch)
-                if (d == null) {
-                    nextIsWordStart = true
-                } else {
-                    digits[size] = d
-                    val alt = if (ch == 'ة') '7' else '\u0000'
-                    altDigits[size] = alt
-                    origIndices[size] = i
-                    wordStart[size] = nextIsWordStart
-                    fieldIds[size] = fieldId
-                    val dIdx = d - '0'
-                    if (dIdx in 0..9) mask = mask or (1 shl dIdx)
-                    if (alt == '7') mask = mask or (1 shl 7)
-                    nextIsWordStart = false
-                    size++
+        fun scanField(text: String, fieldIndex: Int) {
+            if (text.isBlank() || tokens.size >= MAX_WORDS) return
+            val len = text.length
+            var i = 0
+            var orderInField = 0
+            val dBuf = CharArray(48)
+            val aBuf = CharArray(48)
+            val iBuf = IntArray(48)
+            var rawFirst = '\u0000'
+            var rawSecond = '\u0000'
+
+            while (i < len && tokens.size < MAX_WORDS) {
+                // Skip separators
+                while (i < len && (isTashkeelOrTatweel(text[i]) || mapCharToDigitPair(text[i]) == null)) i++
+                if (i >= len) break
+                var wLen = 0
+                rawFirst = '\u0000'
+                rawSecond = '\u0000'
+                while (i < len) {
+                    val ch = text[i]
+                    if (isTashkeelOrTatweel(ch)) {
+                        i++
+                        continue
+                    }
+                    val pair = mapCharToDigitPair(ch) ?: break
+                    if (wLen == 0) rawFirst = ch
+                    else if (wLen == 1) rawSecond = ch
+                    if (wLen < dBuf.size) {
+                        dBuf[wLen] = pair.first
+                        aBuf[wLen] = pair.second
+                        iBuf[wLen] = i
+                        wLen++
+                    }
+                    i++
                 }
+                if (wLen == 0) continue
+
+                val hasAl = wLen > 2 && rawFirst == 'ا' && rawSecond == 'ل'
+                // Keep word only if at least one of its valid start characters appears in the query
+                val start0Ok = (dBuf[0] - '0').let { it in 0..9 && qChars[it] } || (aBuf[0] == '7' && qChars[7])
+                val start2Ok = hasAl && ((dBuf[2] - '0').let { it in 0..9 && qChars[it] } || (aBuf[2] == '7' && qChars[7]))
+                if (start0Ok || start2Ok) {
+                    val digits = dBuf.copyOf(wLen)
+                    val alts = aBuf.copyOf(wLen)
+                    val orig = iBuf.copyOf(wLen)
+                    for (k in 0 until wLen) {
+                        val dIdx = digits[k] - '0'
+                        if (dIdx in 0..9) allMask = allMask or (1 shl dIdx)
+                        if (alts[k] == '7') allMask = allMask or (1 shl 7)
+                    }
+                    tokens.add(WordToken(tokens.size, fieldIndex, orderInField, digits, alts, orig, hasAl))
+                }
+                orderInField++
             }
         }
 
-        appendField(primary, 0)
-        if (secondary.isNotEmpty() && size < totalCap) {
-            appendField(secondary, 1)
+        scanField(displayName, 0)
+        for (idx in secondaryFields.indices) {
+            if (tokens.size >= MAX_WORDS) break
+            scanField(secondaryFields[idx], idx + 1)
         }
-        return T9Stream(digits, altDigits, origIndices, wordStart, fieldIds, size, mask)
+        return tokens to allMask
     }
 
     fun matchSingle(text: String, rawQueryDigits: String): HighlightMatch {
         val qDigits = rawQueryDigits.take(MAX_T9_QUERY_LEN)
         if (text.isEmpty() || qDigits.isEmpty()) return HighlightMatch(false)
-        val stream = buildStream(text)
-        if (stream.size < qDigits.length) return HighlightMatch(false)
-        val qMask = queryMask(qDigits)
-        if ((stream.bitmask and qMask) != qMask) return HighlightMatch(false)
-        val positions = findBestPositions(stream, qDigits) ?: return HighlightMatch(false)
-        val indices = IntArray(positions.size) { stream.origIndices[positions[it]] }
-        val score = scorePositions(stream, positions, qDigits)
-        return HighlightMatch(true, indices, score)
+        val res = matchContactFields(text, emptyList(), qDigits)
+        return if (res.matched) HighlightMatch(true, res.nameIndices, res.score) else HighlightMatch(false)
     }
 
     fun matchContactFields(
@@ -143,207 +214,164 @@ object TruePhoneT9 {
         val qDigits = rawQueryDigits.take(MAX_T9_QUERY_LEN)
         if (qDigits.isEmpty()) return MultiFieldMatch(false)
         val qMask = queryMask(qDigits)
+        val (tokens, allMask) = tokenizeFields(displayName, secondaryFields, qDigits, qMask)
+        if (tokens.isEmpty() || (allMask and qMask) != qMask) return MultiFieldMatch(false)
 
-        // 1. Try matching strictly inside displayName first (cleanest & fastest!)
-        val nameStream = buildStream(displayName)
-        var best: MultiFieldMatch? = null
-        if (nameStream.size >= qDigits.length && (nameStream.bitmask and qMask) == qMask) {
-            findBestPositions(nameStream, qDigits)?.let { pos ->
-                val nameIdx = IntArray(pos.size) { nameStream.origIndices[pos[it]] }
-                val usedAlt = pos.indices.any { nameStream.digits[pos[it]] != qDigits[it] }
-                val contiguous = isContiguous(pos)
-                val score = scorePositions(nameStream, pos, qDigits) + 120
-                val nameMatch = MultiFieldMatch(
-                    matched = true,
-                    nameIndices = nameIdx,
-                    score = score,
-                    isContiguous = contiguous,
-                )
-                best = nameMatch
-                if (contiguous && !usedAlt) return nameMatch
-            }
-        }
-
-        // 2. Try cross-field match (displayName + each secondary field like org/job/notes/tag)
-        for (field in secondaryFields) {
-            if (field.isBlank()) continue
-            val combined = buildStream(displayName, field)
-            if (combined.size < qDigits.length || (combined.bitmask and qMask) != qMask) continue
-            val pos = findBestPositions(combined, qDigits) ?: continue
-            var nCount = 0
-            var sCount = 0
-            for (p in pos) {
-                if (combined.fieldIds[p].toInt() == 0) nCount++ else sCount++
-            }
-            val nIdx = IntArray(nCount)
-            val sIdx = IntArray(sCount)
-            var ni = 0
-            var si = 0
-            for (p in pos) {
-                if (combined.fieldIds[p].toInt() == 0) nIdx[ni++] = combined.origIndices[p]
-                else sIdx[si++] = combined.origIndices[p]
-            }
-            val score = scorePositions(combined, pos, qDigits) - (if (nCount == 0) 80 else 0)
-            if (best == null || score > best.score) {
-                best = MultiFieldMatch(
-                    matched = true,
-                    nameIndices = nIdx,
-                    secondaryIndices = if (sCount > 0) sIdx else EMPTY_INT_ARRAY,
-                    matchedSecondary = if (sCount > 0) field else "",
-                    score = score,
-                )
-            }
-        }
-        return best ?: MultiFieldMatch(false)
-    }
-
-    private fun findBestPositions(stream: T9Stream, qDigits: String): IntArray? {
         val qLen = qDigits.length
-        val tLen = stream.size
-        if (qLen == 0 || tLen < qLen) return null
+        val fullAt = Array(qLen) { ArrayList<Candidate>(2) }
+        val prefixAt = Array(qLen) { ArrayList<Candidate>(2) }
 
-        // Fast path: exact contiguous match (prefer index 0, then wordStart, then anywhere)
-        var bestStart = -1
-        var bestTier = 0
-        outer@ for (start in 0..(tLen - qLen)) {
-            for (k in 0 until qLen) {
-                if (!stream.matchesAt(start + k, qDigits[k])) continue@outer
-            }
-            val tier = when {
-                start == 0 && stream.fieldIds[0].toInt() == 0 -> 3
-                stream.wordStart[start] -> 2
-                else -> 1
-            }
-            if (tier > bestTier) {
-                bestTier = tier
-                bestStart = start
-                if (tier == 3) break
-            }
-        }
-        if (bestStart >= 0) {
-            return IntArray(qLen) { bestStart + it }
-        }
-
-        // True Phone multi-jump subsequence DP with parent pointers.
-        // State: matched up to query index qi ending at stream index ti.
-        // We compute best score for matching q[0..qi] using stream[ti] as the match for q[qi].
-        val dp = Array(qLen) { IntArray(tLen) { NEG_INF } }
-        val prev = Array(qLen) { IntArray(tLen) { -1 } }
-        val q0 = qDigits[0]
-        for (ti in 0 until tLen) {
-            if (stream.matchesAt(ti, q0)) {
-                dp[0][ti] = when {
-                    ti == 0 && stream.fieldIds[0].toInt() == 0 -> 140
-                    stream.wordStart[ti] -> 100
-                    else -> 20
-                }
-            }
-        }
-        for (qi in 1 until qLen) {
-            val qCh = qDigits[qi]
-            // Track best non-adjacent prefix ending strictly before ti - 1 (allow jumping over words/letters)
-            var bestPrevScore = NEG_INF
-            var bestPrevTi = -1
-            for (ti in 0 until tLen) {
-                if (ti >= 2) {
-                    val cand = dp[qi - 1][ti - 2]
-                    if (cand > bestPrevScore) {
-                        bestPrevScore = cand
-                        bestPrevTi = ti - 2
+        for (tok in tokens) {
+            val offsets = if (tok.startsWithAl) intArrayOf(0, 2) else intArrayOf(0)
+            for (offset in offsets) {
+                val availLen = tok.length - offset
+                if (availLen <= 0) continue
+                for (pos in 0 until qLen) {
+                    val remaining = qLen - pos
+                    // Exact full-word match (only useful if strictly ending before qLen, or at qLen as exact prefix)
+                    if (availLen < remaining) {
+                        val altHits = tok.matches(offset, pos, availLen, qDigits)
+                        if (altHits >= 0) {
+                            fullAt[pos].add(Candidate(tok, offset, availLen, altHits))
+                        }
+                    } else {
+                        // Prefix (or exact full word when availLen == remaining) reaching the end of the query
+                        val altHits = tok.matches(offset, pos, remaining, qDigits)
+                        if (altHits >= 0) {
+                            prefixAt[pos].add(Candidate(tok, offset, remaining, altHits))
+                        }
                     }
                 }
-                if (!stream.matchesAt(ti, qCh)) continue
-                var best = NEG_INF
-                var parent = -1
-
-                // Option 1: continue contiguous chunk from ti - 1
-                if (ti >= 1 && dp[qi - 1][ti - 1] > NEG_INF) {
-                    val contScore = dp[qi - 1][ti - 1] + 130
-                    if (contScore > best) {
-                        best = contScore
-                        parent = ti - 1
-                    }
-                }
-                // Option 2: jump forward from any earlier position (True Phone word/subsequence jump)
-                if (bestPrevScore > NEG_INF) {
-                    val isWs = stream.wordStart[ti]
-                    val jumpBase = if (isWs) 75 else 15
-                    val gapPenalty = (ti - bestPrevTi).coerceAtMost(24)
-                    val jumpScore = bestPrevScore + jumpBase - gapPenalty
-                    if (jumpScore > best) {
-                        best = jumpScore
-                        parent = bestPrevTi
-                    }
-                }
-                dp[qi][ti] = best
-                prev[qi][ti] = parent
             }
         }
 
-        // Pick best terminal state whose reconstructed path passes quality guard
-        val candidates = ArrayList<Pair<Int, Int>>(8)
-        for (ti in (qLen - 1) until tLen) {
-            val sc = dp[qLen - 1][ti]
-            if (sc > NEG_INF) candidates.add(ti to sc)
+        // Order candidates deterministically so best matches are discovered first
+        val candComparator = compareBy<Candidate>(
+            { if (it.token.fieldIndex == 0) 0 else 1 },
+            { it.altHits },
+            { it.offset },
+            { if (it.offset + it.matchLen == it.token.length) 0 else 1 },
+            { it.token.fieldIndex },
+            { it.token.orderInField },
+        )
+        for (pos in 0 until qLen) {
+            if (fullAt[pos].size > 1) fullAt[pos].sortWith(candComparator)
+            if (prefixAt[pos].size > 1) prefixAt[pos].sortWith(candComparator)
         }
-        if (candidates.isEmpty()) return null
-        candidates.sortByDescending { it.second }
 
-        for ((endTi, _) in candidates) {
-            val path = IntArray(qLen)
-            var cur = endTi
-            for (qi in qLen - 1 downTo 0) {
-                path[qi] = cur
-                cur = prev[qi][cur]
+        val currentPicks = ArrayList<Candidate>(8)
+        var best: Solution? = null
+        var nodesVisited = 0
+        var solutionsFound = 0
+
+        fun evaluateAndRecord(picks: List<Candidate>) {
+            solutionsFound++
+            val allInName = picks.all { it.token.fieldIndex == 0 }
+            val nameCount = picks.count { it.token.fieldIndex == 0 }
+            val altHits = picks.sumOf { it.altHits }
+            val strippedCount = picks.count { it.offset > 0 }
+            val sameField = picks.all { it.token.fieldIndex == picks[0].token.fieldIndex }
+            val adjacentInOrder = sameField && picks.zipWithNext().all { (a, b) ->
+                b.token.orderInField == a.token.orderInField + 1
             }
-            if (passesQualityGuard(stream, path)) return path
-        }
-        return null
-    }
+            val exactAllWords = picks.all { it.offset + it.matchLen == it.token.length }
+            val isContiguous = allInName && (picks.size == 1 || adjacentInOrder)
+            val startsAtFirstNameWord = picks[0].token.fieldIndex == 0 && picks[0].token.orderInField == 0
 
-    private fun passesQualityGuard(stream: T9Stream, path: IntArray): Boolean {
-        if (path.isEmpty()) return false
-        var chunkLen = 1
-        var maxChunkLen = 1
-        var allChunksStartAtWord = stream.wordStart[path[0]]
-        for (i in 1 until path.size) {
-            if (path[i] == path[i - 1] + 1) {
-                chunkLen++
-                if (chunkLen > maxChunkLen) maxChunkLen = chunkLen
-            } else {
-                if (!stream.wordStart[path[i]]) allChunksStartAtWord = false
-                chunkLen = 1
+            var score = 600
+            if (startsAtFirstNameWord) score += 180
+            else if (allInName) score += 110
+            else if (nameCount > 0) score += 45
+            if (isContiguous) score += 220
+            else if (sameField && adjacentInOrder) score += 120
+            if (exactAllWords) score += 35
+            score -= (picks.size - 1) * 20
+            score -= altHits * 140
+            score -= strippedCount * 10
+            score += qLen * 10
+
+            val currentBest = best
+            if (currentBest == null || score > currentBest.score) {
+                best = Solution(picks.toList(), score, isContiguous)
             }
         }
-        // Accept if:
-        // - Every chunk starts at a word start (covers initials & word-prefix jumps like "محمد الحلبي ماما")
-        // - OR at least one contiguous chunk has length >= 2 (covers "محمد ... فرعوني", "محمد عبد اللطيف هيام", etc.)
-        return allChunksStartAtWord || maxChunkLen >= 2
+
+        fun dfs(pos: Int, usedMask: Long) {
+            if (nodesVisited >= MAX_DFS_NODES || solutionsFound >= MAX_SOLUTIONS) return
+            nodesVisited++
+
+            // Final segment: match a prefix (or exact word) reaching end of query
+            for (cand in prefixAt[pos]) {
+                val bit = 1L shl cand.token.id
+                if ((usedMask and bit) != 0L) continue
+                currentPicks.add(cand)
+                evaluateAndRecord(currentPicks)
+                currentPicks.removeAt(currentPicks.lastIndex)
+                break // prefixAt[pos] is already sorted best-first for the terminal word
+            }
+
+            if (solutionsFound >= MAX_SOLUTIONS) return
+
+            // Non-final segment: MUST complete a whole word before advancing
+            for (cand in fullAt[pos]) {
+                val bit = 1L shl cand.token.id
+                if ((usedMask and bit) != 0L) continue
+                currentPicks.add(cand)
+                dfs(pos + cand.matchLen, usedMask or bit)
+                currentPicks.removeAt(currentPicks.lastIndex)
+                if (nodesVisited >= MAX_DFS_NODES || solutionsFound >= MAX_SOLUTIONS) return
+            }
+        }
+
+        dfs(0, 0L)
+        val winner = best ?: return MultiFieldMatch(false)
+        return buildMultiFieldResult(winner, secondaryFields)
     }
 
-    private fun isContiguous(path: IntArray): Boolean {
-        for (i in 1 until path.size) {
-            if (path[i] != path[i - 1] + 1) return false
-        }
-        return true
-    }
+    private fun buildMultiFieldResult(sol: Solution, secondaryFields: List<String>): MultiFieldMatch {
+        val nameIdxList = ArrayList<Int>(16)
+        val secByField = LinkedHashMap<Int, ArrayList<Int>>()
 
-    private fun scorePositions(stream: T9Stream, path: IntArray, qDigits: String): Int {
-        var contiguousRuns = 1
-        var wordStartHits = if (stream.wordStart[path[0]]) 1 else 0
-        var altHits = if (stream.digits[path[0]] != qDigits[0]) 1 else 0
-        for (i in 1 until path.size) {
-            if (stream.digits[path[i]] != qDigits[i]) altHits++
-            if (path[i] == path[i - 1] + 1) continue
-            contiguousRuns++
-            if (stream.wordStart[path[i]]) wordStartHits++
+        for (cand in sol.picks) {
+            val tok = cand.token
+            val target = if (tok.fieldIndex == 0) nameIdxList else secByField.getOrPut(tok.fieldIndex - 1) { ArrayList() }
+            for (k in 0 until cand.matchLen) {
+                target.add(tok.origIndices[cand.offset + k])
+            }
         }
-        val startBonus = when {
-            path[0] == 0 && stream.fieldIds[0].toInt() == 0 -> 180
-            stream.wordStart[path[0]] -> 110
-            else -> 40
+
+        nameIdxList.sort()
+        val nameIndices = nameIdxList.toIntArray()
+
+        if (secByField.isEmpty()) {
+            return MultiFieldMatch(
+                matched = true,
+                nameIndices = nameIndices,
+                score = sol.score,
+                isContiguous = sol.isContiguous,
+            )
         }
-        val contiguousBonus = if (contiguousRuns == 1) 220 else (120 - contiguousRuns * 30).coerceAtLeast(0)
-        return 600 + startBonus + contiguousBonus + wordStartHits * 25 + qDigits.length * 10 - altHits * 150
+
+        val sep = " • "
+        val sb = StringBuilder()
+        val secIdxList = ArrayList<Int>(16)
+        val orderedFieldKeys = secByField.keys.sorted()
+        for ((idx, fieldKey) in orderedFieldKeys.withIndex()) {
+            if (idx > 0) sb.append(sep)
+            val baseOffset = sb.length
+            sb.append(secondaryFields[fieldKey])
+            val list = secByField[fieldKey] ?: continue
+            list.sort()
+            for (origIdx in list) secIdxList.add(baseOffset + origIdx)
+        }
+
+        return MultiFieldMatch(
+            matched = true,
+            nameIndices = nameIndices,
+            secondaryIndices = secIdxList.toIntArray(),
+            matchedSecondary = sb.toString(),
+            score = sol.score,
+            isContiguous = sol.isContiguous,
+        )
     }
 }

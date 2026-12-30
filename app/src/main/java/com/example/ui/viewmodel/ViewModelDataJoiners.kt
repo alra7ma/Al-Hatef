@@ -149,8 +149,16 @@ internal fun matchKeypadItems(
         val secondaryFields = buildList {
             if (c.organization.isNotBlank()) add(c.organization)
             if (c.jobTitle.isNotBlank()) add(c.jobTitle)
-            if (c.customTag.isNotBlank()) add(c.customTag)
             if (c.notes.isNotBlank()) add(c.notes)
+            if (c.email.isNotBlank()) add(c.email)
+            if (c.address.isNotBlank()) add(c.address)
+            if (c.customTag.isNotBlank()) add(c.customTag)
+            for (n in c.numbers) {
+                if (n.typeLabel.isNotBlank() && !contains(n.typeLabel)) add(n.typeLabel)
+            }
+            if (c.birthday.isNotBlank()) add(c.birthday)
+            if (c.accountName.isNotBlank()) add(c.accountName)
+            if (c.dealValue.isNotBlank()) add(c.dealValue)
         }
         val defaultHint = c.organization.ifBlank { c.customTag }
 

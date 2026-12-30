@@ -2,6 +2,7 @@ package com.example
 
 import androidx.compose.ui.graphics.Color
 import com.example.data.model.ContactEntry
+import com.example.data.model.PhoneNumberItem
 import com.example.ui.screens.buildHighlightedNumber
 import com.example.ui.screens.buildHighlightedText
 import com.example.ui.screens.snippetAroundMatch
@@ -20,19 +21,35 @@ class AlHatefTruePhoneT9Test {
         name: String,
         number: String = "010000000$id",
         org: String = "",
+        jobTitle: String = "",
+        email: String = "",
+        address: String = "",
         notes: String = "",
+        tag: String = "",
+        birthday: String = "",
+        accountName: String = "",
+        dealValue: String = "",
+        numbers: List<PhoneNumberItem> = emptyList(),
         starred: Boolean = false,
     ) = ContactEntry(
         id = id,
         displayName = name,
         primaryNumber = number,
+        numbers = numbers,
         organization = org,
+        jobTitle = jobTitle,
+        email = email,
+        address = address,
         notes = notes,
+        customTag = tag,
+        birthday = birthday,
+        accountName = accountName,
+        dealValue = dealValue,
         isStarred = starred,
     )
 
     @Test
-    fun `hamza on waw and ya map to key 3 like True Phone`() {
+    fun `hamza on waw and ya map to key 3`() {
         assertEquals('3', ArabicPhoneUtils.charToT9Digit('ؤ'))
         assertEquals('3', ArabicPhoneUtils.charToT9Digit('ئ'))
         assertEquals('3', ArabicPhoneUtils.charToT9Digit('أ'))
@@ -42,63 +59,89 @@ class AlHatefTruePhoneT9Test {
     }
 
     @Test
-    fun `query 868538688 matches all True Phone screenshot examples`() {
-        val names = listOf(
-            "محمد أسامة الجمل",
-            ". محمد الحلبي. ماما كير",
-            ". محمد الحوفي .. المتحدة للحاجة الساقعة",
-            "والدة محمد أسامة الجمل",
-        )
-        for (name in names) {
-            val match = TruePhoneT9.matchSingle(name, "868538688")
-            assertTrue("Expected 868538688 to match '$name'", match.matched)
-            assertEquals("Expected 9 highlighted indices for '$name'", 9, match.indices.size)
-            assertTrue(
-                "Indices must be strictly increasing for '$name'",
-                match.indices.toList().zipWithNext().all { (a, b) -> a < b },
-            )
-        }
+    fun `word start only rejects mid-word matches and incomplete earlier words`() {
+        // "محمد" = 8685, "حسن" = 647
+        // Mid-word "حمد" (685) inside "محمد" must NOT match
+        assertFalse(TruePhoneT9.matchSingle("محمد حسن", "685").matched)
+        // Incomplete first word "محم" (868) followed by "حسن" (647) must NOT match
+        assertFalse(TruePhoneT9.matchSingle("محمد حسن", "868647").matched)
+        // Incomplete first word "مح" (86) followed by "أحمد" (3685) must NOT match
+        assertFalse(TruePhoneT9.matchSingle("محمد أحمد", "863685").matched)
+        // Complete first word "محمد" (8685) followed by prefix of second word "حس" (64) MUST match
+        val ok = TruePhoneT9.matchSingle("محمد حسن", "868564")
+        assertTrue(ok.matched)
+        assertEquals(6, ok.indices.size)
+        // Same word cannot be used twice
+        assertFalse(TruePhoneT9.matchSingle("محمد", "86858685").matched)
     }
 
     @Test
-    fun `query 8685977 matches single field and cross field True Phone examples`() {
-        val latif = TruePhoneT9.matchContactFields(
-            displayName = ". محمد عبد اللطيف عمارة 27",
-            secondaryFields = listOf("هيام عبد الفضيل"),
-            rawQueryDigits = "8685977",
-        )
-        assertTrue("Expected cross-field match for محمد عبد اللطيف + هيام", latif.matched)
-        assertTrue(latif.nameIndices.isNotEmpty())
-        assertTrue(latif.secondaryIndices.isNotEmpty())
-        assertEquals("هيام عبد الفضيل", latif.matchedSecondary)
+    fun `definite article AL is optional when starting a word`() {
+        // "الجمل" = 38688 (with ال) or 688 (without ال)
+        // "محمد" = 8685
+        val withAl = TruePhoneT9.matchSingle("محمد الجمل", "868538688")
+        assertTrue(withAl.matched)
+        assertEquals(9, withAl.indices.size)
 
-        val nasser = TruePhoneT9.matchContactFields(
-            displayName = ". محمد عبد الناصر المحامي",
-            secondaryFields = listOf("تبع محمد عبد الوهاب - من أبو بكر هنخلي"),
-            rawQueryDigits = "8685977",
-        )
-        assertTrue("Expected match for محمد عبد الناصر + notes", nasser.matched)
-        assertTrue(nasser.nameIndices.isNotEmpty())
-        assertEquals(7, nasser.nameIndices.size + nasser.secondaryIndices.size)
+        val withoutAl = TruePhoneT9.matchSingle("محمد الجمل", "8685688")
+        assertTrue(withoutAl.matched)
+        assertEquals(7, withoutAl.indices.size)
 
-        val directNames = listOf(
-            "الأسطى محمد غنيم",
-            "محمد سعيد. حجر فرعوني",
-            "محمد عبده غنيمي",
-        )
-        for (name in directNames) {
-            val match = TruePhoneT9.matchContactFields(name, emptyList(), "8685977")
-            assertTrue("Expected 8685977 to match '$name'", match.matched)
-            assertEquals(7, match.nameIndices.size)
-        }
+        val withoutAlPrefix = TruePhoneT9.matchSingle("محمد الجمل", "68")
+        assertTrue(withoutAlPrefix.matched)
+        assertEquals(listOf(7, 8), withoutAlPrefix.indices.toList())
     }
 
     @Test
-    fun `unrelated gibberish does not match`() {
-        val res = TruePhoneT9.matchSingle("كريم يوسف حسن", "99999")
-        assertFalse(res.matched)
-        val cross = TruePhoneT9.matchContactFields("أحمد علي", listOf("شركة النور"), "292929")
-        assertFalse(cross.matched)
+    fun `cross field any order allows jumping between fields and back`() {
+        // Name: "محمد علي" -> "محمد"=8685, "علي"=987
+        // Org: "الرحمة" -> "رحمة"=5682 (without ال)
+        // Jump: Name("محمد"=8685) -> Org("رحمة"=5682) -> back to Name("علي"=987)
+        val res = TruePhoneT9.matchContactFields(
+            displayName = "محمد علي",
+            secondaryFields = listOf("الرحمة"),
+            rawQueryDigits = "86855682987",
+        )
+        assertTrue(res.matched)
+        assertEquals(7, res.nameIndices.size) // محمد (4) + علي (3)
+        assertEquals(4, res.secondaryIndices.size) // رحمة (4)
+        assertEquals("الرحمة", res.matchedSecondary)
+
+        // Reverse order: Org first then Name
+        val rev = TruePhoneT9.matchContactFields(
+            displayName = "محمد علي",
+            secondaryFields = listOf("الرحمة"),
+            rawQueryDigits = "56828685",
+        )
+        assertTrue(rev.matched)
+        assertEquals(4, rev.nameIndices.size)
+        assertEquals(4, rev.secondaryIndices.size)
+    }
+
+    @Test
+    fun `matchKeypadItems searches email, address, tag, jobTitle, birthday, accountName, dealValue and number labels`() {
+        // "ahmed" = 24633, "gmail" = 46245, "cairo" = 22476
+        val cEmail = contact(1, "سالم", email = "ahmed@gmail.com")
+        // "مهندس" = 87754, "مدني" = 8577
+        val cJob = contact(2, "طارق", jobTitle = "مهندس مدني")
+        // "القاهرة" without ال = "قاهرة" = 83752
+        val cAddr = contact(3, "كريم", address = "القاهرة الجديدة")
+        // "عائلة" = 93382
+        val cTag = contact(4, "يوسف", tag = "عائلة")
+        // label "منزل" = 8758
+        val cLabel = contact(5, "ناصر", numbers = listOf(PhoneNumberItem("01234567890", "منزل")))
+        val cBday = contact(6, "هشام", birthday = "1995-07-12")
+        val cAcct = contact(7, "عمر", accountName = "work@company.com")
+        val cDeal = contact(8, "زياد", dealValue = "45000")
+
+        assertTrue(matchKeypadItems("2463346245", listOf(cEmail)).any { it.contact.id == 1L })
+        assertTrue(matchKeypadItems("8775485", listOf(cJob)).any { it.contact.id == 2L })
+        assertTrue(matchKeypadItems("83752", listOf(cAddr)).any { it.contact.id == 3L })
+        assertTrue(matchKeypadItems("93382", listOf(cTag)).any { it.contact.id == 4L })
+        assertTrue(matchKeypadItems("8758", listOf(cLabel)).any { it.contact.id == 5L })
+        assertTrue(matchKeypadItems("1995", listOf(cBday)).any { it.contact.id == 6L })
+        assertTrue(matchKeypadItems("26672", listOf(cAcct)).any { it.contact.id == 7L })
+        assertTrue(matchKeypadItems("45000", listOf(cDeal)).any { it.contact.id == 8L })
     }
 
     @Test
@@ -140,8 +183,14 @@ class AlHatefTruePhoneT9Test {
     }
 
     @Test
-    fun `ta marbuta matches both key 2 and key 7 in True Phone T9`() {
+    fun `ta marbuta matches both key 2 and key 7`() {
         assertTrue(TruePhoneT9.matchSingle("فاطمة", "83982").matched)
         assertTrue(TruePhoneT9.matchSingle("فاطمة", "83987").matched)
+    }
+
+    @Test
+    fun `unrelated gibberish does not match`() {
+        assertFalse(TruePhoneT9.matchSingle("كريم يوسف حسن", "99999").matched)
+        assertFalse(TruePhoneT9.matchContactFields("أحمد علي", listOf("شركة النور"), "292929").matched)
     }
 }
