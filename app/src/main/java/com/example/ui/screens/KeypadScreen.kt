@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.outlined.NotificationsOff
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Sms
 import androidx.compose.material.icons.outlined.Tag
 import androidx.compose.material3.AlertDialog
@@ -105,6 +106,7 @@ fun KeypadScreen(
     onDismissClipboard: () -> Unit,
     onCopy: (String) -> Unit,
     onOpenUssd: () -> Unit,
+    onOpenSettings: () -> Unit = {},
 ) {
     val context = LocalContext.current
     var showAddDialog by remember { mutableStateOf(false) }
@@ -139,15 +141,22 @@ fun KeypadScreen(
             .padding(horizontal = 14.dp, vertical = 6.dp),
         horizontalAlignment = horizontalAlign,
     ) {
-        // Compact top bar (USSD shortcut only — no greeting or T9 hint text)
-        if (input.isEmpty() && settings.keypadShowUssdButton) {
+        // Compact top bar (USSD shortcut on right, Settings on top-left in RTL)
+        if (input.isEmpty()) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-                horizontalArrangement = Arrangement.End,
+                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                IconButton(onClick = onOpenUssd, modifier = Modifier.testTag("open_ussd_button")) {
-                    Icon(Icons.Outlined.Tag, contentDescription = "رموز USSD", tint = MaterialTheme.colorScheme.primary)
+                if (settings.keypadShowUssdButton) {
+                    IconButton(onClick = onOpenUssd, modifier = Modifier.testTag("open_ussd_button")) {
+                        Icon(Icons.Outlined.Tag, contentDescription = "رموز USSD", tint = MaterialTheme.colorScheme.primary)
+                    }
+                } else {
+                    Spacer(Modifier.size(48.dp))
+                }
+                IconButton(onClick = onOpenSettings, modifier = Modifier.testTag("keypad_open_settings")) {
+                    Icon(Icons.Outlined.Settings, contentDescription = "الإعدادات", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }

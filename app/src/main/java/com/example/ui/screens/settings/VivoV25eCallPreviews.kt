@@ -253,7 +253,7 @@ private fun VivoOutgoingCallViewport(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = bottomPad),
+                    .padding(start = 14.dp, end = 14.dp, top = 8.dp, bottom = bottomPad.coerceAtMost(10.dp)),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.SpaceBetween,
             ) {
@@ -262,6 +262,7 @@ private fun VivoOutgoingCallViewport(
                     settings = settings,
                     showPulse = !isConnected && settings.incomingCallAnimation,
                     timerText = timerText,
+                    compact = true,
                     onStatusClick = if (interactive) {
                         {
                             isConnected = !isConnected
@@ -311,6 +312,7 @@ private fun VivoOutgoingCallViewport(
                     onToggleSpeakerPreview = { if (interactive) isSpeaker = !isSpeaker },
                     onToggleHoldPreview = { if (interactive) isHeld = !isHeld },
                     showPreviewExitHint = false,
+                    compactPreview = true,
                     onEnd = {
                         if (interactive) {
                             isConnected = false
@@ -335,6 +337,7 @@ private fun VivoCallHeader(
     settings: AppSettings,
     showPulse: Boolean,
     timerText: String?,
+    compact: Boolean = false,
     onStatusClick: (() -> Unit)?,
 ) {
     val photoScale = when (settings.inCallPhotoSize) {
@@ -342,11 +345,14 @@ private fun VivoCallHeader(
         "XLARGE" -> 1.48f
         else -> 1f
     }
-    val avatarSizeVal = (settings.inCallAvatarSizeDp.coerceIn(72, 160) * photoScale).coerceAtMost(156f)
+    val maxAvatar = if (compact) 96f else 156f
+    val avatarSizeVal = (settings.inCallAvatarSizeDp.coerceIn(72, 160) * photoScale).coerceAtMost(maxAvatar)
     val avatarSizeDp = avatarSizeVal.dp
-    val pulseSizeDp = (avatarSizeVal + 20f).dp
-    val nameSp = settings.inCallNameSizeSp.coerceIn(20, 44).sp
-    val numSp = settings.inCallNumberSizeSp.coerceIn(13, 26).sp
+    val pulseSizeDp = (avatarSizeVal + if (compact) 14f else 20f).dp
+    val rawNameSp = settings.inCallNameSizeSp.coerceIn(20, 44)
+    val nameSp = (if (compact) rawNameSp.coerceAtMost(26) else rawNameSp).sp
+    val rawNumSp = settings.inCallNumberSizeSp.coerceIn(13, 26)
+    val numSp = (if (compact) rawNumSp.coerceAtMost(15) else rawNumSp).sp
     val country = remember { ArabicPhoneUtils.detectCountry(SAMPLE_CALLER_NUMBER) }
 
     val pulseScale = if (showPulse) {
@@ -374,7 +380,7 @@ private fun VivoCallHeader(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
             )
         }
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(if (compact) 10.dp else 18.dp))
         if (!settings.inCallHideAvatarOverPhoto) {
             Box(contentAlignment = Alignment.Center) {
                 if (showPulse) {
@@ -401,7 +407,7 @@ private fun VivoCallHeader(
                     )
                 }
             }
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(if (compact) 8.dp else 14.dp))
         }
         Text(
             text = SAMPLE_CALLER_NAME,
@@ -412,7 +418,7 @@ private fun VivoCallHeader(
             overflow = TextOverflow.Ellipsis,
         )
         if (settings.inCallShowNumberUnderName) {
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(if (compact) 3.dp else 6.dp))
             val countrySuffix = if (settings.inCallShowCountryBadge) country?.let { " • ${it.flag} ${it.nameAr}" }.orEmpty() else ""
             Text(
                 text = ArabicPhoneUtils.formatLtr(SAMPLE_CALLER_NUMBER) + countrySuffix,
@@ -423,11 +429,11 @@ private fun VivoCallHeader(
             )
         }
         if (timerText != null) {
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(if (compact) 4.dp else 8.dp))
             Text(
                 text = timerText,
                 color = Color(0xFFFFC2B0),
-                style = MaterialTheme.typography.headlineMedium.copy(fontFeatureSettings = "tnum"),
+                style = (if (compact) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineMedium).copy(fontFeatureSettings = "tnum"),
             )
         }
     }

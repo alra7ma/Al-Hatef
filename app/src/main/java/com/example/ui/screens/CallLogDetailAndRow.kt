@@ -2,6 +2,7 @@ package com.example.ui.screens
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,7 +27,9 @@ import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.AccessAlarm
 import androidx.compose.material.icons.outlined.Block
+import androidx.compose.material.icons.outlined.Call
 import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Sms
 import androidx.compose.material.icons.outlined.StarOutline
@@ -299,106 +302,105 @@ internal fun SwipeableCallLogRow(
             }
         },
         content = {
-            val cardCorner = settings.cardCornerRadiusDp.coerceIn(8, 28).dp
-            val rowVert = if (settings.compactDensity) (settings.listRowPaddingDp - 3).coerceAtLeast(5).dp else settings.listRowPaddingDp.coerceIn(6, 22).dp
-            val avatarDp = settings.avatarSizeDp.coerceIn(32, 64).dp
+            val rowVert = if (settings.compactDensity) (settings.listRowPaddingDp - 2).coerceAtLeast(6).dp else settings.listRowPaddingDp.coerceIn(9, 18).dp
+            val avatarDp = settings.avatarSizeDp.coerceIn(36, 58).dp
             val rawName = log.cachedName?.let { if (settings.recentsLastNameFirst) com.example.data.model.formatLastNameFirst(it) else it }
             val carrierHint = remember(log.number, settings.recentsShowCarrierName) {
                 if (settings.recentsShowCarrierName) ArabicPhoneUtils.detectCarrierHint(log.number) else ""
             }
             val countSuffix = if (settings.recentsShowCallCount && log.count > 1) " (${log.count})" else ""
-            Card(
-                onClick = onClick,
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(cardCorner),
-                border = appCardBorder(alpha = 0.35f),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+            val metaLabel = if (settings.recentsShowTimeForOlder) {
+                ArabicPhoneUtils.formatDayHeader(log.timestamp)
+            } else {
+                ArabicPhoneUtils.formatRelativeTime(log.timestamp)
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.background)
+                    .clickable(onClick = onClick)
+                    .padding(horizontal = 4.dp, vertical = rowVert),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = rowVert),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                if (settings.showAvatars) {
+                    ContactAvatar(
+                        name = log.cachedName ?: log.number,
+                        photoUri = log.photoUri,
+                        size = avatarDp,
+                        isStarred = log.isStarred,
+                        softPastel = true,
+                    )
+                }
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
-                    if (settings.showAvatars) {
-                        ContactAvatar(log.cachedName ?: log.number, photoUri = log.photoUri, size = avatarDp, isStarred = log.isStarred)
-                    }
-                    Column(modifier = Modifier.weight(1f)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            if (log.isPinned) {
-                                Icon(Icons.Default.PushPin, contentDescription = "مثبت", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(14.dp))
-                            }
-                            CopyableText(
-                                text = (rawName ?: log.number) + countSuffix,
-                                style = MaterialTheme.typography.titleSmall.copy(
-                                    fontWeight = if (settings.recentsLighterNames) FontWeight.Normal else FontWeight.SemiBold
-                                ),
-                                color = if (log.direction == CallDirection.MISSED) CallMissedRed else MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        if (log.isPinned) {
+                            Icon(Icons.Default.PushPin, contentDescription = "مثبت", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(13.dp))
                         }
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            val (dirIcon, dirTint) = when (log.direction) {
-                                CallDirection.INCOMING -> Icons.AutoMirrored.Filled.CallReceived to CallIncomingGreen
-                                CallDirection.OUTGOING -> Icons.AutoMirrored.Filled.CallMade to CallOutgoingBlue
-                                CallDirection.MISSED -> Icons.AutoMirrored.Filled.CallMissed to CallMissedRed
-                                CallDirection.REJECTED, CallDirection.BLOCKED -> Icons.Default.Block to CallBlockedAmber
-                            }
-                            Icon(dirIcon, contentDescription = null, tint = dirTint, modifier = Modifier.size(15.dp))
-                            if (settings.showNumbersInList && log.cachedName != null) {
-                                LtrPhoneText(log.number, style = MaterialTheme.typography.bodySmall)
-                            } else {
-                                Text(ArabicPhoneUtils.formatRelativeTime(log.timestamp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            if (carrierHint.isNotBlank()) {
-                                Text("• $carrierHint", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, maxLines = 1)
-                            }
-                            if (settings.recentsShowDuration && log.durationSec > 0L) {
-                                Text("• ${ArabicPhoneUtils.formatDuration(log.durationSec)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-                            }
-                            if (settings.recentsShowSimBadge && log.simSlot in 1..2) {
-                                val simColor = simColorFor(
-                                    if (log.simSlot == 1) settings.sim1ColorHex else settings.sim2ColorHex,
-                                    log.simSlot,
-                                )
-                                val simIcon = simIconFor(if (log.simSlot == 1) settings.sim1IconName else settings.sim2IconName)
-                                Surface(
-                                    shape = RoundedCornerShape(6.dp),
-                                    color = simColor.copy(alpha = 0.16f),
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(3.dp),
-                                    ) {
-                                        Icon(simIcon, contentDescription = null, tint = simColor, modifier = Modifier.size(11.dp))
-                                        Text(
-                                            text = if (log.simSlot == 1) settings.sim1Label.take(6) else settings.sim2Label.take(6),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = simColor,
-                                        )
-                                    }
+                        CopyableText(
+                            text = (rawName ?: log.number) + countSuffix,
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontWeight = if (settings.recentsLighterNames) FontWeight.Normal else FontWeight.Medium
+                            ),
+                            color = if (log.direction == CallDirection.MISSED) CallMissedRed else MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        val (dirIcon, dirTint) = when (log.direction) {
+                            CallDirection.INCOMING -> Icons.AutoMirrored.Filled.CallReceived to CallIncomingGreen
+                            CallDirection.OUTGOING -> Icons.AutoMirrored.Filled.CallMade to CallOutgoingBlue
+                            CallDirection.MISSED -> Icons.AutoMirrored.Filled.CallMissed to CallMissedRed
+                            CallDirection.REJECTED, CallDirection.BLOCKED -> Icons.Default.Block to CallBlockedAmber
+                        }
+                        Icon(dirIcon, contentDescription = null, tint = dirTint, modifier = Modifier.size(15.dp))
+                        if (settings.recentsShowSimBadge && log.simSlot in 1..2) {
+                            Surface(
+                                shape = RoundedCornerShape(topStart = 2.dp, topEnd = 5.dp, bottomStart = 2.dp, bottomEnd = 2.dp),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+                                modifier = Modifier.size(width = 13.dp, height = 16.dp),
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(
+                                        text = log.simSlot.toString(),
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontWeight = FontWeight.Bold,
+                                            lineHeight = MaterialTheme.typography.labelSmall.fontSize,
+                                        ),
+                                        color = MaterialTheme.colorScheme.surface,
+                                    )
                                 }
                             }
                         }
-                        if (log.note.isNotBlank()) {
-                            CopyableText(log.note, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            text = metaLabel,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                        )
+                        if (carrierHint.isNotBlank()) {
+                            Text("• $carrierHint", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, maxLines = 1)
+                        }
+                        if (settings.recentsShowDuration && log.durationSec > 0L) {
+                            Text("• ${ArabicPhoneUtils.formatDuration(log.durationSec)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                         }
                     }
-                    Column(horizontalAlignment = Alignment.End) {
-                        val timeText = if (settings.recentsShowTimeForOlder) {
-                            "${ArabicPhoneUtils.formatDayHeader(log.timestamp)} ${ArabicPhoneUtils.formatExactTime(log.timestamp)}"
-                        } else {
-                            ArabicPhoneUtils.formatExactTime(log.timestamp)
-                        }
-                        Text(timeText, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-                        IconButton(onClick = onCallClick) {
-                            if (settings.recentsTapAction == "CALL") {
-                                Icon(Icons.Default.Info, contentDescription = "التفاصيل", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(21.dp))
-                            } else {
-                                Icon(Icons.Default.Call, contentDescription = "اتصال", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(21.dp))
-                            }
-                        }
+                    if (settings.showNumbersInList && log.cachedName != null) {
+                        LtrPhoneText(log.number, style = MaterialTheme.typography.labelSmall)
+                    }
+                    if (log.note.isNotBlank()) {
+                        CopyableText(log.note, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                IconButton(onClick = onCallClick) {
+                    if (settings.recentsTapAction == "CALL") {
+                        Icon(Icons.Outlined.Info, contentDescription = "التفاصيل", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(22.dp))
+                    } else {
+                        Icon(Icons.Outlined.Call, contentDescription = "اتصال", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(22.dp))
                     }
                 }
             }

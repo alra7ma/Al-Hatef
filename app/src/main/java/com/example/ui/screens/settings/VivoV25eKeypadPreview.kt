@@ -121,13 +121,13 @@ private fun VivoKeypadViewportContent(
     }
     val rowGap = settings.keypadRowSpacingDp.coerceIn(4, 24).dp
     val keyShape = when (settings.keypadStyle) {
-        KeypadStyle.CIRCLE -> RoundedCornerShape(settings.keypadCornerRadiusDp.coerceIn(10, 50).dp)
+        KeypadStyle.CIRCLE -> RoundedCornerShape(settings.keypadCornerRadiusDp.coerceIn(10, 36).dp)
         KeypadStyle.ROUNDED -> RoundedCornerShape(settings.keypadCornerRadiusDp.coerceIn(8, 28).dp)
         KeypadStyle.MINIMAL -> RoundedCornerShape(14.dp)
     }
     val keyBg = when (settings.keypadStyle) {
         KeypadStyle.MINIMAL -> Color.Transparent
-        else -> MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.80f)
+        else -> MaterialTheme.colorScheme.surfaceContainerLow
     }
 
     Column(
@@ -267,7 +267,7 @@ private fun VivoKeypadViewportContent(
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                 Column(modifier = gridModifier, verticalArrangement = Arrangement.spacedBy(rowGap)) {
                     KEYPAD_ROWS.forEach { row ->
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             row.forEach { key ->
                                 val sub = when {
                                     key.digit == '0' -> "+"

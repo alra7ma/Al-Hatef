@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -153,10 +155,15 @@ fun InCallActiveControls(
     onToggleSpeakerPreview: () -> Unit = {},
     onToggleHoldPreview: () -> Unit = {},
     showPreviewExitHint: Boolean = true,
+    compactPreview: Boolean = false,
     onEnd: () -> Unit,
 ) {
-    val btnSz = settings.inCallButtonSizeDp.coerceIn(48, 84)
-    val endSz = settings.inCallEndButtonSizeDp.coerceIn(56, 98).dp
+    val rawBtnSz = settings.inCallButtonSizeDp.coerceIn(48, 84)
+    val rawEndSz = settings.inCallEndButtonSizeDp.coerceIn(56, 98)
+    val btnSz = if (compactPreview) rawBtnSz.coerceAtMost(50) else rawBtnSz
+    val endSz = (if (compactPreview) rawEndSz.coerceAtMost(62) else rawEndSz).dp
+    val rowSpacing = if (compactPreview) 8.dp else 12.dp
+    val containerVertPad = if (compactPreview) 10.dp else 12.dp
     val glassMod = if (settings.inCallGlassBorder) {
         Modifier.border(1.2.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(28.dp))
     } else Modifier
@@ -173,9 +180,9 @@ fun InCallActiveControls(
             .clip(RoundedCornerShape(28.dp))
             .background(scrimColor)
             .then(glassMod)
-            .padding(vertical = 14.dp, horizontal = 8.dp),
+            .padding(vertical = containerVertPad, horizontal = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(rowSpacing),
     ) {
         orderedKeys.chunked(3).forEach { rowKeys ->
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
@@ -215,7 +222,10 @@ fun InCallActiveControls(
                 }
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             FilterChip(
                 selected = isRecording,
                 onClick = onToggleRecord,
@@ -271,7 +281,7 @@ fun InCallActiveControls(
                     Icons.Default.CallEnd,
                     contentDescription = "إنهاء المكالمة",
                     tint = Color.White,
-                    modifier = Modifier.size((settings.inCallEndButtonSizeDp.coerceIn(56, 98) * 0.44f).dp),
+                    modifier = Modifier.size((endSz.value * 0.44f).dp),
                 )
             }
         }

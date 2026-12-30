@@ -108,9 +108,16 @@ fun ContactAvatar(
     size: Dp = 46.dp,
     isStarred: Boolean = false,
     tag: String = "",
+    softPastel: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val bgColor = remember(name) { AvatarColors[abs(name.hashCode()) % AvatarColors.size] }
+    val fillBrush = if (softPastel) {
+        Brush.linearGradient(listOf(bgColor.copy(alpha = 0.18f), bgColor.copy(alpha = 0.24f)))
+    } else {
+        Brush.linearGradient(listOf(bgColor.copy(alpha = 0.88f), bgColor))
+    }
+    val initialColor = if (softPastel) bgColor else Color.White
     Box(modifier = modifier.size(size)) {
         Box(
             modifier = Modifier
@@ -120,11 +127,7 @@ fun ContactAvatar(
                     if (isStarred) Modifier.border(2.dp, FavoriteGold, CircleShape)
                     else Modifier
                 )
-                .background(
-                    Brush.linearGradient(
-                        listOf(bgColor.copy(alpha = 0.88f), bgColor)
-                    )
-                ),
+                .background(fillBrush),
             contentAlignment = Alignment.Center,
         ) {
             if (!photoUri.isNullOrBlank()) {
@@ -136,7 +139,7 @@ fun ContactAvatar(
                     fallback = {
                         Text(
                             text = ArabicPhoneUtils.initialsOf(name),
-                            color = Color.White,
+                            color = initialColor,
                             fontWeight = FontWeight.Bold,
                             fontSize = (size.value * 0.36f).sp,
                         )
@@ -145,9 +148,9 @@ fun ContactAvatar(
             } else {
                 Text(
                     text = ArabicPhoneUtils.initialsOf(name),
-                    color = Color.White,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = (size.value * 0.36f).sp,
+                    color = initialColor,
+                    fontWeight = if (softPastel) FontWeight.SemiBold else FontWeight.Bold,
+                    fontSize = (size.value * 0.38f).sp,
                 )
             }
         }

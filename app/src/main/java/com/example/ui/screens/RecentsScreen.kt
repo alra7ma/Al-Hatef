@@ -39,6 +39,7 @@ import androidx.compose.material.icons.outlined.AccessAlarm
 import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Sms
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material3.AlertDialog
@@ -73,6 +74,7 @@ import java.util.Calendar
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -128,6 +130,7 @@ fun RecentsScreen(
     onExportCsv: () -> Unit,
     onMarkAllMissedDone: () -> Unit = {},
     onOpenKeypad: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
 ) {
     var detailLog by remember { mutableStateOf<CallLogEntry?>(null) }
     var noteText by remember { mutableStateOf("") }
@@ -224,6 +227,9 @@ fun RecentsScreen(
                     Icon(Icons.Default.Delete, contentDescription = "مسح السجل", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
+            IconButton(onClick = onOpenSettings, modifier = Modifier.testTag("recents_open_settings")) {
+                Icon(Icons.Outlined.Settings, contentDescription = "الإعدادات", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
 
         if (!isDefaultDialer) {
@@ -281,16 +287,16 @@ fun RecentsScreen(
         } else {
             LazyColumn(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                contentPadding = PaddingValues(vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(0.dp),
+                contentPadding = PaddingValues(vertical = 4.dp),
             ) {
                 groupedByDay.forEach { (dayLabel, itemsOfDay) ->
                     item(key = "hdr_$dayLabel") {
                         Row(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
+                            modifier = Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 12.dp, bottom = 4.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
-                            Text(dayLabel, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                            Text(dayLabel, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text("${itemsOfDay.size} مكالمة", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }

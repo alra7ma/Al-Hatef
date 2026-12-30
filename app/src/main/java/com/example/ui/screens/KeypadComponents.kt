@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.ContentPaste
+import androidx.compose.material.icons.filled.Voicemail
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -55,6 +56,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import kotlin.math.roundToInt
@@ -180,7 +183,7 @@ internal fun KeypadGridSection(
                 verticalArrangement = Arrangement.spacedBy(rowGap),
             ) {
                 KEYPAD_ROWS.forEach { row ->
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         row.forEach { key ->
                             val sdSlot = if (key.digit in '1'..'9') speedPage1[key.digit - '0'] else null
                             DialKeyButton(
@@ -238,13 +241,13 @@ internal fun DialKeyButton(
     onTwoSecHold: (() -> Unit)? = null,
 ) {
     val shape = when (style) {
-        KeypadStyle.CIRCLE -> RoundedCornerShape(cornerRadiusDp.coerceIn(10, 50).dp)
+        KeypadStyle.CIRCLE -> RoundedCornerShape(cornerRadiusDp.coerceIn(10, 36).dp)
         KeypadStyle.ROUNDED -> RoundedCornerShape(cornerRadiusDp.coerceIn(8, 28).dp)
         KeypadStyle.MINIMAL -> RoundedCornerShape(14.dp)
     }
     val bgColor = when (style) {
         KeypadStyle.MINIMAL -> Color.Transparent
-        else -> MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.78f)
+        else -> MaterialTheme.colorScheme.surfaceContainerLow
     }
     val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
@@ -298,19 +301,40 @@ internal fun DialKeyButton(
         modifier = gestureMod.testTag("key_${key.digit}"),
         contentAlignment = Alignment.Center,
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
             Text(
                 text = key.digit.toString(),
-                fontSize = digitSizeSp.coerceIn(18, 42).sp,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
+                style = TextStyle(
+                    fontSize = digitSizeSp.coerceIn(18, 42).sp,
+                    lineHeight = (digitSizeSp.coerceIn(18, 42) + 2).sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                ),
             )
-            if (subText.isNotEmpty()) {
+            if (key.digit == '1' && !hasSpeedDial && lettersMode != KeypadLettersMode.NONE) {
+                Icon(
+                    imageVector = Icons.Default.Voicemail,
+                    contentDescription = "بريد صوتي",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 2.dp).size(15.dp),
+                )
+            } else if (subText.isNotEmpty()) {
                 Text(
                     text = subText,
-                    fontSize = (if (lettersMode == KeypadLettersMode.BOTH) (letterSizeSp - 1).coerceAtLeast(7) else letterSizeSp).coerceIn(7, 15).sp,
+                    style = TextStyle(
+                        fontSize = (if (lettersMode == KeypadLettersMode.BOTH) (letterSizeSp - 1).coerceAtLeast(7) else letterSizeSp).coerceIn(7, 15).sp,
+                        lineHeight = (letterSizeSp + 2).coerceIn(9, 17).sp,
+                        fontWeight = FontWeight.Medium,
+                        letterSpacing = if (lettersMode == KeypadLettersMode.ENGLISH) 1.2.sp else 0.sp,
+                        color = if (hasSpeedDial) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                    ),
                     maxLines = 1,
-                    color = if (hasSpeedDial) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 1.dp),
                 )
             }
         }

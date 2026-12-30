@@ -275,12 +275,12 @@ internal fun AlHatefRoot(
         AppTab.SETTINGS to (Icons.Filled.Settings to Icons.Outlined.Settings),
     ) }
     val navItems = remember(settings.tabOrderCsv, settings.hiddenTabsCsv) {
-        settings.visibleTabs().map { tab -> val p = iconMap[tab] ?: (Icons.Filled.GridView to Icons.Outlined.GridView); Triple(tab, p.first, p.second) }
+        settings.visibleTabs().filter { it != AppTab.SETTINGS }.map { tab -> val p = iconMap[tab] ?: (Icons.Filled.GridView to Icons.Outlined.GridView); Triple(tab, p.first, p.second) }
     }
     val moveTab: (AppTab, Int) -> Unit = remember(settings.tabOrderCsv, settings.hiddenTabsCsv) {
         { tab, delta ->
             val ordered = settings.orderedTabs().toMutableList()
-            val visible = settings.visibleTabs()
+            val visible = settings.visibleTabs().filter { it != AppTab.SETTINGS }
             val visIdx = visible.indexOf(tab)
             val targetVisIdx = visIdx + delta
             if (visIdx >= 0 && targetVisIdx in visible.indices) {
@@ -355,6 +355,7 @@ internal fun AlHatefRoot(
                                     onDismissClipboard = { viewModel.dismissClipboard() },
                                     onCopy = { viewModel.telecom.copyToClipboard("phone", it); viewModel.showMessage("تم نسخ الرقم") },
                                     onOpenUssd = { viewModel.openTools(ToolsDestination.TEMPLATES_USSD) },
+                                    onOpenSettings = { viewModel.setTab(AppTab.SETTINGS) },
                                 )
                                 AppTab.RECENTS -> if (settings.pinEnabled && settings.appPinHash.isNotBlank() && settings.lockRecentsOnly && !isRecentsUnlocked) {
                                     PinLockOverlay(onVerify = { pin -> viewModel.verifyPin(pin) })
@@ -379,6 +380,7 @@ internal fun AlHatefRoot(
                                     onClearAll = { viewModel.clearAllCallLogs() },
                                     onExportCsv = { scope.launch { pendingExportContent = withContext(Dispatchers.IO) { viewModel.buildCsvExport() }; runCatching { createDocLauncher.launch("alhatef_call_log.csv") }.onFailure { pendingExportContent = ""; viewModel.showMessage("لا يوجد تطبيق لحفظ الملفات") } } },
                                     onMarkAllMissedDone = { viewModel.markAllMissedDone() }, onOpenKeypad = { viewModel.setTab(AppTab.KEYPAD) },
+                                    onOpenSettings = { viewModel.setTab(AppTab.SETTINGS) },
                                 )
                                 AppTab.CONTACTS -> ContactsScreen(
                                     contacts = allContacts, callCounts = callCounts, hasPermission = hasContactsPerm,
@@ -395,6 +397,7 @@ internal fun AlHatefRoot(
                                         viewModel.addContact(name, phone, sec, email, org, job, addr, bday, note, tag, photo, true, expHrs)
                                     },
                                     onExportVcf = { scope.launch { pendingExportContent = withContext(Dispatchers.IO) { viewModel.buildVcfExport() }; runCatching { createDocLauncher.launch("alhatef_contacts.vcf") }.onFailure { pendingExportContent = ""; viewModel.showMessage("لا يوجد تطبيق لحفظ الملفات") } } },
+                                    onOpenSettings = { viewModel.setTab(AppTab.SETTINGS) },
                                 )
                                 AppTab.FAVORITES -> FavoritesScreen(
                                     contacts = allContacts, callLogs = allCallLogs, speedDial = if (isDecoyMode) emptyList() else speedDial,

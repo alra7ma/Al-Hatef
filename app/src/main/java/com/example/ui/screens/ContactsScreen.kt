@@ -54,6 +54,7 @@ import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.CleaningServices
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.PhotoCamera
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Sms
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -86,6 +87,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -137,6 +139,7 @@ fun ContactsScreen(
     onWhatsApp: (String) -> Unit,
     onAddContact: (String, String, String, String, String, String, String, String, String, String, String?, Int) -> Unit,
     onExportVcf: () -> Unit,
+    onOpenSettings: () -> Unit = {},
 ) {
     var showAddSheet by remember { mutableStateOf(false) }
     var showArchived by remember { mutableStateOf(false) }
@@ -186,6 +189,9 @@ fun ContactsScreen(
             }
             IconButton(onClick = { showAddSheet = true }) {
                 Icon(Icons.Default.Add, contentDescription = "إضافة جهة اتصال", tint = MaterialTheme.colorScheme.primary)
+            }
+            IconButton(onClick = onOpenSettings, modifier = Modifier.testTag("contacts_open_settings")) {
+                Icon(Icons.Outlined.Settings, contentDescription = "الإعدادات", tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
 
