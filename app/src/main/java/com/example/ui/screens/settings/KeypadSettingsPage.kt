@@ -17,13 +17,11 @@ import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.Dialpad
-import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.NotificationsOff
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.PhoneInTalk
-import androidx.compose.material.icons.filled.SimCard
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.Tune
@@ -50,9 +48,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.data.model.AppSettings
-import com.example.data.model.AppThemeMode
 import com.example.data.model.KeypadLettersMode
 import com.example.data.model.KeypadStyle
+import com.example.ui.components.CALL_BUTTON_ICON_OPTIONS
 import kotlin.math.roundToInt
 
 /**
@@ -140,21 +138,6 @@ internal fun KeypadSettingsPage(
                     icon = Icons.Default.Palette,
                     showHeader = false,
                 ) {
-                    Text("السمة اللونية:", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = settingsAccent())
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        items(AppThemeMode.entries) { mode ->
-                            val sel = settings.themeMode == mode
-                            FilterChip(
-                                selected = sel,
-                                onClick = { onUpdateSettings { it.copy(themeMode = mode) } },
-                                label = { Text(mode.labelAr, fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium) },
-                                shape = RoundedCornerShape(50),
-                                border = null,
-                                colors = chipColors,
-                            )
-                        }
-                    }
-
                     Text("الحروف تحت الأرقام:", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = settingsAccent())
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         items(KeypadLettersMode.entries) { mode ->
@@ -213,20 +196,6 @@ internal fun KeypadSettingsPage(
                 SettingsSectionHeader("زر الاتصال وشرائح SIM على اللوحة")
                 SettingsGroupedCard {
                     SettingsDropdownItem(
-                        title = "تحديد شريحة الاتصال",
-                        subtitle = "اختر الشريحة الافتراضية عند إجراء المكالمات",
-                        icon = Icons.Default.SimCard,
-                        iconColor = SettingsBadgeColors.Blue,
-                        selectedValue = settings.defaultSim,
-                        options = listOf(
-                            0 to "اسأل كل مرة (الافتراضي)",
-                            1 to settings.sim1Label.ifBlank { "الشريحة 1" },
-                            2 to settings.sim2Label.ifBlank { "الشريحة 2" },
-                        ),
-                        showDividerAfter = true,
-                        onSelect = { v -> onUpdateSettings { it.copy(defaultSim = v) } },
-                    )
-                    SettingsDropdownItem(
                         title = "وضع زر الاتصال",
                         subtitle = "لمس مباشر أو سحب جانبي لإجراء المكالمة",
                         icon = Icons.Default.TouchApp,
@@ -260,6 +229,22 @@ internal fun KeypadSettingsPage(
                     cornerDp = cornerDp,
                     showHeader = false,
                 ) {
+                    Text("رمز زر الاتصال (5 خيارات):", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = settingsAccent())
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        items(CALL_BUTTON_ICON_OPTIONS, key = { it.key }) { opt ->
+                            val sel = settings.callButtonIcon == opt.key
+                            FilterChip(
+                                selected = sel,
+                                onClick = { onUpdateSettings { it.copy(callButtonIcon = opt.key) } },
+                                leadingIcon = { Icon(opt.icon, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                                label = { Text(opt.labelAr, fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium) },
+                                shape = RoundedCornerShape(50),
+                                border = null,
+                                colors = chipColors,
+                            )
+                        }
+                    }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
                     SettingsIntSliderRow("ارتفاع زر الاتصال", settings.callButtonHeightDp, 48..84, "dp") { v ->
                         onUpdateSettings { it.copy(callButtonHeightDp = v) }
                     }
@@ -332,14 +317,8 @@ internal fun KeypadSettingsPage(
                     SettingsToggleItem("تحويل الأرقام العربية الشرقية تلقائياً", icon = Icons.Default.Dialpad, iconColor = SettingsBadgeColors.Amber, checked = settings.convertEasternDigits, showDividerAfter = true) { v ->
                         onUpdateSettings { it.copy(convertEasternDigits = v) }
                     }
-                    SettingsToggleItem("وضع اليد الواحدة", "تقريب الأزرار لسهولة الوصول بإبهام واحد", icon = Icons.Default.PhoneAndroid, iconColor = SettingsBadgeColors.Coral, checked = settings.oneHandedMode, showDividerAfter = true) { v ->
+                    SettingsToggleItem("وضع اليد الواحدة", "تقريب الأزرار لسهولة الوصول بإبهام واحد", icon = Icons.Default.PhoneAndroid, iconColor = SettingsBadgeColors.Coral, checked = settings.oneHandedMode, showDividerAfter = false) { v ->
                         onUpdateSettings { it.copy(oneHandedMode = v) }
-                    }
-                    SettingsToggleItem("زر لوحة المفاتيح العائم في الأخيرة", "زر عائم يفتح لوحة المفاتيح فوق السجل", icon = Icons.Default.Dialpad, iconColor = SettingsBadgeColors.Blue, checked = settings.recentsShowKeypadFab, showDividerAfter = true) { v ->
-                        onUpdateSettings { it.copy(recentsShowKeypadFab = v) }
-                    }
-                    SettingsToggleItem("إبقاء لوحة الأرقام مفتوحة في الأخيرة", "تبقى أسفل السجل مع سهم لطيّها", icon = Icons.Default.Keyboard, iconColor = SettingsBadgeColors.Teal, checked = settings.recentsKeepKeypadOpen, showDividerAfter = false) { v ->
-                        onUpdateSettings { it.copy(recentsKeepKeypadOpen = v) }
                     }
                 }
             }

@@ -1,0 +1,133 @@
+package com.example.ui.screens.settings
+
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Label
+import androidx.compose.material.icons.filled.AccessAlarm
+import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.Badge
+import androidx.compose.material.icons.filled.Block
+import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.ContentPaste
+import androidx.compose.material.icons.filled.Dialpad
+import androidx.compose.material.icons.filled.FiberManualRecord
+import androidx.compose.material.icons.filled.FlashOn
+import androidx.compose.material.icons.filled.Forum
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Keyboard
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.filled.NotificationsOff
+import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.People
+import androidx.compose.material.icons.filled.PhoneAndroid
+import androidx.compose.material.icons.filled.PhoneInTalk
+import androidx.compose.material.icons.filled.RecordVoiceOver
+import androidx.compose.material.icons.filled.Restore
+import androidx.compose.material.icons.filled.ScreenRotation
+import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.SimCard
+import androidx.compose.material.icons.filled.Swipe
+import androidx.compose.material.icons.filled.TouchApp
+import androidx.compose.material.icons.filled.Vibration
+import androidx.compose.material.icons.filled.ViewCarousel
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import com.example.util.ArabicPhoneUtils
+
+internal data class SettingsSearchEntry(
+    val title: String,
+    val category: String,
+    val subtitle: String,
+    val keywords: String,
+    val route: SettingsRoute,
+    val icon: ImageVector,
+    val color: Color,
+)
+
+internal fun buildSettingsSearchIndex(): List<SettingsSearchEntry> = listOf(
+    // Answering & Ringtone
+    SettingsSearchEntry("الرد على المكالمات", "المكالمات", "نمط الرد، اقلب للكتم، وضع الجيب، المقبض الذهبي", "الرد سحب مقبض هواوي جيب flip silence pocket answer", SettingsRoute.ANSWERING, Icons.Default.Call, SettingsBadgeColors.Green),
+    SettingsSearchEntry("نمط الرد", "المكالمات", "اختيار نمط الرد من بين 11 شكلاً للمكالمات الواردة", "نمط الرد أزرار شريط دوائر تمرير answer style", SettingsRoute.ANSWER_STYLE, Icons.Default.Swipe, SettingsBadgeColors.Green),
+    SettingsSearchEntry("النغمة والاهتزاز", "المكالمات", "نغمة الرنين، اهتزاز قوي، وميض الفلاش، نطق الاسم", "نغمة رنين اهتزاز فلاش وميض صوت ringtone vibration", SettingsRoute.RINGTONE_VIBRATION, Icons.Default.NotificationsActive, SettingsBadgeColors.Amber),
+    SettingsSearchEntry("نطق اسم المتصل", "المكالمات", "نطق اسم أو رقم المتصل بالعربية أثناء الرنين", "نطق اسم متصل صوت tts announce caller", SettingsRoute.RINGTONE_VIBRATION, Icons.Default.RecordVoiceOver, SettingsBadgeColors.Emerald),
+    SettingsSearchEntry("تفعيل الصامت عند قلب الهاتف", "المكالمات", "قلب الهاتف على وجهه يكتم الرنين فوراً", "قلب صامت كتم رنين flip silence", SettingsRoute.ANSWERING, Icons.Default.ScreenRotation, SettingsBadgeColors.Purple),
+    SettingsSearchEntry("وميض الفلاش عند الرنين", "المكالمات", "تشغيل فلاش الكاميرا عند وصول مكالمة", "فلاش وميض كاميرا رنين flash alert", SettingsRoute.RINGTONE_VIBRATION, Icons.Default.FlashOn, SettingsBadgeColors.Orange),
+
+    // Call Screen
+    SettingsSearchEntry("شاشة المكالمة والخلفيات", "المكالمات", "خلفية الواردة والصادرة، صورة المتصل، أزرار مع معاينة حية", "شاشة مكالمة خلفية واردة صادرة صورة أزرار فقاعة عمودي معاينة vivo v25e in call", SettingsRoute.CALL_SCREEN, Icons.Default.PhoneInTalk, SettingsBadgeColors.Indigo),
+    SettingsSearchEntry("ترتيب أزرار المكالمة", "المكالمات", "إعادة ترتيب كتم الصوت ولوحة الأرقام والتعليق ومكبر الصوت", "ترتيب أزرار شاشة المكالمة كتم تعليق مكبر button order", SettingsRoute.CALL_BUTTON_ORDER, Icons.Default.PhoneInTalk, SettingsBadgeColors.Teal),
+    SettingsSearchEntry("ملخص ما بعد المكالمة والخصوصية", "المكالمات", "إظهار ملخص المكالمة وتمويه شاشة القفل ومكبر الصوت التلقائي", "ملخص بعد المكالمة قفل تمويه مكبر تلقائي post call lockscreen blur speaker", SettingsRoute.CALL_SCREEN, Icons.Default.Security, SettingsBadgeColors.Indigo),
+    SettingsSearchEntry("ردود الرفض السريعة", "المكالمات", "تخصيص الرسائل الجاهزة عند رفض مكالمة واردة", "ردود رفض سريعة رسائل جاهزة quick reject reply", SettingsRoute.QUICK_REJECT_REPLIES, Icons.Default.Forum, SettingsBadgeColors.Blue),
+
+    // Recents
+    SettingsSearchEntry("سجل المكالمات ومظهره", "السجل", "تجميع المكالمات، التفاصيل، السحب والأحجام مع معاينة حية", "سجل الأخيرة مكالمات مظهر كثافة حجم صورة معاينة vivo v25e recents call log", SettingsRoute.RECENTS_CALLING, Icons.Default.History, SettingsBadgeColors.Blue),
+    SettingsSearchEntry("عند الضغط في سجل المكالمات", "السجل", "اختيار عرض التفاصيل أو الاتصال المباشر فوراً", "ضغط سجل مكالمة مباشرة تفاصيل tap action call details", SettingsRoute.RECENTS_CALLING, Icons.Default.TouchApp, SettingsBadgeColors.Green),
+    SettingsSearchEntry("التأكيد قبل الاتصال", "السجل", "طلب تأكيد قبل إجراء المكالمة لمنع اللمس العرضي", "تأكيد قبل الاتصال لمس confirm before call", SettingsRoute.RECENTS_CALLING, Icons.Default.PhoneInTalk, SettingsBadgeColors.Amber),
+    SettingsSearchEntry("تذكير بالمكالمات الفائتة", "السجل", "إشعار تذكير مرة واحدة خلال 60 دقيقة", "تذكير مكالمة فائتة missed call reminder", SettingsRoute.RECENTS_CALLING, Icons.Default.AccessAlarm, SettingsBadgeColors.Orange),
+    SettingsSearchEntry("إجراءات السحب في السجل", "السجل", "تخصيص السحب لليمين واليسار أو إيقافه", "سحب يمين يسار سجل swipe", SettingsRoute.RECENTS_CALLING, Icons.Default.Swipe, SettingsBadgeColors.Teal),
+    SettingsSearchEntry("زر لوحة المفاتيح العائم في السجل", "السجل", "إظهار زر عائم أو إبقاء لوحة الأرقام مفتوحة أسفل السجل", "زر عائم لوحة مفاتيح مفتوحة سجل fab recents keypad", SettingsRoute.RECENTS_CALLING, Icons.Default.Keyboard, SettingsBadgeColors.Teal),
+
+    // Keypad
+    SettingsSearchEntry("لوحة الأرقام ومظهرها", "لوحة الأرقام", "الأزرار والأحرف العربية T9 والأبعاد مع معاينة حية", "لوحة أرقام مظهر أحرف t9 حجم خط ارتفاع صفوف معاينة vivo v25e keypad dialpad", SettingsRoute.KEYPAD, Icons.Default.Dialpad, SettingsBadgeColors.Teal),
+    SettingsSearchEntry("رمز زر الاتصال", "لوحة الأرقام", "الاختيار بين 5 رموز مختلفة لزر الاتصال", "رمز أيقونة زر الاتصال خمس 5 سماعة icon call button", SettingsRoute.KEYPAD, Icons.Default.Call, SettingsBadgeColors.Green),
+    SettingsSearchEntry("زر اتصال مستقل لكل شريحة", "لوحة الأرقام", "إظهار زرّي اتصال على لوحة الأرقام وتبديل ترتيبهما", "زر اتصال شريحة مزدوجة شريحتين تبديل dual sim", SettingsRoute.KEYPAD, Icons.Default.SimCard, SettingsBadgeColors.Blue),
+    SettingsSearchEntry("وضع اليد الواحدة", "لوحة الأرقام", "تقريب الأزرار لليمين أو اليسار لسهولة الاستخدام بإبهام واحد", "يد واحدة يمين يسار إبهام one handed", SettingsRoute.KEYPAD, Icons.Default.PhoneAndroid, SettingsBadgeColors.Coral),
+    SettingsSearchEntry("نغمات واهتزاز لوحة الأرقام", "لوحة الأرقام", "تشغيل نغمات الأزرار وضبط قوة الاهتزاز", "نغمات صوت اهتزاز قوة أزرار dtmf vibrate sound", SettingsRoute.KEYPAD, Icons.Default.Vibration, SettingsBadgeColors.Amber),
+    SettingsSearchEntry("نغمات أثناء المكالمة", "لوحة الأرقام", "إصدار نقرة صوتية لكل زر أثناء المكالمة النشطة", "نغمات أثناء المكالمة tones", SettingsRoute.KEYPAD, Icons.Default.MusicNote, SettingsBadgeColors.Orange),
+    SettingsSearchEntry("زر النسخ واللصق وشارة الدولة", "لوحة الأرقام", "إظهار النسخ واللصق من الحافظة وشارة الشبكة ورموز USSD", "نسخ لصق حافظة دولة شبكة توقيت ussd", SettingsRoute.KEYPAD, Icons.Default.ContentPaste, SettingsBadgeColors.Indigo),
+    SettingsSearchEntry("وضع الصلاة بالضغط المطول على #", "لوحة الأرقام", "كتم الصوت مؤقتاً عند الضغط المطول ثانيتين على رمز الشباك", "وضع صلاة صامت مؤقت شباك # prayer mode", SettingsRoute.KEYPAD, Icons.Default.NotificationsOff, SettingsBadgeColors.Purple),
+
+    // Tools, SIMs & SMS
+    SettingsSearchEntry("شرائح SIM والرسائل والأدوات", "الأدوات والشرائح", "الشريحة الرئيسية، تسميات وألوان الشرائح، الرسائل، التسجيل", "شريحة شرائح sim تسميات ألوان رسائل sms أدوات tools", SettingsRoute.TOOLS_SIMS, Icons.Default.SimCard, SettingsBadgeColors.Amber),
+    SettingsSearchEntry("الشريحة المفضلة للاتصال والرسائل", "الأدوات والشرائح", "اختيار الشريحة الافتراضية أو السؤال في كل مرة", "شريحة رئيسية مفضلة اتصال رسائل default sim", SettingsRoute.TOOLS_SIMS, Icons.Default.SimCard, SettingsBadgeColors.Blue),
+    SettingsSearchEntry("تسميات وألوان وأيقونات الشرائح", "الأدوات والشرائح", "تخصيص اسم ولون وأيقونة الشريحة 1 والشريحة 2 والبريد الصوتي", "اسم شريحة لون أيقونة بريد صوتي voicemail", SettingsRoute.TOOLS_SIMS, Icons.Default.Palette, SettingsBadgeColors.Teal),
+    SettingsSearchEntry("إعدادات وإشعارات الرسائل النصية", "الأدوات والشرائح", "اختيار الشريحة لكل رسالة، فقاعات الدردشة، وتعيين التطبيق الافتراضي", "رسائل sms إشعارات دردشة افتراضي notifications", SettingsRoute.TOOLS_SIMS, Icons.Default.Forum, SettingsBadgeColors.Indigo),
+    SettingsSearchEntry("التسجيل عبر مكبر الصوت", "الأدوات والشرائح", "تسجيل المكالمات وتشغيلها وحذفها محلياً", "تسجيل صوت مكبر مكالمات recordings", SettingsRoute.CALL_RECORDINGS, Icons.Default.Mic, SettingsBadgeColors.Red),
+    SettingsSearchEntry("مكالمة وهمية", "الأدوات والشرائح", "جدولة مكالمة واردة وهمية في الوقت المناسب", "مكالمة وهمية مزيفة جدولة fake call", SettingsRoute.FAKE_CALL, Icons.Default.FiberManualRecord, SettingsBadgeColors.Orange),
+    SettingsSearchEntry("مسح سجل المكالمات", "الأدوات والشرائح", "حذف جميع سجلات المكالمات من الجهاز", "مسح حذف سجل مكالمات clear call log", SettingsRoute.TOOLS_SIMS, Icons.Default.History, SettingsBadgeColors.Red),
+
+    // Appearance, Tabs, Tags & Contacts behavior
+    SettingsSearchEntry("المظهر والسمة والألوان", "المظهر والتنظيم", "اختيار السمة الفاتحة أو الداكنة أو AMOLED ومقياس الخط", "مظهر سمة ألوان داكن فاتح أسود خط حجم بطاقة theme font dark light amoled", SettingsRoute.APPEARANCE, Icons.Default.Palette, SettingsBadgeColors.Purple),
+    SettingsSearchEntry("إظهار بطاقتي أعلى جهات الاتصال", "المظهر والتنظيم", "عرض بطاقة معلوماتك الشخصية أعلى تبويب الأسماء", "بطاقتي شخصية أسماء my card", SettingsRoute.APPEARANCE, Icons.Default.Badge, SettingsBadgeColors.Blue),
+    SettingsSearchEntry("عند الضغط على جهة اتصال في الأسماء", "المظهر والتنظيم", "فتح بطاقة جهة الاتصال أو الاتصال المباشر فوراً", "ضغط أسماء جهات اتصال تفاصيل اتصال مباشر contacts tap", SettingsRoute.APPEARANCE, Icons.Default.People, SettingsBadgeColors.Indigo),
+    SettingsSearchEntry("ترتيب التبويبات وتبويب البداية", "المظهر والتنظيم", "تخصيص التبويب الافتراضي عند فتح الهاتف وترتيب وإخفاء التبويبات", "تبويب بداية فتح التطبيق ترتيب إخفاء شريط سفلي start tab order", SettingsRoute.APPEARANCE, Icons.Default.ViewCarousel, SettingsBadgeColors.Teal),
+    SettingsSearchEntry("إدارة الوسوم والتصنيفات", "المظهر والتنظيم", "إضافة وتعديل وحذف وسوم جهات الاتصال", "وسوم تصنيفات مجموعات tags labels", SettingsRoute.APPEARANCE, Icons.AutoMirrored.Filled.Label, SettingsBadgeColors.Orange),
+
+    // Blocking & Other Apps
+    SettingsSearchEntry("حظر المكالمات", "الحماية", "قائمة الحظر، المخفية، غير المسجلة، الدولية والمتصل المتكرر", "حظر إزعاج مخفي دولي غير مسجل متكرر قائمة spam block", SettingsRoute.CALL_BLOCKING, Icons.Default.Block, SettingsBadgeColors.Red),
+    SettingsSearchEntry("مكالمات من تطبيقات أخرى", "التواصل", "اختصارات WhatsApp وWhatsApp Business وTelegram", "واتساب واتس تيليجرام تطبيقات أخرى whatsapp telegram", SettingsRoute.OTHER_APPS, Icons.Default.Apps, SettingsBadgeColors.Teal),
+
+    // System, Security & Backup
+    SettingsSearchEntry("النظام والخصوصية والنسخ الاحتياطي", "النظام", "القفل، الصلاحيات، الأدوار، النسخ الاحتياطي وإعادة الضبط", "نظام خصوصية صلاحيات أدوار تشخيص نسخ استعادة system backup", SettingsRoute.SYSTEM, Icons.Default.Settings, SettingsBadgeColors.Slate),
+    SettingsSearchEntry("قفل سجل المكالمات فقط", "النظام", "ترك لوحة الأرقام متاحة للطوارئ عند تفعيل رمز القفل", "قفل سجل رمز حماية pin طوارئ خزينة lock recents vault", SettingsRoute.SYSTEM, Icons.Default.Lock, SettingsBadgeColors.Purple),
+    SettingsSearchEntry("القفل والخزينة السرية", "النظام", "إعداد رمز الحماية PIN والرمز الوهمي والأسماء المخفية", "خزينة سرية قفل رمز pin vault", SettingsRoute.SYSTEM, Icons.Default.Security, SettingsBadgeColors.Slate),
+    SettingsSearchEntry("النسخ الاحتياطي واستعادة البيانات", "النظام", "تصدير واستعادة نسخة شاملة وتصدير جهات الاتصال VCF", "نسخ احتياطي استعادة تصدير vcf json backup restore", SettingsRoute.SYSTEM, Icons.Default.ContentCopy, SettingsBadgeColors.Blue),
+    SettingsSearchEntry("اكتشاف الأرقام في الحافظة تلقائياً", "النظام", "فحص الحافظة لإظهار الأرقام المنسوخة بسرعة", "حافظة اكتشاف تلقائي clipboard", SettingsRoute.SYSTEM, Icons.Default.ContentPaste, SettingsBadgeColors.Indigo),
+    SettingsSearchEntry("إعادة ضبط الإعدادات", "النظام", "إرجاع جميع الإعدادات إلى الوضع الافتراضي دون حذف الأسماء", "إعادة ضبط افتراضي reset", SettingsRoute.SYSTEM, Icons.Default.Restore, SettingsBadgeColors.Red),
+)
+
+internal fun filterSettingsSearchEntries(
+    entries: List<SettingsSearchEntry>,
+    rawQuery: String,
+): List<SettingsSearchEntry> {
+    val normQ = ArabicPhoneUtils.normalizeArabicText(rawQuery.trim().lowercase())
+    if (normQ.isBlank()) return emptyList()
+    val tokens = normQ.split(Regex("\\s+")).filter { it.isNotBlank() }
+    return entries.filter { e ->
+        val haystack = ArabicPhoneUtils.normalizeArabicText("${e.title} ${e.category} ${e.subtitle} ${e.keywords}".lowercase())
+        tokens.all { haystack.contains(it) }
+    }.sortedByDescending { e ->
+        val titleNorm = ArabicPhoneUtils.normalizeArabicText(e.title.lowercase())
+        when {
+            titleNorm == normQ -> 4
+            titleNorm.startsWith(normQ) -> 3
+            titleNorm.contains(normQ) -> 2
+            else -> 1
+        }
+    }
+}

@@ -38,6 +38,7 @@ data class SmsThreadSummary(
     val messageCount: Int,
     val unreadCount: Int,
     val isOutgoingLast: Boolean,
+    val lastSimSlot: Int = 0,
 )
 
 data class SmsMessageItem(
@@ -47,6 +48,7 @@ data class SmsMessageItem(
     val date: Long,
     val isOutgoing: Boolean,
     val read: Boolean,
+    val simSlot: Int = 0,
 )
 
 object SmsEvents {
@@ -75,6 +77,8 @@ class SmsDeliverReceiver : BroadcastReceiver() {
                 grouped[addr] = existing.first to maxOf(existing.second, msgTs)
             }
         }
+        val subId = intent.getIntExtra("subscription", -1)
+            .takeIf { it >= 0 } ?: intent.getIntExtra("android.telephony.extra.SUBSCRIPTION_INDEX", -1)
         val pendingResult = goAsync()
         val appContext = context.applicationContext
         CoroutineScope(Dispatchers.IO).launch {
@@ -89,6 +93,7 @@ class SmsDeliverReceiver : BroadcastReceiver() {
                             put(Telephony.Sms.DATE, msgTimestamp)
                             put(Telephony.Sms.READ, 0)
                             put(Telephony.Sms.TYPE, Telephony.Sms.MESSAGE_TYPE_INBOX)
+                            if (subId >= 0) put(Telephony.Sms.SUBSCRIPTION_ID, subId)
                         }
                         appContext.contentResolver.insert(Telephony.Sms.Inbox.CONTENT_URI, values)
                     }
@@ -210,27 +215,28 @@ object SmsRepository {
     fun hasSendSms(context: Context): Boolean =
         ContextCompat.checkSelfPermission(context, Manifest.permission.SEND_SMS) == PackageManager.PERMISSION_GRANTED
 
+    private fun loadSubToSlotMap(context: Context): Map<Int, Int> {
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_PHONE_STATE) != PackageManager.PERMISSION_GRANTED) {
+            return emptyMap()
+        }
+        val subMgr = context.getSystemService(SubscriptionManager::class.java) ?: return emptyMap()
+        return runCatching {
+            subMgr.activeSubscriptionInfoList.orEmpty().associate { it.subscriptionId to (it.simSlotIndex + 1) }
+        }.getOrDefault(emptyMap())
+    }
+
     suspend fun loadConversations(context: Context): List<SmsThreadSummary> = withContext(Dispatchers.IO) {
         if (!hasReadSms(context)) return@withContext emptyList()
+        val subMap = loadSubToSlotMap(context)
         val byKey = LinkedHashMap<String, MutableList<SmsMessageItem>>()
         val threadIds = HashMap<String, Long>()
         runCatching {
             val projection = arrayOf(
-                Telephony.Sms._ID,
-                Telephony.Sms.THREAD_ID,
-                Telephony.Sms.ADDRESS,
-                Telephony.Sms.BODY,
-                Telephony.Sms.DATE,
-                Telephony.Sms.TYPE,
-                Telephony.Sms.READ,
+                Telephony.Sms._ID, Telephony.Sms.THREAD_ID, Telephony.Sms.ADDRESS,
+                Telephony.Sms.BODY, Telephony.Sms.DATE, Telephony.Sms.TYPE, Telephony.Sms.READ,
+                Telephony.Sms.SUBSCRIPTION_ID,
             )
-            context.contentResolver.query(
-                Telephony.Sms.CONTENT_URI,
-                projection,
-                null,
-                null,
-                "${Telephony.Sms.DATE} DESC",
-            )?.use { cursor ->
+            context.contentResolver.query(Telephony.Sms.CONTENT_URI, projection, null, null, "${Telephony.Sms.DATE} DESC")?.use { cursor ->
                 val idCol = cursor.getColumnIndexOrThrow(Telephony.Sms._ID)
                 val threadCol = cursor.getColumnIndexOrThrow(Telephony.Sms.THREAD_ID)
                 val addrCol = cursor.getColumnIndexOrThrow(Telephony.Sms.ADDRESS)
@@ -238,12 +244,14 @@ object SmsRepository {
                 val dateCol = cursor.getColumnIndexOrThrow(Telephony.Sms.DATE)
                 val typeCol = cursor.getColumnIndexOrThrow(Telephony.Sms.TYPE)
                 val readCol = cursor.getColumnIndexOrThrow(Telephony.Sms.READ)
+                val subCol = cursor.getColumnIndex(Telephony.Sms.SUBSCRIPTION_ID)
                 var count = 0
                 while (cursor.moveToNext() && count < 1000) {
                     count++
                     val addr = cursor.getString(addrCol).orEmpty().trim()
                     if (addr.isBlank()) continue
                     val normKey = ArabicPhoneUtils.digitsOnly(addr).takeLast(9).ifBlank { addr }
+                    val subId = if (subCol >= 0) cursor.getInt(subCol) else -1
                     val item = SmsMessageItem(
                         id = cursor.getLong(idCol),
                         address = addr,
@@ -251,6 +259,7 @@ object SmsRepository {
                         date = cursor.getLong(dateCol),
                         isOutgoing = cursor.getInt(typeCol) != Telephony.Sms.MESSAGE_TYPE_INBOX,
                         read = cursor.getInt(readCol) == 1,
+                        simSlot = subMap[subId] ?: 0,
                     )
                     threadIds.putIfAbsent(normKey, cursor.getLong(threadCol))
                     byKey.getOrPut(normKey) { mutableListOf() }.add(item)
@@ -267,6 +276,7 @@ object SmsRepository {
                 messageCount = list.size,
                 unreadCount = list.count { !it.read && !it.isOutgoing },
                 isOutgoingLast = latest.isOutgoing,
+                lastSimSlot = latest.simSlot,
             )
         }.sortedByDescending { it.lastDate }
     }
@@ -274,31 +284,23 @@ object SmsRepository {
     suspend fun loadMessagesForAddress(context: Context, address: String): List<SmsMessageItem> =
         withContext(Dispatchers.IO) {
             if (!hasReadSms(context)) return@withContext emptyList()
+            val subMap = loadSubToSlotMap(context)
             val targetKey = ArabicPhoneUtils.digitsOnly(address).takeLast(9).ifBlank { address.trim() }
             val result = mutableListOf<SmsMessageItem>()
             val unreadIds = mutableListOf<String>()
             runCatching {
                 val projection = arrayOf(
-                    Telephony.Sms._ID,
-                    Telephony.Sms.ADDRESS,
-                    Telephony.Sms.BODY,
-                    Telephony.Sms.DATE,
-                    Telephony.Sms.TYPE,
-                    Telephony.Sms.READ,
+                    Telephony.Sms._ID, Telephony.Sms.ADDRESS, Telephony.Sms.BODY,
+                    Telephony.Sms.DATE, Telephony.Sms.TYPE, Telephony.Sms.READ, Telephony.Sms.SUBSCRIPTION_ID,
                 )
-                context.contentResolver.query(
-                    Telephony.Sms.CONTENT_URI,
-                    projection,
-                    null,
-                    null,
-                    "${Telephony.Sms.DATE} DESC",
-                )?.use { cursor ->
+                context.contentResolver.query(Telephony.Sms.CONTENT_URI, projection, null, null, "${Telephony.Sms.DATE} DESC")?.use { cursor ->
                     val idCol = cursor.getColumnIndexOrThrow(Telephony.Sms._ID)
                     val addrCol = cursor.getColumnIndexOrThrow(Telephony.Sms.ADDRESS)
                     val bodyCol = cursor.getColumnIndexOrThrow(Telephony.Sms.BODY)
                     val dateCol = cursor.getColumnIndexOrThrow(Telephony.Sms.DATE)
                     val typeCol = cursor.getColumnIndexOrThrow(Telephony.Sms.TYPE)
                     val readCol = cursor.getColumnIndexOrThrow(Telephony.Sms.READ)
+                    val subCol = cursor.getColumnIndex(Telephony.Sms.SUBSCRIPTION_ID)
                     var scanned = 0
                     while (cursor.moveToNext() && result.size < MAX_THREAD_MESSAGES && scanned < MAX_THREAD_SCAN) {
                         scanned++
@@ -308,6 +310,7 @@ object SmsRepository {
                             val id = cursor.getLong(idCol)
                             val isOutgoing = cursor.getInt(typeCol) != Telephony.Sms.MESSAGE_TYPE_INBOX
                             val isRead = cursor.getInt(readCol) == 1
+                            val subId = if (subCol >= 0) cursor.getInt(subCol) else -1
                             if (!isOutgoing && !isRead) unreadIds.add(id.toString())
                             result += SmsMessageItem(
                                 id = id,
@@ -316,29 +319,84 @@ object SmsRepository {
                                 date = cursor.getLong(dateCol),
                                 isOutgoing = isOutgoing,
                                 read = isRead,
+                                simSlot = subMap[subId] ?: 0,
                             )
                         }
                     }
                 }
             }
             result.sortWith(compareBy<SmsMessageItem> { it.date }.thenBy { it.id })
-            // Mark matched unread incoming messages read accurately across number formats
             if (unreadIds.isNotEmpty()) {
                 runCatching {
                     val cv = ContentValues().apply { put(Telephony.Sms.READ, 1) }
                     unreadIds.chunked(100).forEach { batch ->
                         val placeholders = batch.joinToString(",") { "?" }
-                        context.contentResolver.update(
-                            Telephony.Sms.Inbox.CONTENT_URI,
-                            cv,
-                            "${Telephony.Sms._ID} IN ($placeholders)",
-                            batch.toTypedArray(),
-                        )
+                        context.contentResolver.update(Telephony.Sms.Inbox.CONTENT_URI, cv, "${Telephony.Sms._ID} IN ($placeholders)", batch.toTypedArray())
                     }
                 }
             }
             result
         }
+
+    suspend fun loadMessageIdsForAddresses(context: Context, addresses: Collection<String>): List<Long> =
+        withContext(Dispatchers.IO) {
+            if (!hasReadSms(context) || addresses.isEmpty()) return@withContext emptyList()
+            val targetKeys = addresses.map { ArabicPhoneUtils.digitsOnly(it).takeLast(9).ifBlank { it.trim() } }.toSet()
+            val ids = ArrayList<Long>()
+            runCatching {
+                val proj = arrayOf(Telephony.Sms._ID, Telephony.Sms.ADDRESS)
+                context.contentResolver.query(Telephony.Sms.CONTENT_URI, proj, null, null, null)?.use { c ->
+                    val idCol = c.getColumnIndexOrThrow(Telephony.Sms._ID)
+                    val addrCol = c.getColumnIndexOrThrow(Telephony.Sms.ADDRESS)
+                    while (c.moveToNext()) {
+                        val rowAddr = c.getString(addrCol).orEmpty().trim()
+                        val rowKey = ArabicPhoneUtils.digitsOnly(rowAddr).takeLast(9).ifBlank { rowAddr }
+                        if (rowKey in targetKeys) ids.add(c.getLong(idCol))
+                    }
+                }
+            }
+            ids
+        }
+
+    suspend fun deleteMessages(context: Context, ids: Collection<Long>): Int = withContext(Dispatchers.IO) {
+        if (ids.isEmpty()) return@withContext 0
+        var deleted = 0
+        runCatching {
+            ids.map { it.toString() }.chunked(100).forEach { batch ->
+                val ph = batch.joinToString(",") { "?" }
+                deleted += context.contentResolver.delete(Telephony.Sms.CONTENT_URI, "${Telephony.Sms._ID} IN ($ph)", batch.toTypedArray())
+            }
+        }
+        if (deleted > 0) SmsEvents.notifyChanged()
+        deleted
+    }
+
+    suspend fun markThreadUnread(context: Context, address: String): Boolean = withContext(Dispatchers.IO) {
+        val targetKey = ArabicPhoneUtils.digitsOnly(address).takeLast(9).ifBlank { address.trim() }
+        var latestInId: Long? = null
+        runCatching {
+            val proj = arrayOf(Telephony.Sms._ID, Telephony.Sms.ADDRESS, Telephony.Sms.TYPE)
+            context.contentResolver.query(Telephony.Sms.CONTENT_URI, proj, null, null, "${Telephony.Sms.DATE} DESC")?.use { c ->
+                val idCol = c.getColumnIndexOrThrow(Telephony.Sms._ID)
+                val addrCol = c.getColumnIndexOrThrow(Telephony.Sms.ADDRESS)
+                val typeCol = c.getColumnIndexOrThrow(Telephony.Sms.TYPE)
+                while (c.moveToNext()) {
+                    val rowAddr = c.getString(addrCol).orEmpty().trim()
+                    val rowKey = ArabicPhoneUtils.digitsOnly(rowAddr).takeLast(9).ifBlank { rowAddr }
+                    if (rowKey == targetKey && c.getInt(typeCol) == Telephony.Sms.MESSAGE_TYPE_INBOX) {
+                        latestInId = c.getLong(idCol)
+                        break
+                    }
+                }
+            }
+            latestInId?.let { id ->
+                val cv = ContentValues().apply { put(Telephony.Sms.READ, 0) }
+                val updated = context.contentResolver.update(Telephony.Sms.Inbox.CONTENT_URI, cv, "${Telephony.Sms._ID} = ?", arrayOf(id.toString()))
+                if (updated > 0) SmsEvents.notifyChanged()
+                updated > 0
+            } ?: false
+        }.getOrDefault(false)
+    }
 
     private const val MAX_THREAD_MESSAGES = 1000
     private const val MAX_THREAD_SCAN = 15_000
@@ -356,18 +414,29 @@ object SmsRepository {
             }
             // Save into Sent folder if default SMS app
             runCatching {
+                val resolvedSubId = resolveSubscriptionId(context, simSlot)
                 val cv = ContentValues().apply {
                     put(Telephony.Sms.ADDRESS, cleanAddress)
                     put(Telephony.Sms.BODY, body)
                     put(Telephony.Sms.DATE, System.currentTimeMillis())
                     put(Telephony.Sms.READ, 1)
                     put(Telephony.Sms.TYPE, Telephony.Sms.MESSAGE_TYPE_SENT)
+                    if (resolvedSubId >= 0) put(Telephony.Sms.SUBSCRIPTION_ID, resolvedSubId)
                 }
                 context.contentResolver.insert(Telephony.Sms.Sent.CONTENT_URI, cv)
             }
             SmsEvents.notifyChanged()
             true
         }.getOrDefault(false)
+    }
+
+    private fun resolveSubscriptionId(context: Context, simSlot: Int): Int {
+        if (simSlot !in 1..2 ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.READ_PHONE_STATE) != PackageManager.PERMISSION_GRANTED
+        ) return -1
+        val subMgr = context.getSystemService(SubscriptionManager::class.java) ?: return -1
+        return runCatching { subMgr.activeSubscriptionInfoList }.getOrNull()
+            ?.firstOrNull { it.simSlotIndex + 1 == simSlot }?.subscriptionId ?: -1
     }
 
     private fun resolveSmsManager(context: Context, simSlot: Int): SmsManager? {
@@ -377,19 +446,13 @@ object SmsRepository {
             @Suppress("DEPRECATION")
             SmsManager.getDefault()
         } ?: return null
-        if (simSlot in 1..2 &&
-            ContextCompat.checkSelfPermission(context, Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED
-        ) {
-            val subMgr = context.getSystemService(SubscriptionManager::class.java)
-            val info = runCatching { subMgr?.activeSubscriptionInfoList }.getOrNull()
-                ?.firstOrNull { it.simSlotIndex + 1 == simSlot }
-            if (info != null) {
-                return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    base.createForSubscriptionId(info.subscriptionId)
-                } else {
-                    @Suppress("DEPRECATION")
-                    SmsManager.getSmsManagerForSubscriptionId(info.subscriptionId)
-                }
+        val subId = resolveSubscriptionId(context, simSlot)
+        if (subId >= 0) {
+            return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                base.createForSubscriptionId(subId)
+            } else {
+                @Suppress("DEPRECATION")
+                SmsManager.getSmsManagerForSubscriptionId(subId)
             }
         }
         return base

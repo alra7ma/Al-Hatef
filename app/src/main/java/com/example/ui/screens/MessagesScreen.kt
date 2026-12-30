@@ -43,6 +43,7 @@ import com.example.data.local.QuickReplyEntity
 import com.example.data.model.AppSettings
 import com.example.data.model.CallLogEntry
 import com.example.data.model.ContactEntry
+import com.example.data.prefs.SmsExtrasState
 import com.example.system.SmsMessageItem
 import com.example.system.SmsThreadSummary
 import com.example.ui.components.AppScreenHeader
@@ -65,6 +66,7 @@ fun MessagesScreen(
     smsThreads: List<SmsThreadSummary> = emptyList(),
     activeThreadAddress: String? = null,
     activeThreadMessages: List<SmsMessageItem> = emptyList(),
+    smsExtras: SmsExtrasState = SmsExtrasState(),
     isDefaultSmsApp: Boolean = false,
     settings: AppSettings,
     onRequestDefaultSms: () -> Unit = {},
@@ -79,7 +81,23 @@ fun MessagesScreen(
     onDeleteQuickReply: (Long) -> Unit,
     onCopy: (String) -> Unit,
     onShare: (String) -> Unit,
+    onToggleStarMessage: (Long) -> Unit = {},
+    onSetStarredForMessages: (Collection<Long>, Boolean) -> Unit = { _, _ -> },
+    onDeleteMessages: (Collection<Long>) -> Unit = {},
+    onBlockNumbers: (Collection<String>) -> Unit = {},
+    onCheckStarredInThreads: suspend (Collection<String>) -> Int = { 0 },
+    onDeleteThreads: (addresses: Collection<String>, includeStarred: Boolean) -> Unit = { _, _ -> },
+    onArchiveThreads: (addresses: Collection<String>, archive: Boolean) -> Unit = { _, _ -> },
+    onPinThreads: (addresses: Collection<String>, pin: Boolean) -> Unit = { _, _ -> },
+    onMarkThreadsUnread: (addresses: Collection<String>) -> Unit = {},
+    onSaveQuickSlot: (index: Int, name: String, phone: String, photoUri: String) -> Unit = { _, _, _, _ -> },
+    onSwapQuickSlots: (fromIndex: Int, toIndex: Int) -> Unit = { _, _ -> },
+    onClearQuickSlot: (index: Int) -> Unit = {},
 ) {
+    var userPickedMode by remember { mutableStateOf(false) }
+    var mode by remember { mutableIntStateOf(if (smsThreads.isNotEmpty()) 3 else 0) } // 3=inbox, 0=quick, 1=compose, 2=templates
+    var draftNumber by remember { mutableStateOf("") }
+    var draftBody by remember { mutableStateOf("") }
     if (activeThreadAddress != null) {
         val matched = remember(activeThreadAddress, contacts) {
             contacts.firstOrNull { c ->
@@ -92,26 +110,36 @@ fun MessagesScreen(
             contactName = matched?.displayName,
             photoUri = matched?.photoUri,
             messages = activeThreadMessages,
+            starredIds = smsExtras.starredMessageIds,
             simSlot = settings.defaultSmsSim,
+            settings = settings,
             showSimPickerPerMsg = settings.smsShowSimPickerPerMsg,
             sim1Label = settings.sim1Label,
             sim2Label = settings.sim2Label,
             onBack = { onOpenThread(null) },
             onCall = { onCall(it, settings.defaultSim) },
             onSend = onSendSms,
+            onToggleStarMessage = onToggleStarMessage,
+            onSetStarredForMessages = onSetStarredForMessages,
+            onDeleteMessages = onDeleteMessages,
+            onCopyText = onCopy,
+            onShareText = onShare,
+            onForwardText = { text ->
+                draftBody = text
+                draftNumber = ""
+                userPickedMode = true
+                mode = 1
+                onOpenThread(null)
+            },
         )
         return
     }
 
-    var userPickedMode by remember { mutableStateOf(false) }
-    var mode by remember { mutableIntStateOf(if (smsThreads.isNotEmpty()) 3 else 0) } // 3=inbox, 0=quick, 1=compose, 2=templates
     LaunchedEffect(isDefaultSmsApp, smsThreads.isNotEmpty()) {
         if (smsThreads.isNotEmpty() && !userPickedMode) mode = 3
         else if (mode == 3 && !isDefaultSmsApp && smsThreads.isEmpty()) mode = 0
     }
     var query by remember { mutableStateOf("") }
-    var draftNumber by remember { mutableStateOf("") }
-    var draftBody by remember { mutableStateOf("") }
     var showAddTemplate by remember { mutableStateOf(false) }
     val selectedNumbers = remember { mutableStateListOf<String>() }
 
@@ -260,10 +288,21 @@ fun MessagesScreen(
                         modifier = Modifier.weight(1f),
                         threads = smsThreads,
                         contacts = contacts,
+                        extras = smsExtras,
+                        settings = settings,
                         showAvatars = settings.showAvatars,
                         avatarDp = avatarDp,
                         cardCorner = cardCorner,
                         onOpenThread = { onOpenThread(it) },
+                        onBlockNumbers = onBlockNumbers,
+                        onCheckStarredInThreads = onCheckStarredInThreads,
+                        onDeleteThreads = onDeleteThreads,
+                        onArchiveThreads = onArchiveThreads,
+                        onPinThreads = onPinThreads,
+                        onMarkThreadsUnread = onMarkThreadsUnread,
+                        onSaveQuickSlot = onSaveQuickSlot,
+                        onSwapQuickSlots = onSwapQuickSlots,
+                        onClearQuickSlot = onClearQuickSlot,
                     )
                 }
             }

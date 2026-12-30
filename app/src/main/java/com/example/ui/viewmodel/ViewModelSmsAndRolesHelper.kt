@@ -1,6 +1,8 @@
 package com.example.ui.viewmodel
 
 import android.app.Application
+import com.example.data.prefs.SmsExtrasState
+import com.example.data.prefs.SmsExtrasStore
 import com.example.system.PrayerModeHelper
 import com.example.system.SmsEvents
 import com.example.system.SmsMessageItem
@@ -16,12 +18,15 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-internal class ViewModelSmsAndRolesHelper(
+class ViewModelSmsAndRolesHelper(
     private val app: Application,
     private val scope: CoroutineScope,
     private val telecom: TelecomHelper,
     private val onMessage: (String) -> Unit,
 ) {
+    val extrasStore = SmsExtrasStore(app)
+    val extrasState: StateFlow<SmsExtrasState> = extrasStore.state
+
     private val _smsThreads = MutableStateFlow<List<SmsThreadSummary>>(emptyList())
     val smsThreads: StateFlow<List<SmsThreadSummary>> = _smsThreads.asStateFlow()
 
@@ -69,6 +74,7 @@ internal class ViewModelSmsAndRolesHelper(
             _activeThreadMessages.value = emptyList()
             return
         }
+        extrasStore.setUnreadOverride(address, false)
         threadLoadJob = scope.launch {
             val msgs = SmsRepository.loadMessagesForAddress(app, address)
             val threads = SmsRepository.loadConversations(app)
@@ -99,6 +105,117 @@ internal class ViewModelSmsAndRolesHelper(
         } else {
             telecom.openSms(address, body, simSlot)
         }
+    }
+
+    fun toggleStarMessage(messageId: Long) {
+        val starred = extrasStore.toggleStar(messageId)
+        onMessage(if (starred) "تم تمييز الرسالة بنجمة" else "تمت إزالة النجمة")
+    }
+
+    fun setStarredForMessages(ids: Collection<Long>, starred: Boolean) {
+        extrasStore.setStarredForAll(ids, starred)
+        onMessage(if (starred) "تم تمييز الرسائل المحددة بنجمة" else "تمت إزالة النجمة عن المحددة")
+    }
+
+    fun deleteMessages(ids: Collection<Long>, onDone: () -> Unit = {}) {
+        if (ids.isEmpty()) return
+        if (!telecom.isDefaultSmsApp()) {
+            onMessage("لحذف الرسائل يجب جعل الهاتف تطبيق الرسائل الافتراضي")
+            return
+        }
+        scope.launch {
+            val count = SmsRepository.deleteMessages(app, ids)
+            if (count > 0) {
+                extrasStore.removeStarredIds(ids)
+                onMessage("تم حذف $count رسالة")
+                val openAddr = _activeThreadAddress.value
+                if (!openAddr.isNullOrBlank()) openThread(openAddr) else refreshSms()
+            } else {
+                onMessage("تعذر حذف الرسائل المحددة")
+            }
+            onDone()
+        }
+    }
+
+    fun deleteThreads(addresses: Collection<String>, includeStarred: Boolean, onDone: () -> Unit = {}) {
+        if (addresses.isEmpty()) return
+        if (!telecom.isDefaultSmsApp()) {
+            onMessage("لحذف المحادثات يجب جعل الهاتف تطبيق الرسائل الافتراضي")
+            return
+        }
+        scope.launch {
+            val allIds = SmsRepository.loadMessageIdsForAddresses(app, addresses)
+            val starred = extrasStore.state.value.starredMessageIds
+            val toDelete = if (includeStarred) allIds else allIds.filterNot { it in starred }
+            if (toDelete.isEmpty()) {
+                onMessage("لا توجد رسائل غير مميزة للحذف")
+                onDone()
+                return@launch
+            }
+            val count = SmsRepository.deleteMessages(app, toDelete)
+            if (count > 0) {
+                extrasStore.removeStarredIds(toDelete)
+                onMessage("تم حذف $count رسالة")
+                refreshSms()
+            } else {
+                onMessage("تعذر حذف المحادثات المحددة")
+            }
+            onDone()
+        }
+    }
+
+    suspend fun findStarredInThreads(addresses: Collection<String>): Int {
+        val allIds = SmsRepository.loadMessageIdsForAddresses(app, addresses)
+        val starred = extrasStore.state.value.starredMessageIds
+        return allIds.count { it in starred }
+    }
+
+    fun togglePinThread(address: String) {
+        val pinned = extrasStore.togglePinThread(address)
+        onMessage(if (pinned) "تم تثبيت المحادثة بالأعلى" else "تم إلغاء تثبيت المحادثة")
+    }
+
+    fun pinThreads(addresses: Collection<String>, pin: Boolean) {
+        extrasStore.pinThreads(addresses, pin)
+        onMessage(if (pin) "تم التثبيت بالأعلى" else "تم إلغاء التثبيت")
+    }
+
+    fun toggleArchiveThread(address: String) {
+        val archived = extrasStore.toggleArchiveThread(address)
+        onMessage(if (archived) "تمت أرشفة المحادثة" else "تمت إعادة المحادثة للوارد")
+    }
+
+    fun archiveThreads(addresses: Collection<String>, archive: Boolean) {
+        extrasStore.archiveThreads(addresses, archive)
+        onMessage(if (archive) "تمت أرشفة المحادثات المحددة" else "تم إلغاء أرشفة المحددة")
+    }
+
+    fun markThreadsUnread(addresses: Collection<String>) {
+        if (addresses.isEmpty()) return
+        scope.launch {
+            addresses.forEach { addr ->
+                extrasStore.setUnreadOverride(addr, true)
+                if (telecom.isDefaultSmsApp()) {
+                    SmsRepository.markThreadUnread(app, addr)
+                }
+            }
+            onMessage("تم تحديد المحادثات كغير مقروءة")
+            refreshSms()
+        }
+    }
+
+    fun saveQuickSlot(index: Int, name: String, phone: String, photoUri: String) {
+        extrasStore.saveQuickSlot(index, name, phone, photoUri)
+        onMessage("تم حفظ الخانة السريعة")
+    }
+
+    fun swapQuickSlots(fromIndex: Int, toIndex: Int) {
+        extrasStore.swapQuickSlots(fromIndex, toIndex)
+    }
+
+    fun clearQuickSlot(index: Int) {
+        extrasStore.clearQuickSlot(index)
+        onMessage("تم تفريغ الخانة")
     }
 
     fun activatePrayerMode(durationMin: Int) {

@@ -30,6 +30,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -51,11 +52,14 @@ import androidx.compose.ui.unit.sp
 import com.example.data.model.AppSettings
 import com.example.data.model.KeypadLettersMode
 import com.example.data.model.KeypadStyle
+import com.example.system.FloatingPreviewData
+import com.example.ui.components.callButtonIconFor
 import com.example.ui.components.simColorFor
 import com.example.ui.components.simIconFor
 import com.example.ui.screens.KEYPAD_ROWS
 import com.example.ui.theme.SalmonDeep
 import com.example.ui.theme.SalmonPrimary
+import com.example.util.ArabicPhoneUtils
 
 private fun toEasternDigits(text: String): String {
     val map = charArrayOf('٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩')
@@ -76,7 +80,12 @@ fun VivoV25eKeypadPreview(
     viewportWidthDp: Dp = VIVO_VIEWPORT_W_DP,
     viewportHeightDp: Dp = VIVO_VIEWPORT_H_DP,
 ) {
-    var previewInput by remember { mutableStateOf("01022360003") }
+    val realLogs by FloatingPreviewData.callLogs.collectAsState()
+    val realContacts by FloatingPreviewData.contacts.collectAsState()
+    val sampleNum = remember(realLogs, realContacts) {
+        FloatingPreviewData.pickCallerSample(realLogs, realContacts).second
+    }
+    var previewInput by remember(sampleNum) { mutableStateOf(sampleNum) }
     val activeSim = settings.defaultSim
 
     VivoV25ePhoneShell(
@@ -95,7 +104,7 @@ fun VivoV25eKeypadPreview(
             onAppend = { ch -> if (previewInput.length < 18) previewInput += ch },
             onDelete = { if (previewInput.isNotEmpty()) previewInput = previewInput.dropLast(1) },
             onClear = { previewInput = "" },
-            onPasteSample = { previewInput = "01122334455" },
+            onPasteSample = { previewInput = sampleNum },
         )
     }
 }
@@ -254,12 +263,15 @@ private fun VivoKeypadViewportContent(
                 }
 
                 if (settings.keypadShowCarrierBadge && input.isNotEmpty()) {
+                    val country = remember(input) { ArabicPhoneUtils.detectCountry(input)?.nameAr.orEmpty() }
+                    val carrier = remember(input) { ArabicPhoneUtils.detectCarrierHint(input) }
+                    val badgeText = listOf(country, carrier).filter { it.isNotBlank() }.joinToString(" • ").ifBlank { "مكالمة" }
                     Surface(
                         shape = RoundedCornerShape(50),
                         color = MaterialTheme.colorScheme.surfaceContainerHigh,
                     ) {
                         Text(
-                            text = "مصر • فودافون • 09:41",
+                            text = badgeText,
                             fontSize = 11.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
@@ -376,7 +388,7 @@ private fun VivoKeypadViewportContent(
                                 .background(Color.White),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Icon(Icons.Default.Call, contentDescription = null, tint = SalmonDeep, modifier = Modifier.size(22.dp))
+                            Icon(callButtonIconFor(settings.callButtonIcon), contentDescription = null, tint = SalmonDeep, modifier = Modifier.size(22.dp))
                         }
                     }
                 } else {
@@ -390,7 +402,7 @@ private fun VivoKeypadViewportContent(
                         contentAlignment = Alignment.Center,
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Icon(Icons.Default.Call, contentDescription = null, tint = Color.White, modifier = Modifier.size(24.dp))
+                            Icon(callButtonIconFor(settings.callButtonIcon), contentDescription = null, tint = Color.White, modifier = Modifier.size(24.dp))
                             Text(if (input.isNotBlank()) "اتصال" else "آخر رقم", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                         }
                     }

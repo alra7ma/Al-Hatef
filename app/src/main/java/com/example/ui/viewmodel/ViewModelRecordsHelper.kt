@@ -367,6 +367,22 @@ internal class ViewModelRecordsHelper(
 
     fun deleteSpeedDial(slotKey: String) { scope.launch { dao.deleteSpeedDial(slotKey) } }
 
+    fun deleteSpeedDialPage(pageToDelete: Int) {
+        scope.launch {
+            val existing = dao.dumpSpeedDial()
+            dao.clearSpeedDial()
+            existing.forEach { entry ->
+                when {
+                    entry.page < pageToDelete -> dao.upsertSpeedDial(entry)
+                    entry.page > pageToDelete -> {
+                        val nextPage = entry.page - 1
+                        dao.upsertSpeedDial(entry.copy(slotKey = "${nextPage}_${entry.slot}", page = nextPage))
+                    }
+                }
+            }
+        }
+    }
+
     fun addQuickReply(title: String, body: String, category: String) {
         if (title.isBlank() || body.isBlank()) return
         scope.launch {

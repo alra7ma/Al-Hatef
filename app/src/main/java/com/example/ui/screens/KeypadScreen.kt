@@ -88,6 +88,7 @@ fun KeypadScreen(
     speedDial: List<SpeedDialEntity>,
     sims: List<SimInfo>,
     settings: AppSettings,
+    lastCallLogNumber: String = "",
     isDefaultDialer: Boolean = true,
     onRequestDialerRole: () -> Unit = {},
     onActivatePrayerMode: (Int) -> Unit = {},
@@ -386,22 +387,23 @@ fun KeypadScreen(
 
         Spacer(Modifier.height(12.dp))
 
+        val latestCallNum = lastCallLogNumber.ifBlank { settings.lastCallNumber }
         if (settings.keypadDualSimCallButtons) {
             KeypadDualSimCallRow(
-                hasInput = input.isNotBlank(), lastCallNumber = settings.lastCallNumber,
+                hasInput = input.isNotBlank(), lastCallNumber = latestCallNum,
                 heightDp = settings.callButtonHeightDp, settings = settings,
                 onCallSim = { simSlot ->
-                    val target = input.ifBlank { settings.lastCallNumber }
+                    val target = input.ifBlank { latestCallNum }
                     if (target.isNotBlank()) { if (input.isBlank()) onReplaceInput(target) else onCall(target, simSlot) }
                 },
             )
         } else {
             KeypadCallActionButton(
-                hasInput = input.isNotBlank(), lastCallNumber = settings.lastCallNumber,
+                hasInput = input.isNotBlank(), lastCallNumber = latestCallNum,
                 heightDp = settings.callButtonHeightDp, widthPercent = settings.callButtonWidthPercent,
                 activeSim = activeSim, settings = settings,
                 onClick = {
-                    val target = input.ifBlank { settings.lastCallNumber }
+                    val target = input.ifBlank { latestCallNum }
                     if (target.isNotBlank()) { if (input.isBlank()) onReplaceInput(target) else onCall(target, activeSim) }
                 },
             )

@@ -147,6 +147,10 @@ object FloatingPreviewOverlay {
         settingsFlow.value = settings
     }
 
+    fun updateRealData(logs: List<com.example.data.model.CallLogEntry>, contacts: List<com.example.data.model.ContactEntry>) {
+        FloatingPreviewData.update(logs, contacts)
+    }
+
     fun hide() {
         showGeneration++
         runOnMain {

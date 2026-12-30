@@ -21,8 +21,10 @@ import androidx.compose.material.icons.filled.FiberManualRecord
 import androidx.compose.material.icons.filled.FlashOn
 import androidx.compose.material.icons.filled.Forum
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.SettingsApplications
 import androidx.compose.material.icons.filled.SimCard
@@ -159,9 +161,6 @@ internal fun ToolsAndSimsPage(
                     showDividerAfter = true,
                     onSelect = { v -> onUpdateSettings { it.copy(defaultSim = v) } },
                 )
-                SettingsToggleItem("زر اتصال لكل شريحة", "زرّا اتصال على لوحة المفاتيح بدل اختيار الشريحة", icon = Icons.Default.Call, iconColor = SettingsBadgeColors.Green, checked = settings.keypadDualSimCallButtons, showDividerAfter = true) { v ->
-                    onUpdateSettings { it.copy(keypadDualSimCallButtons = v) }
-                }
                 SettingsNavRow("مسح سجل المكالمات", subtitle = "حذف جميع سجلات المكالمات من الجهاز", icon = Icons.Default.DeleteSweep, iconColor = SettingsBadgeColors.Red, showDividerAfter = false) {
                     showClearDialog = true
                 }
@@ -307,6 +306,21 @@ internal fun AppearanceSettingsPage(
             )
         }
         item {
+            SettingsSectionHeader("سلوك تبويب الأسماء")
+            SettingsGroupedCard {
+                SettingsDropdownItem(
+                    title = "عند الضغط على جهة اتصال في الأسماء",
+                    subtitle = "اختر بين فتح بطاقة جهة الاتصال أو الاتصال المباشر فوراً",
+                    icon = Icons.Default.People,
+                    iconColor = SettingsBadgeColors.Indigo,
+                    selectedValue = settings.contactsTapAction,
+                    options = listOf("DETAILS" to "عرض جهة الاتصال", "CALL" to "الاتصال المباشر"),
+                    showDividerAfter = false,
+                    onSelect = { v -> onUpdateSettings { it.copy(contactsTapAction = v) } },
+                )
+            }
+        }
+        item {
             SettingsTabsManagerCard(settings = settings, cornerDp = cornerDp, initiallyExpanded = false, onUpdateSettings = onUpdateSettings, onPinTab = onPinTab)
         }
         item {
@@ -398,6 +412,19 @@ internal fun SystemAndAboutPage(
                 onResetSettings = onResetSettings,
                 showHeader = false,
             )
+        }
+        item {
+            SettingsSectionHeader("سلوك القفل")
+            SettingsGroupedCard {
+                SettingsToggleItem(
+                    title = "قفل سجل المكالمات فقط",
+                    subtitle = "يترك لوحة الأرقام متاحة للطوارئ عند تفعيل رمز القفل",
+                    icon = Icons.Default.Lock,
+                    iconColor = SettingsBadgeColors.Purple,
+                    checked = settings.lockRecentsOnly,
+                    showDividerAfter = false,
+                ) { v -> onUpdateSettings { it.copy(lockRecentsOnly = v) } }
+            }
         }
         item {
             SettingsSectionHeader("التشخيص والمعلومات")

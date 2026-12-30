@@ -42,6 +42,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -59,6 +60,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.model.AppSettings
 import com.example.data.model.CallDirection
+import com.example.system.FloatingPreviewData
 import com.example.data.model.CallFilter
 import com.example.data.model.SwipeAction
 import com.example.data.model.formatLastNameFirst
@@ -136,12 +138,40 @@ private fun VivoRecentsViewportContent(
     interactive: Boolean,
 ) {
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val realLogs by FloatingPreviewData.callLogs.collectAsState()
+    val previewSource = remember(realLogs) {
+        if (realLogs.isEmpty()) SAMPLE_RECENTS
+        else {
+            val palette = listOf(Color(0xFFE07A5F), Color(0xFF00897B), Color(0xFF3949AB), Color(0xFFFB8C00), Color(0xFF546E7A))
+            realLogs.take(10).mapIndexed { idx, log ->
+                val dayLbl = ArabicPhoneUtils.formatDayHeader(log.timestamp)
+                val bucket = if (dayLbl == "اليوم") 0 else if (dayLbl == "أمس") 1 else 2
+                SampleRecentsItem(
+                    id = log.id.takeIf { it != 0L } ?: (idx + 1).toLong(),
+                    dayLabel = dayLbl,
+                    name = log.cachedName?.takeIf { it.isNotBlank() },
+                    number = log.number,
+                    direction = log.direction,
+                    durationSec = log.durationSec,
+                    exactTime = ArabicPhoneUtils.formatExactTime(log.timestamp),
+                    relativeTime = ArabicPhoneUtils.formatRelativeTime(log.timestamp),
+                    simSlot = log.simSlot,
+                    isPinned = log.isPinned,
+                    isStarred = log.isStarred,
+                    isSaved = log.isSaved,
+                    note = log.note,
+                    avatarColor = palette[idx % palette.size],
+                    dayBucket = bucket,
+                )
+            }
+        }
+    }
     var activeFilter by remember { mutableStateOf(CallFilter.ALL) }
     var miniPadExpanded by remember(settings.recentsKeepKeypadOpen) { mutableStateOf(settings.recentsKeepKeypadOpen) }
     var miniPadInput by remember { mutableStateOf("") }
 
-    val grouped = remember(activeFilter, settings.groupCallLog, settings.groupCallsByPerson) {
-        val filtered = SAMPLE_RECENTS.filter { item ->
+    val grouped = remember(previewSource, activeFilter, settings.groupCallLog, settings.groupCallsByPerson) {
+        val filtered = previewSource.filter { item ->
             when (activeFilter) {
                 CallFilter.ALL -> true
                 CallFilter.MISSED -> item.direction == CallDirection.MISSED

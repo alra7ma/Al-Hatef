@@ -34,6 +34,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -57,6 +58,7 @@ import com.example.call.InCallActiveControls
 import com.example.call.InCallIncomingControls
 import com.example.call.resolveActiveCallBg
 import com.example.data.model.AppSettings
+import com.example.system.FloatingPreviewData
 import com.example.ui.theme.SalmonDeep
 import com.example.ui.theme.SalmonPrimary
 import com.example.util.ArabicPhoneUtils
@@ -225,10 +227,15 @@ private fun VivoOutgoingCallViewport(
         "BOTTOM" -> 0.dp
         else -> 18.dp
     }
+    val realLogs by FloatingPreviewData.callLogs.collectAsState()
+    val realContacts by FloatingPreviewData.contacts.collectAsState()
+    val (callerName, callerNumber, _) = remember(realLogs, realContacts) {
+        FloatingPreviewData.pickCallerSample(realLogs, realContacts)
+    }
     val previewState = ActiveCallUiState(
         hasCall = true,
-        number = SAMPLE_CALLER_NUMBER,
-        callerName = SAMPLE_CALLER_NAME,
+        number = callerNumber,
+        callerName = callerName,
         callState = if (isConnected) Call.STATE_ACTIVE else Call.STATE_DIALING,
         isIncoming = false,
         isMuted = isMuted,
@@ -358,7 +365,12 @@ private fun VivoCallHeader(
     val nameSp = (if (compact) rawNameSp.coerceAtMost(26) else rawNameSp).sp
     val rawNumSp = settings.inCallNumberSizeSp.coerceIn(13, 26)
     val numSp = (if (compact) rawNumSp.coerceAtMost(15) else rawNumSp).sp
-    val country = remember { ArabicPhoneUtils.detectCountry(SAMPLE_CALLER_NUMBER) }
+    val realLogs by FloatingPreviewData.callLogs.collectAsState()
+    val realContacts by FloatingPreviewData.contacts.collectAsState()
+    val (callerName, callerNumber, _) = remember(realLogs, realContacts) {
+        FloatingPreviewData.pickCallerSample(realLogs, realContacts)
+    }
+    val country = remember(callerNumber) { ArabicPhoneUtils.detectCountry(callerNumber) }
 
     val pulseScale = if (showPulse) {
         val infinite = rememberInfiniteTransition(label = "vivo_call_pulse")
@@ -405,7 +417,7 @@ private fun VivoCallHeader(
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
-                        text = ArabicPhoneUtils.initialsOf(SAMPLE_CALLER_NAME),
+                        text = ArabicPhoneUtils.initialsOf(callerName),
                         color = Color.White,
                         fontSize = (avatarSizeVal * 0.34f).sp,
                         fontWeight = FontWeight.Bold,
@@ -415,7 +427,7 @@ private fun VivoCallHeader(
             Spacer(Modifier.height(if (compact) 8.dp else 14.dp))
         }
         Text(
-            text = SAMPLE_CALLER_NAME,
+            text = callerName,
             color = Color.White,
             style = MaterialTheme.typography.displayMedium.copy(fontSize = nameSp, lineHeight = nameSp * 1.15f),
             textAlign = TextAlign.Center,
@@ -426,7 +438,7 @@ private fun VivoCallHeader(
             Spacer(Modifier.height(if (compact) 3.dp else 6.dp))
             val countrySuffix = if (settings.inCallShowCountryBadge) country?.let { " • ${it.flag} ${it.nameAr}" }.orEmpty() else ""
             Text(
-                text = ArabicPhoneUtils.formatLtr(SAMPLE_CALLER_NUMBER) + countrySuffix,
+                text = ArabicPhoneUtils.formatLtr(callerNumber) + countrySuffix,
                 color = Color(0xFFDDC5BE),
                 style = MaterialTheme.typography.bodyLarge.copy(fontSize = numSp),
                 maxLines = 1,

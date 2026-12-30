@@ -52,6 +52,7 @@ internal object SettingsJsonExtras {
         o.put("inCallDialpadTones", s.inCallDialpadTones)
         o.put("keypadForceVibrate", s.keypadForceVibrate)
         o.put("keypadCallButtonMode", s.keypadCallButtonMode)
+        o.put("callButtonIcon", s.callButtonIcon)
         o.put("keypadVibrationStrength", s.keypadVibrationStrength)
         o.put("recentsShowKeypadFab", s.recentsShowKeypadFab)
         o.put("recentsKeepKeypadOpen", s.recentsKeepKeypadOpen)
@@ -116,6 +117,7 @@ internal object SettingsJsonExtras {
         inCallDialpadTones = o.optBoolean("inCallDialpadTones", base.inCallDialpadTones),
         keypadForceVibrate = o.optBoolean("keypadForceVibrate", base.keypadForceVibrate),
         keypadCallButtonMode = o.optString("keypadCallButtonMode", base.keypadCallButtonMode).takeIf { it in setOf("TAP", "SWIPE") } ?: "TAP",
+        callButtonIcon = o.optString("callButtonIcon", base.callButtonIcon).takeIf { it in setOf("PHONE", "PHONE_IN_TALK", "CALL_MADE", "HEADSET_MIC", "WIFI_CALLING") } ?: "PHONE",
         keypadVibrationStrength = o.optInt("keypadVibrationStrength", base.keypadVibrationStrength).coerceIn(0, 2),
         recentsShowKeypadFab = o.optBoolean("recentsShowKeypadFab", base.recentsShowKeypadFab),
         recentsKeepKeypadOpen = o.optBoolean("recentsKeepKeypadOpen", base.recentsKeepKeypadOpen),

@@ -55,8 +55,8 @@ object TruePhoneT9 {
     private val EMPTY_INT_ARRAY = IntArray(0)
     private const val MAX_T9_QUERY_LEN = 24
     private const val MAX_WORDS = 64
-    private const val MAX_DFS_NODES = 1500
-    private const val MAX_SOLUTIONS = 8
+    private const val MAX_DFS_NODES = 4000
+    private const val MAX_SOLUTIONS = 16
 
     private class WordToken(
         val id: Int,
@@ -172,7 +172,7 @@ object TruePhoneT9 {
                 }
                 if (wLen == 0) continue
 
-                val hasAl = wLen > 2 && rawFirst == 'ا' && rawSecond == 'ل'
+                val hasAl = wLen > 2 && (rawFirst == 'ا' || rawFirst == 'ٱ') && rawSecond == 'ل'
                 // Keep word only if at least one of its valid start characters appears in the query
                 val start0Ok = (dBuf[0] - '0').let { it in 0..9 && qChars[it] } || (aBuf[0] == '7' && qChars[7])
                 val start2Ok = hasAl && ((dBuf[2] - '0').let { it in 0..9 && qChars[it] } || (aBuf[2] == '7' && qChars[7]))

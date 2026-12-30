@@ -29,6 +29,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -45,6 +48,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.model.AppSettings
+import com.example.system.FloatingPreviewData
 import com.example.ui.theme.CallMissedRed
 import com.example.ui.theme.SalmonPrimary
 
@@ -225,8 +229,13 @@ fun LiveInCallPreview(
             ) {
                 Icon(Icons.Default.Person, contentDescription = null, tint = Color.White, modifier = Modifier.size(avatarSize * 0.55f))
             }
+            val realLogs by FloatingPreviewData.callLogs.collectAsState()
+            val realContacts by FloatingPreviewData.contacts.collectAsState()
+            val (sampleName, sampleNum, _) = remember(realLogs, realContacts) {
+                FloatingPreviewData.pickCallerSample(realLogs, realContacts)
+            }
             Text(
-                text = "الرحمة للألوميتال - أحمد قطب",
+                text = sampleName,
                 fontSize = nameSp,
                 fontWeight = FontWeight.Bold,
                 color = Color.White,
@@ -235,7 +244,7 @@ fun LiveInCallPreview(
                 lineHeight = nameSp * 1.25f,
             )
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                Text("01022360003", fontSize = numSp, color = Color.White.copy(alpha = 0.8f))
+                Text(sampleNum, fontSize = numSp, color = Color.White.copy(alpha = 0.8f))
             }
             if (settings.inCallShowTimer) {
                 Text("00:42", fontSize = (8f * s).sp, color = Color.White.copy(alpha = 0.7f))
@@ -278,12 +287,20 @@ fun LiveContactsPreview(
     val avatarSize = ((settings.avatarSizeDp * 0.52f).coerceIn(18f, 34f) * s).dp
     val basePad = if (settings.compactDensity) settings.listRowPaddingDp * 0.65f else settings.listRowPaddingDp.toFloat()
     val rowPadV = (basePad * 0.42f).coerceIn(3f, 11f) * s
-    val samples = listOf(
-        Triple("الرحمة للألوميتال - أحمد قطب", "01022360003", SalmonPrimary),
-        Triple("سارة محمود", "01122334455", Color(0xFF00897B)),
-        Triple("محمد حسن", "01255667788", Color(0xFF3949AB)),
-        Triple("يوسف علي", "01544332211", Color(0xFFFB8C00)),
-    )
+    val realContacts by FloatingPreviewData.contacts.collectAsState()
+    val samples = remember(realContacts) {
+        val tints = listOf(SalmonPrimary, Color(0xFF00897B), Color(0xFF3949AB), Color(0xFFFB8C00))
+        if (realContacts.isNotEmpty()) {
+            realContacts.take(4).mapIndexed { idx, c -> Triple(c.displayName, c.primaryNumber, tints[idx % tints.size]) }
+        } else {
+            listOf(
+                Triple("أحمد محمد", "01022360003", SalmonPrimary),
+                Triple("سارة محمود", "01122334455", Color(0xFF00897B)),
+                Triple("محمد حسن", "01255667788", Color(0xFF3949AB)),
+                Triple("يوسف علي", "01544332211", Color(0xFFFB8C00)),
+            )
+        }
+    }
 
     MiniPhoneFrame(
         label = "معاينة حية لتبويب الأسماء",
@@ -387,13 +404,21 @@ internal fun VivoV25eContactsPreview(
     val corner = settings.cardCornerRadiusDp.coerceIn(10, 26).dp
     val avatarSize = settings.avatarSizeDp.coerceIn(36, 52).dp
     val rowPadV = (if (settings.compactDensity) settings.listRowPaddingDp - 3 else settings.listRowPaddingDp).coerceIn(6, 16).dp
-    val samples = listOf(
-        Triple("الرحمة للألوميتال - أحمد قطب", "01022360003", SalmonPrimary),
-        Triple("سارة محمود", "01122334455", Color(0xFF00897B)),
-        Triple("محمد حسن", "01255667788", Color(0xFF3949AB)),
-        Triple("يوسف علي", "01544332211", Color(0xFFFB8C00)),
-        Triple("فاطمة أحمد", "01099887766", Color(0xFF8E24AA)),
-    )
+    val realContacts by FloatingPreviewData.contacts.collectAsState()
+    val samples = remember(realContacts) {
+        val tints = listOf(SalmonPrimary, Color(0xFF00897B), Color(0xFF3949AB), Color(0xFFFB8C00), Color(0xFF8E24AA))
+        if (realContacts.isNotEmpty()) {
+            realContacts.take(5).mapIndexed { idx, c -> Triple(c.displayName, c.primaryNumber, tints[idx % tints.size]) }
+        } else {
+            listOf(
+                Triple("أحمد محمد", "01022360003", SalmonPrimary),
+                Triple("سارة محمود", "01122334455", Color(0xFF00897B)),
+                Triple("محمد حسن", "01255667788", Color(0xFF3949AB)),
+                Triple("يوسف علي", "01544332211", Color(0xFFFB8C00)),
+                Triple("فاطمة أحمد", "01099887766", Color(0xFF8E24AA)),
+            )
+        }
+    }
     VivoV25ePhoneShell(
         scale = scale,
         showLabel = showLabel,

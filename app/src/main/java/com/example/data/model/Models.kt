@@ -351,6 +351,7 @@ data class AppSettings(
     val inCallDialpadTones: Boolean = true,
     val keypadForceVibrate: Boolean = false,
     val keypadCallButtonMode: String = "TAP", // TAP, SWIPE
+    val callButtonIcon: String = "PHONE", // PHONE, PHONE_IN_TALK, CALL_MADE, HEADSET_MIC, WIFI_CALLING
     val keypadVibrationStrength: Int = 1, // 0=light, 1=medium, 2=strong
     val recentsShowKeypadFab: Boolean = false,
     val recentsKeepKeypadOpen: Boolean = false,

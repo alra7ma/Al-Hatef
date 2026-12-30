@@ -123,7 +123,7 @@ internal fun RecentsAndCallingPage(
 
             // 1. Tap behavior, start tab, safety & privacy lock
             item {
-                SettingsSectionHeader("سلوك الضغط وفتح التطبيق والحماية")
+                SettingsSectionHeader("سلوك الضغط والتأكيد")
                 SettingsGroupedCard {
                     SettingsDropdownItem(
                         title = "عند الضغط على جهة اتصال في السجل",
@@ -134,26 +134,6 @@ internal fun RecentsAndCallingPage(
                         options = listOf("DETAILS" to "عرض التفاصيل", "CALL" to "الاتصال المباشر"),
                         showDividerAfter = true,
                         onSelect = { v -> onUpdateSettings { it.copy(recentsTapAction = v) } },
-                    )
-                    SettingsDropdownItem(
-                        title = "عند الضغط على جهة اتصال في الأسماء",
-                        subtitle = "اختر بين عرض جهة الاتصال أو الاتصال المباشر فوراً",
-                        icon = Icons.Default.People,
-                        iconColor = SettingsBadgeColors.Indigo,
-                        selectedValue = settings.contactsTapAction,
-                        options = listOf("DETAILS" to "عرض جهة الاتصال", "CALL" to "الاتصال المباشر"),
-                        showDividerAfter = true,
-                        onSelect = { v -> onUpdateSettings { it.copy(contactsTapAction = v) } },
-                    )
-                    SettingsDropdownItem(
-                        title = "فتح الهاتف على",
-                        subtitle = "علامة التبويب التي يعرضها التطبيق عند التشغيل",
-                        icon = Icons.Default.Home,
-                        iconColor = SettingsBadgeColors.Blue,
-                        selectedValue = settings.startTab,
-                        options = AppTab.entries.filter { it != AppTab.SETTINGS }.map { it to it.labelAr },
-                        showDividerAfter = true,
-                        onSelect = { v -> onUpdateSettings { it.copy(startTab = v) } },
                     )
                     SettingsToggleItem(
                         title = "التأكيد قبل الاتصال",
@@ -169,16 +149,8 @@ internal fun RecentsAndCallingPage(
                         icon = Icons.Default.AccessAlarm,
                         iconColor = SettingsBadgeColors.Orange,
                         checked = settings.missedCallReminder60Min,
-                        showDividerAfter = true,
-                    ) { v -> onUpdateSettings { it.copy(missedCallReminder60Min = v) } }
-                    SettingsToggleItem(
-                        title = "قفل سجل المكالمات فقط",
-                        subtitle = "يترك لوحة الأرقام متاحة للطوارئ عند تفعيل القفل",
-                        icon = Icons.Default.Lock,
-                        iconColor = SettingsBadgeColors.Purple,
-                        checked = settings.lockRecentsOnly,
                         showDividerAfter = false,
-                    ) { v -> onUpdateSettings { it.copy(lockRecentsOnly = v) } }
+                    ) { v -> onUpdateSettings { it.copy(missedCallReminder60Min = v) } }
                 }
             }
 
@@ -242,22 +214,6 @@ internal fun RecentsAndCallingPage(
                     icon = Icons.Default.Palette,
                     showHeader = false,
                 ) {
-                    Text("السمة اللونية:", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = settingsAccent())
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        items(AppThemeMode.entries) { mode ->
-                            val sel = settings.themeMode == mode
-                            FilterChip(
-                                selected = sel,
-                                onClick = { onUpdateSettings { it.copy(themeMode = mode) } },
-                                label = { Text(mode.labelAr, fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium) },
-                                shape = RoundedCornerShape(50),
-                                border = null,
-                                colors = chipColors,
-                            )
-                        }
-                    }
-
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
                     SettingsSwitchRow(
                         label = "كثافة مضغوطة (مساحات أقل)",
                         subtitle = "تعرض عدداً أكبر من المكالمات على الشاشة",

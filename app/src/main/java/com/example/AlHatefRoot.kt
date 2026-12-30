@@ -68,6 +68,7 @@ import com.example.call.ActiveCallUiState
 import com.example.call.InCallScreen
 import com.example.data.model.AppTab
 import com.example.data.model.ToolsDestination
+import com.example.system.FloatingPreviewOverlay
 import com.example.ui.components.AlHatefBottomBar
 import com.example.ui.components.PinLockOverlay
 import com.example.ui.screens.ContactsScreen
@@ -115,6 +116,7 @@ internal fun AlHatefRoot(
     val smsThreads by viewModel.smsThreads.collectAsStateWithLifecycle()
     val activeThreadAddress by viewModel.activeThreadAddress.collectAsStateWithLifecycle()
     val activeThreadMessages by viewModel.activeThreadMessages.collectAsStateWithLifecycle()
+    val smsExtras by viewModel.smsExtras.collectAsStateWithLifecycle()
     val isLocked by viewModel.isLocked.collectAsStateWithLifecycle()
     val isRecentsUnlocked by viewModel.isRecentsUnlocked.collectAsStateWithLifecycle()
     val isDecoyMode by viewModel.isDecoyMode.collectAsStateWithLifecycle()
@@ -144,6 +146,7 @@ internal fun AlHatefRoot(
         lifecycleOwner.lifecycle.addObserver(obs); onDispose { lifecycleOwner.lifecycle.removeObserver(obs) }
     }
     LaunchedEffect(Unit) { viewModel.snackbar.collect { msg -> snackbarHostState.showSnackbar(msg) } }
+    LaunchedEffect(allCallLogs, allContacts) { FloatingPreviewOverlay.updateRealData(allCallLogs, allContacts) }
 
     val homeTab = remember(settings.tabOrderCsv, settings.hiddenTabsCsv) {
         val visible = settings.visibleTabs().filter { it != AppTab.SETTINGS && it != AppTab.KEYPAD }
@@ -359,6 +362,7 @@ internal fun AlHatefRoot(
                                     input = dialInput, matches = keypadMatches, matchItems = keypadMatchItems,
                                     clipboardPhone = clipboardPhone, clipboardPhones = clipboardPhones,
                                     speedDial = if (isDecoyMode) emptyList() else speedDial, sims = sims, settings = settings,
+                                    lastCallLogNumber = allCallLogs.firstOrNull { it.number.isNotBlank() }?.number.orEmpty(),
                                     isDefaultDialer = isDefaultDialer,
                                     onRequestDialerRole = requestDialerRole,
                                     onActivatePrayerMode = { viewModel.activatePrayerMode(it) },
@@ -442,12 +446,22 @@ internal fun AlHatefRoot(
                                             viewModel.updateSettings { it.copy(favoritePageNamesCsv = names.joinToString(",")) }
                                         }
                                     },
+                                    onDeleteFavoritePage = { pageIdx ->
+                                        val names = settings.favoritePageNames().toMutableList()
+                                        if (names.size > 1 && pageIdx in 1..names.size) {
+                                            names.removeAt(pageIdx - 1)
+                                            viewModel.deleteSpeedDialPage(pageIdx)
+                                            viewModel.updateSettings { it.copy(favoritePagesCount = names.size, favoritePageNamesCsv = names.joinToString(",")) }
+                                            viewModel.showMessage("تم حذف الصفحة وإعادة ترقيم الصفحات")
+                                        }
+                                    },
                                 )
                                 AppTab.MESSAGES -> MessagesScreen(
                                     contacts = allContacts, recentLogs = allCallLogs, callCounts = callCounts,
                                     quickReplies = quickReplies, customGroups = if (isDecoyMode) emptyList() else customGroups,
                                     smsThreads = if (isDecoyMode) emptyList() else smsThreads, activeThreadAddress = if (isDecoyMode) null else activeThreadAddress,
-                                    activeThreadMessages = if (isDecoyMode) emptyList() else activeThreadMessages, isDefaultSmsApp = isDefaultSms,
+                                    activeThreadMessages = if (isDecoyMode) emptyList() else activeThreadMessages,
+                                    smsExtras = smsExtras, isDefaultSmsApp = isDefaultSms,
                                     settings = settings, onRequestDefaultSms = requestSmsRole,
                                     onOpenThread = { viewModel.openSmsThread(it) },
                                     onCall = { num, sim -> viewModel.requestCall(num, sim) },
@@ -460,6 +474,18 @@ internal fun AlHatefRoot(
                                     onDeleteQuickReply = { viewModel.deleteQuickReply(it) },
                                     onCopy = { viewModel.telecom.copyToClipboard("message", it); viewModel.showMessage("تم نسخ النص") },
                                     onShare = { viewModel.telecom.shareText("رسالة", it) },
+                                    onToggleStarMessage = { viewModel.smsActions.toggleStarMessage(it) },
+                                    onSetStarredForMessages = { ids, starred -> viewModel.smsActions.setStarredForMessages(ids, starred) },
+                                    onDeleteMessages = { viewModel.smsActions.deleteMessages(it) },
+                                    onBlockNumbers = { nums -> nums.forEach { viewModel.blockNumber(it) } },
+                                    onCheckStarredInThreads = { addrs -> viewModel.smsActions.findStarredInThreads(addrs) },
+                                    onDeleteThreads = { addrs, inc -> viewModel.smsActions.deleteThreads(addrs, inc) },
+                                    onArchiveThreads = { addrs, arch -> viewModel.smsActions.archiveThreads(addrs, arch) },
+                                    onPinThreads = { addrs, pin -> viewModel.smsActions.pinThreads(addrs, pin) },
+                                    onMarkThreadsUnread = { addrs -> viewModel.smsActions.markThreadsUnread(addrs) },
+                                    onSaveQuickSlot = { i, n, p, u -> viewModel.smsActions.saveQuickSlot(i, n, p, u) },
+                                    onSwapQuickSlots = { f, t -> viewModel.smsActions.swapQuickSlots(f, t) },
+                                    onClearQuickSlot = { i -> viewModel.smsActions.clearQuickSlot(i) },
                                 )
                                 AppTab.SETTINGS -> {
                                     val hasCallPhonePerm = remember(resumeTick, hasContactsPerm, hasCallLogPerm, isDefaultDialer) { viewModel.telecom.hasCallPhonePermission() }

@@ -23,10 +23,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.Voicemail
 import androidx.compose.material.icons.outlined.Close
+import com.example.ui.components.callButtonIconFor
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
@@ -365,7 +365,7 @@ internal fun KeypadCallActionButton(
     val btnIcon = when (activeSim) {
         1 -> simIconFor(settings.sim1IconName)
         2 -> simIconFor(settings.sim2IconName)
-        else -> Icons.Default.Call
+        else -> callButtonIconFor(settings.callButtonIcon)
     }
     if (settings.keypadCallButtonMode == "SWIPE") {
         val density = LocalDensity.current

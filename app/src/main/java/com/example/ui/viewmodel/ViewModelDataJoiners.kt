@@ -211,7 +211,7 @@ internal fun matchKeypadItems(
             .thenByDescending { it.starred }
             .thenByDescending { it.score }
     )
-    return if (scored.size <= 15) scored.map { it.item } else scored.subList(0, 15).map { it.item }
+    return if (scored.size <= 100) scored.map { it.item } else scored.subList(0, 100).map { it.item }
 }
 
 private data class ScoredKeypadItem(

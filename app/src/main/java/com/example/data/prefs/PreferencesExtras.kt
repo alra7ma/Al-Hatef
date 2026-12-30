@@ -60,6 +60,7 @@ internal object PreferencesExtraKeys {
     val INCALL_DIALPAD_TONES = booleanPreferencesKey("incall_dialpad_tones")
     val KEYPAD_FORCE_VIBRATE = booleanPreferencesKey("keypad_force_vibrate")
     val KEYPAD_CALL_BTN_MODE = stringPreferencesKey("keypad_call_btn_mode")
+    val CALL_BUTTON_ICON = stringPreferencesKey("call_button_icon")
     val KEYPAD_VIB_STRENGTH = intPreferencesKey("keypad_vib_strength")
     val RECENTS_SHOW_KEYPAD_FAB = booleanPreferencesKey("recents_show_keypad_fab")
     val RECENTS_KEEP_KEYPAD_OPEN = booleanPreferencesKey("recents_keep_keypad_open")
@@ -128,6 +129,7 @@ internal fun MutablePreferences.writeSettingsExtras(updated: AppSettings) {
     this[k.INCALL_DIALPAD_TONES] = updated.inCallDialpadTones
     this[k.KEYPAD_FORCE_VIBRATE] = updated.keypadForceVibrate
     this[k.KEYPAD_CALL_BTN_MODE] = updated.keypadCallButtonMode
+    this[k.CALL_BUTTON_ICON] = updated.callButtonIcon
     this[k.KEYPAD_VIB_STRENGTH] = updated.keypadVibrationStrength
     this[k.RECENTS_SHOW_KEYPAD_FAB] = updated.recentsShowKeypadFab
     this[k.RECENTS_KEEP_KEYPAD_OPEN] = updated.recentsKeepKeypadOpen
@@ -194,6 +196,7 @@ internal fun Preferences.applySettingsExtras(base: AppSettings): AppSettings {
         inCallDialpadTones = this[k.INCALL_DIALPAD_TONES] ?: true,
         keypadForceVibrate = this[k.KEYPAD_FORCE_VIBRATE] ?: false,
         keypadCallButtonMode = this[k.KEYPAD_CALL_BTN_MODE] ?: "TAP",
+        callButtonIcon = this[k.CALL_BUTTON_ICON] ?: "PHONE",
         keypadVibrationStrength = this[k.KEYPAD_VIB_STRENGTH] ?: 1,
         recentsShowKeypadFab = this[k.RECENTS_SHOW_KEYPAD_FAB] ?: false,
         recentsKeepKeypadOpen = this[k.RECENTS_KEEP_KEYPAD_OPEN] ?: false,

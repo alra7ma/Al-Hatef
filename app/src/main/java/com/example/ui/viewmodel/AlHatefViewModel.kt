@@ -142,8 +142,8 @@ class AlHatefViewModel(application: Application) : AndroidViewModel(application)
     val smsThreads = smsRolesHelper.smsThreads
     val activeThreadMessages = smsRolesHelper.activeThreadMessages
     val activeThreadAddress = smsRolesHelper.activeThreadAddress
-    val isDefaultSms = smsRolesHelper.isDefaultSms
-    val isDefaultDialer = smsRolesHelper.isDefaultDialer
+    val isDefaultSms = smsRolesHelper.isDefaultSms; val isDefaultDialer = smsRolesHelper.isDefaultDialer
+    val smsActions: ViewModelSmsAndRolesHelper get() = smsRolesHelper; val smsExtras = smsRolesHelper.extrasState
 
     // Room Flows
     val blockedRules = dao.observeBlockedRules().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -345,7 +345,7 @@ class AlHatefViewModel(application: Application) : AndroidViewModel(application)
     fun requestCall(rawNumber: String, simSlot: Int = settings.value.defaultSim) {
         val cleaned = ArabicPhoneUtils.cleanDialInput(rawNumber, settings.value.convertEasternDigits)
         if (cleaned.isBlank()) {
-            val last = settings.value.lastCallNumber
+            val last = allCallLogs.value.firstOrNull { it.number.isNotBlank() }?.number ?: settings.value.lastCallNumber
             if (last.isNotBlank()) _dialInput.value = last else showMessage("أدخل رقماً للاتصال")
             return
         }
@@ -414,6 +414,7 @@ class AlHatefViewModel(application: Application) : AndroidViewModel(application)
     fun deleteReminder(id: Long) = recordsHelper.deleteReminder(id)
     fun setSpeedDial(page: Int, slot: Int, label: String, phone: String) = recordsHelper.setSpeedDial(page, slot, label, phone)
     fun deleteSpeedDial(slotKey: String) = recordsHelper.deleteSpeedDial(slotKey)
+    fun deleteSpeedDialPage(page: Int) = recordsHelper.deleteSpeedDialPage(page)
     fun addQuickReply(title: String, body: String, category: String = "عام") = recordsHelper.addQuickReply(title, body, category)
     fun deleteQuickReply(id: Long) = recordsHelper.deleteQuickReply(id)
     fun saveQuickRejectReplies(bodies: List<String>) = recordsHelper.saveQuickRejectReplies(bodies)
@@ -486,11 +487,9 @@ class AlHatefViewModel(application: Application) : AndroidViewModel(application)
     fun clearLocalExtras() = backupHelper.clearLocalExtras()
 
     // In-app SMS & Prayer Mode
-    fun refreshSmsAndRoles() = smsRolesHelper.refreshRolesAndSms()
-    fun openSmsThread(address: String?) = smsRolesHelper.openThread(address)
+    fun refreshSmsAndRoles() = smsRolesHelper.refreshRolesAndSms(); fun openSmsThread(address: String?) = smsRolesHelper.openThread(address)
     fun sendSms(address: String, body: String, simSlot: Int) = smsRolesHelper.sendSms(address, body, simSlot)
-    fun activatePrayerMode(durationMin: Int) = smsRolesHelper.activatePrayerMode(durationMin)
-    fun restorePrayerMode() = smsRolesHelper.restorePrayerMode()
+    fun activatePrayerMode(durationMin: Int) = smsRolesHelper.activatePrayerMode(durationMin); fun restorePrayerMode() = smsRolesHelper.restorePrayerMode()
 
     override fun onCleared() {
         super.onCleared()
