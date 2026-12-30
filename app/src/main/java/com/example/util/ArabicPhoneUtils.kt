@@ -131,15 +131,15 @@ object ArabicPhoneUtils {
     }
 
     fun charToT9Digit(ch: Char): Char? {
-        // Requested Arabic T9 keypad distribution:
-        // 2: ب ت ة ث | 3: ا أ آ إ ء | 4: س ش ص ض | 5: د ذ ر ز | 6: ج ح خ | 7: ن ه و ي | 8: ف ق ك ل م | 9: ط ظ ع غ
+        // True Phone Arabic T9 keypad distribution:
+        // 2: ب ت ة ث | 3: ا أ آ إ ؤ ئ ء | 4: س ش ص ض | 5: د ذ ر ز | 6: ج ح خ | 7: ن ه و ي ى | 8: ف ق ك ل م | 9: ط ظ ع غ
         return when (ch.lowercaseChar()) {
             in 'a'..'c', 'ب', 'ت', 'ة', 'ث', 'پ' -> '2'
-            in 'd'..'f', 'ا', 'أ', 'آ', 'إ', 'ٱ', 'ء' -> '3'
+            in 'd'..'f', 'ا', 'أ', 'آ', 'إ', 'ٱ', 'ؤ', 'ئ', 'ء' -> '3'
             in 'g'..'i', 'س', 'ش', 'ص', 'ض' -> '4'
             in 'j'..'l', 'د', 'ذ', 'ر', 'ز' -> '5'
             in 'm'..'o', 'ج', 'چ', 'ح', 'خ' -> '6'
-            in 'p'..'s', 'ن', 'ه', 'و', 'ؤ', 'ي', 'ى', 'ئ' -> '7'
+            in 'p'..'s', 'ن', 'ه', 'و', 'ي', 'ى' -> '7'
             in 't'..'v', 'ف', 'ڤ', 'ق', 'ك', 'گ', 'ل', 'م' -> '8'
             in 'w'..'z', 'ط', 'ظ', 'ع', 'غ' -> '9'
             in '0'..'9' -> ch
@@ -214,17 +214,11 @@ object ArabicPhoneUtils {
             if (initials.contains(qNoSpaces)) return true
         }
 
-        // Arabic + English T9 matching (allows spaces/dashes/parens in typed digits)
+        // True Phone-style Arabic + English T9 matching (allows spaces/dashes/parens & word jumps)
         val isT9DigitQuery = qDigits.isNotEmpty() && westernQ.all { it in '0'..'9' || it.isWhitespace() || it in "-()." }
         if (isT9DigitQuery) {
-            // Check raw T9 first so ta marbuta ('ة' -> '2') matches its explicit keypad key,
-            // and fall back to normalized T9 ('ة' -> 'ه' -> '7') only if 'ة' is present.
-            if (toT9(name).contains(qDigits)) return true
-            if (name.indexOf('ة') >= 0 && toT9(normName).contains(qDigits)) return true
-            if (extraText.isNotBlank()) {
-                if (toT9(extraText).contains(qDigits)) return true
-                if (extraText.indexOf('ة') >= 0 && toT9(normExtra).contains(qDigits)) return true
-            }
+            val extras = if (extraText.isNotBlank()) listOf(extraText) else emptyList()
+            if (TruePhoneT9.matchContactFields(name, extras, qDigits).matched) return true
             if (qDigits.length in 2..6 && wordInitialsT9(normName).contains(qDigits)) return true
         }
         // Fuzzy match for minor Arabic/English spelling typos (reusing already normalized strings)

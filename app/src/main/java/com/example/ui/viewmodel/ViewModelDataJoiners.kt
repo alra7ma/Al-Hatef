@@ -102,43 +102,114 @@ internal fun contactCallCount(contact: ContactEntry, callCounts: Map<String, Int
     return total
 }
 
+data class KeypadMatchItem(
+    val contact: ContactEntry,
+    val nameHighlightIndices: IntArray = IntArray(0),
+    val secondaryText: String = "",
+    val secondaryHighlightIndices: IntArray = IntArray(0),
+    val numberMatchQuery: String = "",
+) {
+    override fun equals(other: Any?): Boolean =
+        other is KeypadMatchItem &&
+            contact == other.contact &&
+            secondaryText == other.secondaryText &&
+            numberMatchQuery == other.numberMatchQuery &&
+            nameHighlightIndices.contentEquals(other.nameHighlightIndices) &&
+            secondaryHighlightIndices.contentEquals(other.secondaryHighlightIndices)
+
+    override fun hashCode(): Int {
+        var r = contact.hashCode()
+        r = 31 * r + nameHighlightIndices.contentHashCode()
+        r = 31 * r + secondaryText.hashCode()
+        r = 31 * r + secondaryHighlightIndices.contentHashCode()
+        r = 31 * r + numberMatchQuery.hashCode()
+        return r
+    }
+}
+
 internal fun matchKeypadContacts(
     query: String,
     contacts: List<ContactEntry>,
     callCounts: Map<String, Int> = emptyMap(),
-): List<ContactEntry> {
+): List<ContactEntry> = matchKeypadItems(query, contacts, callCounts).map { it.contact }
+
+internal fun matchKeypadItems(
+    query: String,
+    contacts: List<ContactEntry>,
+    callCounts: Map<String, Int> = emptyMap(),
+): List<KeypadMatchItem> {
     if (query.isBlank()) return emptyList()
     val cleanQ = ArabicPhoneUtils.convertEasternDigits(query.trim())
     val qDigits = ArabicPhoneUtils.digitsOnly(cleanQ)
-    val scored = ArrayList<Triple<ContactEntry, Int, Int>>(32)
+    val isDigitQuery = qDigits.isNotEmpty() && cleanQ.all { it in '0'..'9' || it.isWhitespace() || it in "-()." }
+    val scored = ArrayList<ScoredKeypadItem>(32)
+
     for (c in contacts) {
         if (c.isArchived || c.isVaulted) continue
-        val extra = if (c.notes.isBlank() && c.organization.isBlank() && c.jobTitle.isBlank() && c.customTag.isBlank()) ""
-        else "${c.notes} ${c.organization} ${c.jobTitle} ${c.customTag}"
-        val matchedByAltNumber = qDigits.isNotEmpty() && c.numbers.any {
-            ArabicPhoneUtils.digitsOnly(it.number).contains(qDigits)
+        val secondaryFields = buildList {
+            if (c.organization.isNotBlank()) add(c.organization)
+            if (c.jobTitle.isNotBlank()) add(c.jobTitle)
+            if (c.customTag.isNotBlank()) add(c.customTag)
+            if (c.notes.isNotBlank()) add(c.notes)
         }
-        if (!matchedByAltNumber && !ArabicPhoneUtils.matchesQuery(cleanQ, c.displayName, c.primaryNumber, extra)) continue
+        val defaultHint = c.organization.ifBlank { c.customTag }
+
+        val numMatched = qDigits.isNotEmpty() && (
+            ArabicPhoneUtils.digitsOnly(c.primaryNumber).contains(qDigits) ||
+                c.numbers.any { ArabicPhoneUtils.digitsOnly(it.number).contains(qDigits) }
+            )
+        val t9Match = if (isDigitQuery) {
+            com.example.util.TruePhoneT9.matchContactFields(c.displayName, secondaryFields, qDigits)
+        } else null
+        val textMatched = if (!isDigitQuery && !numMatched) {
+            val extra = secondaryFields.joinToString(" ")
+            ArabicPhoneUtils.matchesQuery(cleanQ, c.displayName, c.primaryNumber, extra)
+        } else false
+
+        if (!numMatched && t9Match?.matched != true && !textMatched) continue
 
         val calls = contactCallCount(c, callCounts)
-        val allNumDigits = if (qDigits.isNotEmpty()) {
-            (sequenceOf(c.primaryNumber) + c.numbers.asSequence().map { it.number })
-                .map { ArabicPhoneUtils.digitsOnly(it) }
-                .filter { it.isNotEmpty() }
-                .toList()
-        } else emptyList()
-        val nameT9 = if (qDigits.isNotEmpty()) ArabicPhoneUtils.toT9(c.displayName) else ""
-        val wordInitT9 = if (qDigits.length in 2..6) ArabicPhoneUtils.wordInitialsT9(c.displayName) else ""
-        val relevance = when {
-            qDigits.isNotEmpty() && allNumDigits.any { it.startsWith(qDigits) } -> 100
-            qDigits.isNotEmpty() && nameT9.startsWith(qDigits) -> 92
-            qDigits.length in 2..6 && wordInitT9.startsWith(qDigits) -> 88
-            qDigits.isNotEmpty() && nameT9.contains(qDigits) -> 80
-            qDigits.isNotEmpty() && allNumDigits.any { it.contains(qDigits) } -> 70
-            else -> 50
-        } + (if (c.isStarred) 15 else 0) + (if (c.preferredSim in 1..2) 3 else 0)
-        scored.add(Triple(c, calls, relevance))
+        val numStartsWith = numMatched && (
+            ArabicPhoneUtils.digitsOnly(c.primaryNumber).startsWith(qDigits) ||
+                c.numbers.any { ArabicPhoneUtils.digitsOnly(it.number).startsWith(qDigits) }
+            )
+        val t9Score = if (t9Match?.matched == true) t9Match.score else 0
+        val nameIdx = t9Match?.nameIndices ?: IntArray(0)
+        val secIdx = t9Match?.secondaryIndices ?: IntArray(0)
+        val isNameContiguous = t9Match?.matched == true && secIdx.isEmpty() && t9Match.isContiguous
+        val tier = when {
+            numStartsWith -> 6
+            isNameContiguous && t9Score >= 1000 -> 5
+            numMatched -> 4
+            isNameContiguous -> 3
+            t9Match?.matched == true && secIdx.isEmpty() -> 2
+            t9Match?.matched == true -> 1
+            else -> 0
+        }
+        val matchedSec = t9Match?.matchedSecondary.orEmpty()
+        val item = KeypadMatchItem(
+            contact = c,
+            nameHighlightIndices = nameIdx,
+            secondaryText = matchedSec.ifBlank { defaultHint },
+            secondaryHighlightIndices = secIdx,
+            numberMatchQuery = if (numMatched) qDigits else "",
+        )
+        scored.add(ScoredKeypadItem(item, tier, calls, c.isStarred, t9Score))
     }
-    scored.sortWith(compareByDescending<Triple<ContactEntry, Int, Int>> { it.second }.thenByDescending { it.third })
-    return if (scored.size <= 10) scored.map { it.first } else scored.subList(0, 10).map { it.first }
+
+    scored.sortWith(
+        compareByDescending<ScoredKeypadItem> { it.tier }
+            .thenByDescending { it.calls }
+            .thenByDescending { it.starred }
+            .thenByDescending { it.score }
+    )
+    return if (scored.size <= 15) scored.map { it.item } else scored.subList(0, 15).map { it.item }
 }
+
+private data class ScoredKeypadItem(
+    val item: KeypadMatchItem,
+    val tier: Int,
+    val calls: Int,
+    val starred: Boolean,
+    val score: Int,
+)

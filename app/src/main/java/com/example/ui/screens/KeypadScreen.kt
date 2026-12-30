@@ -26,7 +26,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Backspace
-import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.SwapHoriz
@@ -36,8 +35,6 @@ import androidx.compose.material.icons.outlined.Sms
 import androidx.compose.material.icons.outlined.Tag
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -74,12 +71,10 @@ import com.example.data.model.AppSettings
 import com.example.data.model.ContactEntry
 import com.example.data.model.SimInfo
 import com.example.system.PrayerModeHelper
-import com.example.ui.components.appCardBorder
-import com.example.ui.components.ContactAvatar
-import com.example.ui.components.CopyableText
 import com.example.ui.components.DefaultDialerPromptBanner
 import com.example.ui.components.LtrPhoneText
 import com.example.ui.components.WhatsAppBrandIcon
+import com.example.ui.viewmodel.KeypadMatchItem
 import com.example.util.ArabicPhoneUtils
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -87,6 +82,7 @@ import com.example.util.ArabicPhoneUtils
 fun KeypadScreen(
     input: String,
     matches: List<ContactEntry>,
+    matchItems: List<KeypadMatchItem> = emptyList(),
     clipboardPhone: String?,
     clipboardPhones: List<String> = emptyList(),
     speedDial: List<SpeedDialEntity>,
@@ -218,43 +214,22 @@ fun KeypadScreen(
 
         // T9 Smart Matches List
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-            if (matches.isNotEmpty()) {
+            val displayItems = remember(matchItems, matches) {
+                if (matchItems.isNotEmpty()) matchItems else matches.map { KeypadMatchItem(it) }
+            }
+            if (displayItems.isNotEmpty()) {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    items(matches, key = { it.id }) { contact ->
-                        Card(
+                    items(displayItems, key = { it.contact.id }) { item ->
+                        val contact = item.contact
+                        KeypadMatchRow(
+                            item = item,
                             onClick = { onContactClick(contact) },
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(18.dp),
-                            border = appCardBorder(alpha = 0.35f),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            ) {
-                                ContactAvatar(contact.displayName, contact.photoUri, size = 40.dp, isStarred = contact.isStarred, tag = contact.customTag)
-                                Column(modifier = Modifier.weight(1f)) {
-                                    CopyableText(contact.displayName, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    val hint = contact.organization.ifBlank { contact.customTag }
-                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        LtrPhoneText(contact.primaryNumber, style = MaterialTheme.typography.bodySmall)
-                                        if (hint.isNotBlank()) {
-                                            CopyableText("• $hint", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        }
-                                    }
-                                }
-                                IconButton(onClick = { onWhatsApp(contact.primaryNumber) }) {
-                                    WhatsAppBrandIcon(size = 22.dp)
-                                }
-                                IconButton(onClick = { onCall(contact.primaryNumber, contact.preferredSim) }) {
-                                    Icon(Icons.Default.Call, contentDescription = "اتصال", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
-                                }
-                            }
-                        }
+                            onWhatsApp = { onWhatsApp(contact.primaryNumber) },
+                            onCall = { onCall(contact.primaryNumber, contact.preferredSim) },
+                        )
                     }
                 }
             } else if (input.isNotBlank()) {

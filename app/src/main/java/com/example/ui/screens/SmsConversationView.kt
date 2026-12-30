@@ -7,11 +7,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
@@ -26,7 +28,9 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -142,7 +146,33 @@ internal fun SmsConversationThreadScreen(
         androidx.compose.runtime.mutableIntStateOf(simPrefs.getInt(address, simSlot))
     }
     var draft by remember { mutableStateOf("") }
-    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 6.dp)) {
+    val listState = rememberLazyListState()
+    var scrolledForAddress by remember(address) { mutableStateOf<String?>(null) }
+    var unreadAnchorId by remember(address) { mutableStateOf<Long?>(null) }
+    var lastSeenCount by remember(address) { mutableIntStateOf(0) }
+
+    val orderedMessages = remember(messages) {
+        messages.sortedWith(compareBy<SmsMessageItem> { it.date }.thenBy { it.id })
+    }
+
+    LaunchedEffect(address, orderedMessages) {
+        if (orderedMessages.isEmpty()) return@LaunchedEffect
+        if (scrolledForAddress != address) {
+            val firstUnreadIdx = orderedMessages.indexOfFirst { !it.isOutgoing && !it.read }
+            unreadAnchorId = if (firstUnreadIdx >= 0) orderedMessages[firstUnreadIdx].id else null
+            val targetIdx = if (firstUnreadIdx >= 0) firstUnreadIdx else orderedMessages.lastIndex
+            listState.scrollToItem(targetIdx)
+            scrolledForAddress = address
+            lastSeenCount = orderedMessages.size
+        } else if (orderedMessages.size > lastSeenCount) {
+            listState.animateScrollToItem(orderedMessages.lastIndex)
+            lastSeenCount = orderedMessages.size
+        } else {
+            lastSeenCount = orderedMessages.size
+        }
+    }
+
+    Column(modifier = Modifier.fillMaxSize().imePadding().padding(horizontal = 12.dp, vertical = 6.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -161,27 +191,49 @@ internal fun SmsConversationThreadScreen(
             }
         }
         LazyColumn(
+            state = listState,
             modifier = Modifier.weight(1f).fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(6.dp),
             contentPadding = PaddingValues(vertical = 6.dp),
         ) {
-            itemsIndexed(messages, key = { idx, it -> "msg_${idx}_${it.id}" }) { _, msg ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = if (msg.isOutgoing) Arrangement.Start else Arrangement.End,
-                ) {
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = if (msg.isOutgoing) MaterialTheme.colorScheme.primaryContainer
-                        else MaterialTheme.colorScheme.surfaceContainerHigh,
+            itemsIndexed(orderedMessages, key = { idx, it -> "msg_${idx}_${it.id}" }) { _, msg ->
+                Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (unreadAnchorId != null && msg.id == unreadAnchorId) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                            horizontalArrangement = Arrangement.Center,
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = MaterialTheme.colorScheme.primaryContainer,
+                            ) {
+                                Text(
+                                    text = "رسائل غير مقروءة",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                                )
+                            }
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = if (msg.isOutgoing) Arrangement.Start else Arrangement.End,
                     ) {
-                        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-                            CopyableText(msg.body, style = MaterialTheme.typography.bodyMedium)
-                            Text(
-                                ArabicPhoneUtils.formatDateTime(msg.date),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = if (msg.isOutgoing) MaterialTheme.colorScheme.primaryContainer
+                            else MaterialTheme.colorScheme.surfaceContainerHigh,
+                        ) {
+                            Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                                CopyableText(msg.body, style = MaterialTheme.typography.bodyMedium)
+                                Text(
+                                    ArabicPhoneUtils.formatDateTime(msg.date),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                         }
                     }
                 }

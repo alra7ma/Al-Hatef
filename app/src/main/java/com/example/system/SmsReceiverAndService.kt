@@ -321,7 +321,7 @@ object SmsRepository {
                     }
                 }
             }
-            result.reverse()
+            result.sortWith(compareBy<SmsMessageItem> { it.date }.thenBy { it.id })
             // Mark matched unread incoming messages read accurately across number formats
             if (unreadIds.isNotEmpty()) {
                 runCatching {

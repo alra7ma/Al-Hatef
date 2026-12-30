@@ -314,6 +314,8 @@ internal fun ToolsDestinationRouter(
             settings = settings,
             onUpdateSettings = { viewModel.updateSettings(it) },
             onShare = { viewModel.telecom.shareText("بطاقتي الشخصية", it) },
+            onCopy = { viewModel.telecom.copyToClipboard("my_card", it); viewModel.showMessage("تم نسخ بيانات بطاقتك الشخصية") },
+            onShowMessage = { viewModel.showMessage(it) },
             onBack = { viewModel.goBackFromTools() },
         )
         ToolsDestination.CALL_PREVIEW -> Unit

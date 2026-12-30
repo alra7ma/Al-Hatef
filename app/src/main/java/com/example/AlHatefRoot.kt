@@ -101,6 +101,7 @@ internal fun AlHatefRoot(
     val lockedContactPrompt by viewModel.lockedContactPrompt.collectAsStateWithLifecycle()
     val redialCountdown by viewModel.redialCountdown.collectAsStateWithLifecycle()
     val keypadMatches by viewModel.keypadMatches.collectAsStateWithLifecycle()
+    val keypadMatchItems by viewModel.keypadMatchItems.collectAsStateWithLifecycle()
     val allContacts by viewModel.allContacts.collectAsStateWithLifecycle()
     val allCallLogs by viewModel.allCallLogs.collectAsStateWithLifecycle()
     val callCounts by viewModel.callCountsBySuffix.collectAsStateWithLifecycle()
@@ -355,7 +356,7 @@ internal fun AlHatefRoot(
                         stateHolder.SaveableStateProvider(key = stateKey) {
                             when (tab) {
                                 AppTab.KEYPAD -> KeypadScreen(
-                                    input = dialInput, matches = keypadMatches,
+                                    input = dialInput, matches = keypadMatches, matchItems = keypadMatchItems,
                                     clipboardPhone = clipboardPhone, clipboardPhones = clipboardPhones,
                                     speedDial = if (isDecoyMode) emptyList() else speedDial, sims = sims, settings = settings,
                                     isDefaultDialer = isDefaultDialer,

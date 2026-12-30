@@ -88,7 +88,7 @@ internal val KEYPAD_ROWS = listOf(
     listOf(
         KeypadKey('1', "بريد", "بريد"),
         KeypadKey('2', "ABC", "ب ت ة ث"),
-        KeypadKey('3', "DEF", "ا أ آ إ ء"),
+        KeypadKey('3', "DEF", "ا أ إ آ ؤ ئ"),
     ),
     listOf(
         KeypadKey('4', "GHI", "س ش ص ض"),

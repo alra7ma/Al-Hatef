@@ -45,7 +45,6 @@ import com.example.data.local.EmergencyCardEntity
 import com.example.data.model.AppSettings
 import com.example.data.model.ContactEntry
 import com.example.ui.components.LtrPhoneText
-import com.example.ui.components.VisualCardMatrix
 import com.example.ui.screens.ToolsSubScreenScaffold
 import com.example.ui.theme.CallIncomingGreen
 import com.example.ui.theme.CallMissedRed
@@ -334,61 +333,6 @@ fun EmergencyCardScreen(
                                 Icon(Icons.Default.Call, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(6.dp))
                                 Text("اتصال طوارئ بـ ${c2Name.ifBlank { c2Phone }}")
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-fun MyCardQrScreen(
-    settings: AppSettings,
-    onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
-    onShare: (String) -> Unit,
-    onBack: () -> Unit,
-) {
-    var name by remember(settings.myCardName) { mutableStateOf(settings.myCardName) }
-    var phone by remember(settings.myCardPhone) { mutableStateOf(settings.myCardPhone) }
-    var email by remember(settings.myCardEmail) { mutableStateOf(settings.myCardEmail) }
-    var org by remember(settings.myCardOrg) { mutableStateOf(settings.myCardOrg) }
-    fun escVCard(s: String) = s.trim().replace("\\", "\\\\").replace("\r", " ").replace("\n", "\\n").replace(";", "\\;").replace(",", "\\,")
-    val vcard = "BEGIN:VCARD\nVERSION:3.0\nFN:${escVCard(name)}\nTEL:${escVCard(phone)}\nEMAIL:${escVCard(email)}\nORG:${escVCard(org)}\nEND:VCARD"
-
-    ToolsSubScreenScaffold(title = "بطاقتي الشخصية vCard", onBack = onBack) {
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            item {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    VisualCardMatrix(vcard, modifier = Modifier.size(210.dp))
-                    Text("نمط مرئي للبطاقة — شاركها كنص vCard أو رابط واتساب", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-            item {
-                Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
-                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("الاسم") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = phone, onValueChange = { phone = it }, label = { Text("رقم الهاتف") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = email, onValueChange = { email = it }, label = { Text("البريد الإلكتروني") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = org, onValueChange = { org = it }, label = { Text("الشركة / العمل") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(onClick = { onUpdateSettings { it.copy(myCardName = name, myCardPhone = phone, myCardEmail = email, myCardOrg = org) } }, modifier = Modifier.weight(1f)) {
-                                Text("حفظ")
-                            }
-                            OutlinedButton(onClick = { onShare(vcard) }, modifier = Modifier.weight(1f)) {
-                                Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text("مشاركة vCard")
-                            }
-                        }
-                        val waLink = ArabicPhoneUtils.buildWhatsAppUrl(phone)
-                        if (waLink.isNotBlank()) {
-                            OutlinedButton(
-                                onClick = { onShare("تواصل معي مباشرة عبر واتساب:\n$name\n$waLink") },
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Text("مشاركة رابط واتساب المباشر لبطاقتي")
                             }
                         }
                     }

@@ -12,11 +12,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.items as lazyItems
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -43,8 +41,6 @@ import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -76,7 +72,6 @@ import com.example.ui.components.AppCardShape
 import com.example.ui.components.AppScreenHeader
 import com.example.ui.components.AppSearchPill
 import com.example.ui.components.appCardBorder
-import com.example.ui.components.appFilterChipColors
 import com.example.ui.theme.EspressoMuted
 import com.example.ui.theme.TagFamily
 import com.example.ui.theme.TagService
@@ -104,8 +99,6 @@ fun ToolsHubGrid(
     onOpen: (ToolsDestination) -> Unit,
 ) {
     var search by remember { mutableStateOf("") }
-    var selectedCategory by remember { mutableStateOf("الكل") }
-    val categories = listOf("الكل", "المكالمات", "العملاء", "النظام")
 
     val tiles = listOf(
         ToolTile(ToolsDestination.NOTES_HUB, "ملاحظات المكالمات", "$notesCount ملاحظة محفوظة", "اتفاق متابعة تقارير بحث", "المكالمات", Icons.Outlined.NoteAlt, FavoriteGold),
@@ -118,45 +111,24 @@ fun ToolsHubGrid(
         ToolTile(ToolsDestination.FEATURE_CATALOG, "دليل المزايا التفاعلي", "خريطة شاملة والوصول السريع", "قائمة ميزات 700 دليل", "النظام", Icons.Outlined.Checklist, SalmonDeep),
     )
 
-    val filtered = remember(search, selectedCategory, tiles) {
+    val filtered = remember(search, tiles) {
         tiles.filter { tile ->
-            val catOk = selectedCategory == "الكل" || tile.category == selectedCategory
-            val qOk = search.isBlank() ||
+            search.isBlank() ||
                 tile.title.contains(search, true) ||
                 tile.subtitle.contains(search, true) ||
                 tile.keywords.contains(search, true)
-            catOk && qOk
         }
     }
 
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        AppScreenHeader(
-            title = "الأدوات",
-            subtitle = "كل المزايا الاحترافية مرتّبة حسب الفئة",
-        )
+        AppScreenHeader(title = "الأدوات")
         AppSearchPill(
             query = search,
             onQueryChange = { search = it },
-            placeholder = "ابحث في الأدوات (فلاش، تشفير، قيادة...)",
+            placeholder = "ابحث في الأدوات",
             clearContentDescription = "مسح",
         )
-        val toolChipColors = appFilterChipColors()
-        LazyRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            contentPadding = PaddingValues(vertical = 10.dp),
-        ) {
-            lazyItems(categories) { cat ->
-                val selected = selectedCategory == cat
-                FilterChip(
-                    selected = selected,
-                    onClick = { selectedCategory = cat },
-                    label = { Text(cat, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium) },
-                    shape = RoundedCornerShape(50),
-                    border = null,
-                    colors = toolChipColors,
-                )
-            }
-        }
+        Spacer(Modifier.height(10.dp))
 
         LazyVerticalGrid(
             columns = GridCells.Fixed(2),

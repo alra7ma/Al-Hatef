@@ -49,9 +49,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.Block
-import androidx.compose.material.icons.outlined.CleaningServices
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.PhotoCamera
@@ -179,14 +177,6 @@ fun ContactsScreen(
             title = if (showArchived) "الأرشيف" else "جهات الاتصال",
             subtitle = "${filtered.size} جهة اتصال",
         ) {
-            if (duplicateCount > 0) {
-                IconButton(onClick = onOpenDuplicates) {
-                    Icon(Icons.Outlined.CleaningServices, contentDescription = "تنظيف المكررات", tint = MaterialTheme.colorScheme.primary)
-                }
-            }
-            IconButton(onClick = { showArchived = !showArchived }) {
-                Icon(Icons.Outlined.Archive, contentDescription = "الأرشيف", tint = if (showArchived) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
-            }
             IconButton(onClick = onToggleGrid) {
                 Icon(if (settings.showContactGrid) Icons.AutoMirrored.Filled.ViewList else Icons.Default.GridView, contentDescription = "تغيير العرض")
             }
@@ -335,7 +325,19 @@ fun ContactsScreen(
                             ContactAvatar(contact.displayName, contact.photoUri, size = 62.dp, isStarred = contact.isStarred, tag = contact.customTag)
                             CopyableText(contact.displayName, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             if (settings.contactsShowNumber) {
-                                LtrPhoneText(contact.primaryNumber, style = MaterialTheme.typography.labelSmall)
+                                val extraLabel = extraNumbersLabel(contact.numbers.size)
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    LtrPhoneText(contact.primaryNumber, style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f, fill = false))
+                                    if (extraLabel != null) {
+                                        Text(
+                                            text = extraLabel,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.primary,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -412,74 +414,12 @@ fun ContactsScreen(
                     contentPadding = PaddingValues(vertical = 8.dp),
                 ) {
                     items(filtered, key = { it.id }) { contact ->
-                        val cardCorner = settings.cardCornerRadiusDp.coerceIn(8, 28).dp
-                        val rowVert = if (settings.compactDensity) (settings.listRowPaddingDp - 3).coerceAtLeast(5).dp else settings.listRowPaddingDp.coerceIn(6, 22).dp
-                        val avatarDp = settings.avatarSizeDp.coerceIn(32, 64).dp
-                        Card(
-                            onClick = {
-                                if (settings.contactsTapAction == "CALL") onCall(contact.primaryNumber, contact.preferredSim)
-                                else onOpenContact(contact)
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(cardCorner),
-                            border = appCardBorder(alpha = 0.35f),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(start = 12.dp, end = 2.dp, top = rowVert, bottom = rowVert),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                if (settings.showAvatars) {
-                                    ContactAvatar(contact.displayName, contact.photoUri, size = avatarDp, isStarred = contact.isStarred, tag = contact.customTag)
-                                }
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        CopyableText(
-                                            contact.displayName,
-                                            style = MaterialTheme.typography.titleSmall,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.weight(1f, fill = false),
-                                        )
-                                        if (contact.customTag.isNotBlank()) {
-                                            Surface(
-                                                shape = RoundedCornerShape(6.dp),
-                                                color = tagColorFor(contact.customTag).copy(alpha = 0.16f),
-                                            ) {
-                                                CopyableText(
-                                                    contact.customTag,
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    color = tagColorFor(contact.customTag),
-                                                    maxLines = 1,
-                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
-                                                )
-                                            }
-                                        }
-                                    }
-                                    if (settings.contactsShowNumber && settings.showNumbersInList) {
-                                        LtrPhoneText(contact.primaryNumber, style = MaterialTheme.typography.bodySmall)
-                                    }
-                                    if (contact.organization.isNotBlank() || contact.jobTitle.isNotBlank()) {
-                                        CopyableText(
-                                            listOf(contact.jobTitle, contact.organization).filter { it.isNotBlank() }.joinToString(" • "),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            maxLines = 1,
-                                        )
-                                    }
-                                }
-                                if (settings.contactsTapAction == "CALL") {
-                                    IconButton(onClick = { onOpenContact(contact) }) {
-                                        Icon(Icons.Default.Info, contentDescription = "تفاصيل جهة الاتصال", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(22.dp))
-                                    }
-                                } else {
-                                    IconButton(onClick = { onCall(contact.primaryNumber, contact.preferredSim) }) {
-                                        Icon(Icons.Default.Call, contentDescription = "اتصال", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
-                                    }
-                                }
-                            }
-                        }
+                        ContactListRow(
+                            contact = contact,
+                            settings = settings,
+                            onOpenContact = onOpenContact,
+                            onCall = onCall,
+                        )
                     }
                 }
             }

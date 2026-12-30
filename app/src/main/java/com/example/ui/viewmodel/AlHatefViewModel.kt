@@ -34,6 +34,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -190,10 +191,9 @@ class AlHatefViewModel(application: Application) : AndroidViewModel(application)
     }.flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
 
-    val keypadMatches: StateFlow<List<ContactEntry>> = combine(_dialInput, allContacts, callCountsBySuffix) { query, contacts, counts ->
-        matchKeypadContacts(query, contacts, counts)
-    }.flowOn(Dispatchers.Default)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val keypadMatchItems: StateFlow<List<KeypadMatchItem>> = combine(_dialInput, allContacts, callCountsBySuffix, ::matchKeypadItems)
+        .flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val keypadMatches: StateFlow<List<ContactEntry>> = keypadMatchItems.map { it.map(KeypadMatchItem::contact) }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     init {
         viewModelScope.launch {
