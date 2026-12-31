@@ -80,6 +80,7 @@ class AlHatefStorageAndScheduleTest {
                 MediaRecorder.AudioSource.VOICE_CALL,
                 MediaRecorder.AudioSource.VOICE_COMMUNICATION,
                 MediaRecorder.AudioSource.VOICE_RECOGNITION,
+                MediaRecorder.AudioSource.CAMCORDER,
                 MediaRecorder.AudioSource.MIC,
             ),
             SpeakerCallRecorder.recordingSourceCandidates("AUTO"),
@@ -88,12 +89,17 @@ class AlHatefStorageAndScheduleTest {
             listOf(
                 MediaRecorder.AudioSource.VOICE_COMMUNICATION,
                 MediaRecorder.AudioSource.VOICE_RECOGNITION,
+                MediaRecorder.AudioSource.CAMCORDER,
                 MediaRecorder.AudioSource.MIC,
             ),
             SpeakerCallRecorder.recordingSourceCandidates("VOICE_COMMUNICATION"),
         )
         assertEquals(
-            listOf(MediaRecorder.AudioSource.MIC),
+            listOf(
+                MediaRecorder.AudioSource.MIC,
+                MediaRecorder.AudioSource.CAMCORDER,
+                MediaRecorder.AudioSource.VOICE_RECOGNITION,
+            ),
             SpeakerCallRecorder.recordingSourceCandidates("MIC"),
         )
     }
