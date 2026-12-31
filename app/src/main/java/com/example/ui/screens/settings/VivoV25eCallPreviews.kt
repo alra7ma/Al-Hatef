@@ -1,83 +1,48 @@
 package com.example.ui.screens.settings
 
 import android.telecom.Call
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.CropSquare
-import androidx.compose.material.icons.filled.RadioButtonUnchecked
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.call.ActiveCallUiState
 import com.example.call.CallBackgroundLayer
 import com.example.call.InCallActiveControls
-import com.example.call.InCallIncomingControls
 import com.example.call.resolveActiveCallBg
 import com.example.data.model.AnswerStyle
 import com.example.data.model.AppSettings
 import com.example.system.FloatingPreviewData
 import com.example.ui.theme.CallIncomingGreen
 import com.example.ui.theme.CallOutgoingBlue
-import com.example.ui.theme.SalmonDeep
-import com.example.ui.theme.SalmonPrimary
 import com.example.util.ArabicPhoneUtils
 import kotlinx.coroutines.delay
 
-internal enum class VivoCallPreviewMode(val labelAr: String) {
+enum class VivoCallPreviewMode(val labelAr: String) {
     INCOMING("الواردة"),
     ACTIVE("الجارية"),
     OUTGOING("الصادرة"),
 }
 
-/**
- * Interactive Vivo V25e (9:20) live preview for the incoming calls screen.
- * Mirrors the real InCallScreen background, caller info, pulse animation, and all 11 answer styles.
- */
 @Composable
 internal fun VivoV25eIncomingCallPreview(
     settings: AppSettings,
@@ -105,10 +70,6 @@ internal fun VivoV25eIncomingCallPreview(
     }
 }
 
-/**
- * Interactive Vivo V25e (9:20) live preview for the ongoing connected call screen.
- * Mirrors the real InCallScreen active background, live ticking timer, and call controls.
- */
 @Composable
 internal fun VivoV25eActiveCallPreview(
     settings: AppSettings,
@@ -131,10 +92,6 @@ internal fun VivoV25eActiveCallPreview(
     }
 }
 
-/**
- * Interactive Vivo V25e (9:20) live preview for the outgoing calls screen.
- * Mirrors the real InCallScreen outgoing background, caller info, dialing pulse, and call controls.
- */
 @Composable
 internal fun VivoV25eOutgoingCallPreview(
     settings: AppSettings,
@@ -158,148 +115,18 @@ internal fun VivoV25eOutgoingCallPreview(
 }
 
 @Composable
-private fun VivoIncomingCallViewport(
-    settings: AppSettings,
-    interactive: Boolean,
-    onSelectAnswerStyle: ((AnswerStyle) -> Unit)? = null,
-) {
-    var feedback by remember { mutableStateOf<String?>(null) }
-    var previewStyle by remember(settings.answerStyle) { mutableStateOf(settings.answerStyle) }
-    val effectiveSettings = remember(settings, previewStyle) {
-        if (previewStyle == settings.answerStyle) settings else settings.copy(answerStyle = previewStyle)
-    }
-    LaunchedEffect(feedback) {
-        if (feedback != null) {
-            delay(1800L)
-            feedback = null
-        }
-    }
-    val (bgStyle, bgUri) = remember(
-        settings.inCallIncomingBgStyle,
-        settings.inCallIncomingBgUri,
-        settings.inCallBgStyle,
-    ) {
-        resolveActiveCallBg(isIncoming = true, settings = settings)
-    }
-    val bottomPad = when (settings.inCallButtonsPosition) {
-        "LOWER" -> 8.dp
-        "BOTTOM" -> 0.dp
-        else -> 16.dp
-    }
-    val allStyles = AnswerStyle.entries
-    val currentIdx = allStyles.indexOf(previewStyle).coerceAtLeast(0)
-
-    Box(modifier = Modifier.fillMaxSize()) {
-        CallBackgroundLayer(
-            styleKey = bgStyle,
-            imageUri = bgUri,
-            fallbackStyle = settings.inCallBgStyle,
-            darkScrim = settings.inCallDarkScrimBehindButtons,
-            modifier = Modifier.fillMaxSize(),
-        )
-        Column(modifier = Modifier.fillMaxSize()) {
-            VivoV25eStatusBar(isDark = true)
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = bottomPad),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.SpaceBetween,
-            ) {
-                VivoCallHeader(
-                    statusLabel = "مكالمة واردة",
-                    settings = effectiveSettings,
-                    showPulse = settings.incomingCallAnimation,
-                    timerText = null,
-                    compact = previewStyle == AnswerStyle.SWIPE_UP_DOWN && settings.answerLongerCircleDrag,
-                    onStatusClick = null,
-                )
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    VivoCallFeedbackPill(message = feedback)
-                    if (interactive) {
-                        Surface(
-                            shape = RoundedCornerShape(50),
-                            color = Color.Black.copy(alpha = 0.42f),
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(2.dp),
-                                modifier = Modifier.padding(horizontal = 4.dp),
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(48.dp)
-                                        .clip(CircleShape)
-                                        .clickable {
-                                            val prev = allStyles[(currentIdx - 1 + allStyles.size) % allStyles.size]
-                                            previewStyle = prev
-                                            onSelectAnswerStyle?.invoke(prev)
-                                        },
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Icon(
-                                        Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                        contentDescription = "الطريقة السابقة",
-                                        tint = Color.White,
-                                        modifier = Modifier.size(18.dp),
-                                    )
-                                }
-                                Text(
-                                    text = "${currentIdx + 1}/${allStyles.size} • ${previewStyle.labelAr}",
-                                    color = Color.White.copy(alpha = 0.92f),
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.padding(horizontal = 4.dp),
-                                )
-                                Box(
-                                    modifier = Modifier
-                                        .size(48.dp)
-                                        .clip(CircleShape)
-                                        .clickable {
-                                            val next = allStyles[(currentIdx + 1) % allStyles.size]
-                                            previewStyle = next
-                                            onSelectAnswerStyle?.invoke(next)
-                                        },
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Icon(
-                                        Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-                                        contentDescription = "الطريقة التالية",
-                                        tint = Color.White,
-                                        modifier = Modifier.size(18.dp),
-                                    )
-                                }
-                            }
-                        }
-                    }
-                    InCallIncomingControls(
-                        settings = effectiveSettings,
-                        onAnswer = { if (interactive) feedback = "تم الرد (معاينة)" },
-                        onReject = { if (interactive) feedback = "تم الرفض (معاينة)" },
-                        onSilenceRing = { if (interactive) feedback = "تم إسكات الرنين (معاينة)" },
-                        onToggleQuickReply = { if (interactive) feedback = "رد برسالة جاهزة (معاينة)" },
-                        onRemindLater = { if (interactive) feedback = "تذكير بعد 30 د (معاينة)" },
-                    )
-                }
-            }
-            VivoCallNavChrome(showNavButtons = settings.inCallShowNavButtons)
-        }
-    }
-}
-
-@Composable
-private fun VivoConnectedCallViewport(
+internal fun VivoConnectedCallViewport(
     settings: AppSettings,
     interactive: Boolean,
     isActiveMode: Boolean,
+    callerNameOverride: String? = null,
+    callerNumberOverride: String? = null,
+    onCloseToPhone: (() -> Unit)? = null,
+    onReceiveNewCall: (() -> Unit)? = null,
+    onOpenContacts: (() -> Unit)? = null,
 ) {
     var isConnected by remember(isActiveMode) { mutableStateOf(isActiveMode) }
+    var callEnded by remember(isActiveMode) { mutableStateOf(false) }
     var elapsedSec by remember(isActiveMode) { mutableLongStateOf(if (isActiveMode) 102L else 0L) }
     var isMuted by remember { mutableStateOf(false) }
     var isSpeaker by remember { mutableStateOf(false) }
@@ -309,8 +136,8 @@ private fun VivoConnectedCallViewport(
     var isRecording by remember { mutableStateOf(false) }
     var feedback by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(isConnected, isHeld) {
-        if (isConnected && !isHeld) {
+    LaunchedEffect(isConnected, isHeld, callEnded) {
+        if (isConnected && !isHeld && !callEnded) {
             while (true) {
                 delay(1000L)
                 elapsedSec += 1L
@@ -348,9 +175,11 @@ private fun VivoConnectedCallViewport(
     }
     val realLogs by FloatingPreviewData.callLogs.collectAsStateWithLifecycle()
     val realContacts by FloatingPreviewData.contacts.collectAsStateWithLifecycle()
-    val (callerName, callerNumber, _) = remember(realLogs, realContacts) {
+    val (fallbackName, fallbackNumber, _) = remember(realLogs, realContacts) {
         FloatingPreviewData.pickCallerSample(realLogs, realContacts)
     }
+    val callerName = callerNameOverride?.takeIf { it.isNotBlank() } ?: fallbackName
+    val callerNumber = callerNumberOverride?.takeIf { it.isNotBlank() } ?: fallbackNumber
     val previewState = ActiveCallUiState(
         hasCall = true,
         number = callerNumber,
@@ -366,11 +195,13 @@ private fun VivoConnectedCallViewport(
         isHeld = isHeld,
     )
     val statusText = when {
+        callEnded -> "انتهت المكالمة"
         isHeld -> "المكالمة معلّقة"
         isConnected -> "مكالمة جارية"
         else -> "جارٍ الاتصال..."
     }
     val statusColor = when {
+        callEnded -> Color(0xFFEF4444)
         isHeld -> Color(0xFFFFB74D)
         isConnected -> CallIncomingGreen
         else -> CallOutgoingBlue
@@ -400,77 +231,120 @@ private fun VivoConnectedCallViewport(
                 VivoCallHeader(
                     statusLabel = statusText,
                     settings = settings,
-                    showPulse = !isConnected && settings.incomingCallAnimation,
+                    showPulse = !isConnected && !callEnded && settings.incomingCallAnimation,
                     timerText = timerText,
                     compact = true,
                     statusAccent = statusColor,
-                    onStatusClick = if (interactive) {
+                    callerNameOverride = callerName,
+                    callerNumberOverride = callerNumber,
+                    onStatusClick = if (interactive && !callEnded) {
                         {
-                            if (isActiveMode) {
+                            if (isConnected) {
                                 isHeld = !isHeld
-                                feedback = if (isHeld) "تم تعليق المكالمة (معاينة)" else "تم استئناف المكالمة (معاينة)"
+                                feedback = if (isHeld) "تم تعليق المكالمة" else "تم استئناف المكالمة"
                             } else {
-                                isConnected = !isConnected
-                                feedback = if (isConnected) "تم الرد (معاينة)" else "جارٍ الاتصال... (معاينة)"
+                                isConnected = true
+                                feedback = "تم الاتصال"
                             }
                         }
                     } else null,
                 )
                 VivoCallFeedbackPill(message = feedback)
-                InCallActiveControls(
-                    state = previewState,
-                    settings = settings,
-                    isPreview = true,
-                    showDtmf = activePanel == "dtmf",
-                    showNote = activePanel == "note",
-                    showCalc = activePanel == "calc",
-                    showScript = activePanel == "script",
-                    torchOn = torchOn,
-                    isRecording = isRecording,
-                    onToggleRecord = {
-                        if (interactive) {
-                            isRecording = !isRecording
-                            feedback = if (isRecording) "بدأ التسجيل (معاينة)" else "تم إيقاف التسجيل (معاينة)"
-                        }
-                    },
-                    onTogglePanel = { panel ->
-                        if (interactive) {
-                            activePanel = if (activePanel == panel) null else panel
-                            feedback = when (activePanel) {
-                                "dtmf" -> "لوحة الأرقام (معاينة)"
-                                "note" -> "ملاحظة سريعة (معاينة)"
-                                "calc" -> "آلة حاسبة (معاينة)"
-                                "script" -> "نص المكالمة (معاينة)"
-                                else -> null
-                            }
-                        }
-                    },
-                    onToggleTorch = {
-                        if (interactive) {
-                            torchOn = !torchOn
-                            feedback = if (torchOn) "الكشاف يعمل (معاينة)" else "تم إطفاء الكشاف"
-                        }
-                    },
-                    onOpenContacts = {
-                        if (interactive) feedback = "جهات الاتصال (معاينة)"
-                    },
-                    onToggleMutePreview = { if (interactive) isMuted = !isMuted },
-                    onToggleSpeakerPreview = { if (interactive) isSpeaker = !isSpeaker },
-                    onToggleHoldPreview = { if (interactive) isHeld = !isHeld },
-                    showPreviewExitHint = false,
-                    compactPreview = true,
-                    onEnd = {
-                        if (interactive) {
+                if (interactive && !isConnected && !callEnded) {
+                    Surface(
+                        onClick = {
+                            isConnected = true
+                            feedback = "ردّ الطرف الآخر"
+                        },
+                        shape = RoundedCornerShape(50),
+                        color = CallIncomingGreen.copy(alpha = 0.25f),
+                    ) {
+                        Text(
+                            text = "محاكاة رد الطرف الآخر",
+                            color = Color.White,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                        )
+                    }
+                }
+                if (callEnded) {
+                    VivoCallPostCallOverlay(
+                        title = "انتهت المكالمة",
+                        callerName = callerName,
+                        durationText = if (elapsedSec > 0L) ArabicPhoneUtils.formatLtr(ArabicPhoneUtils.formatTimerClock(elapsedSec)) else null,
+                        onRedial = {
+                            callEnded = false
                             isConnected = false
-                            isMuted = false
-                            isSpeaker = false
+                            elapsedSec = 0L
                             isHeld = false
-                            isRecording = false
-                            activePanel = null
-                            feedback = "تم إنهاء المكالمة (معاينة)"
-                        }
-                    },
-                )
+                        },
+                        onReceiveNewCall = {
+                            onReceiveNewCall?.invoke() ?: run {
+                                callEnded = false
+                                isConnected = true
+                                elapsedSec = 0L
+                            }
+                        },
+                        onCloseToPhone = onCloseToPhone,
+                    )
+                } else {
+                    InCallActiveControls(
+                        state = previewState,
+                        settings = settings,
+                        isPreview = true,
+                        showDtmf = activePanel == "dtmf",
+                        showNote = activePanel == "note",
+                        showCalc = activePanel == "calc",
+                        showScript = activePanel == "script",
+                        torchOn = torchOn,
+                        isRecording = isRecording,
+                        onToggleRecord = {
+                            if (interactive) {
+                                isRecording = !isRecording
+                                feedback = if (isRecording) "بدأ التسجيل (معاينة)" else "تم إيقاف التسجيل"
+                            }
+                        },
+                        onTogglePanel = { panel ->
+                            if (interactive) {
+                                activePanel = if (activePanel == panel) null else panel
+                                feedback = when (activePanel) {
+                                    "dtmf" -> "لوحة الأرقام"
+                                    "note" -> "ملاحظة سريعة"
+                                    "calc" -> "آلة حاسبة"
+                                    "script" -> "نص المكالمة"
+                                    else -> null
+                                }
+                            }
+                        },
+                        onToggleTorch = {
+                            if (interactive) {
+                                torchOn = !torchOn
+                                feedback = if (torchOn) "الكشاف يعمل" else "تم إطفاء الكشاف"
+                            }
+                        },
+                        onOpenContacts = {
+                            if (interactive) {
+                                onOpenContacts?.invoke() ?: run { feedback = "جهات الاتصال" }
+                            }
+                        },
+                        onToggleMutePreview = { if (interactive) isMuted = !isMuted },
+                        onToggleSpeakerPreview = { if (interactive) isSpeaker = !isSpeaker },
+                        onToggleHoldPreview = { if (interactive) isHeld = !isHeld },
+                        showPreviewExitHint = false,
+                        compactPreview = true,
+                        onEnd = {
+                            if (interactive) {
+                                isMuted = false
+                                isSpeaker = false
+                                isHeld = false
+                                isRecording = false
+                                activePanel = null
+                                callEnded = true
+                            }
+                        },
+                    )
+                }
             }
             VivoCallNavChrome(showNavButtons = settings.inCallShowNavButtons)
         }

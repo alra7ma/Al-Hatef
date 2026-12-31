@@ -7,13 +7,19 @@ import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Message
 import androidx.compose.material.icons.filled.AccessAlarm
@@ -49,7 +55,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import com.example.call.SimRingtonePlayer
@@ -107,25 +115,41 @@ internal fun AnsweringPage(
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
 ) {
     var previewVisible by remember { mutableStateOf(true) }
+    val listState = rememberLazyListState()
+    val density = LocalDensity.current
+    var headerHeightPx by remember { mutableIntStateOf(0) }
+    val previewScale = VIVO_DEFAULT_PREVIEW_SLOT_SCALE
+    val previewSlotHeightDp = rememberVivoPreviewSlotHeightDp(previewScale)
+    val initialOffsetYDp = remember(headerHeightPx, density) {
+        if (headerHeightPx > 0) with(density) { headerHeightPx.toDp() } + 8.dp else 88.dp
+    }
     Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
+            state = listState,
             modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
             contentPadding = PaddingValues(bottom = 120.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             item {
-                SettingsPageHeader(
-                    title = "الرد",
-                    subtitle = "تخصيص طريقة الرد والسحب وسلوك الهاتف أثناء الرنين",
-                    showBack = true,
-                    onBack = onBack,
-                    trailingAction = {
-                        VivoSingleCallPreviewToggle(
-                            previewVisible = previewVisible,
-                            onToggle = { previewVisible = !previewVisible },
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Box(modifier = Modifier.onSizeChanged { headerHeightPx = it.height }) {
+                        SettingsPageHeader(
+                            title = "الرد",
+                            subtitle = "تخصيص طريقة الرد والسحب وسلوك الهاتف أثناء الرنين",
+                            showBack = true,
+                            onBack = onBack,
+                            trailingAction = {
+                                VivoSingleCallPreviewToggle(
+                                    previewVisible = previewVisible,
+                                    onToggle = { previewVisible = !previewVisible },
+                                )
+                            },
                         )
-                    },
-                )
+                    }
+                    AnimatedVisibility(visible = previewVisible) {
+                        Spacer(modifier = Modifier.fillMaxWidth().height(previewSlotHeightDp))
+                    }
+                }
             }
             item {
                 SettingsSectionHeader("طريقة الرد الأساسية")
@@ -169,6 +193,9 @@ internal fun AnsweringPage(
             mode = VivoCallPreviewMode.INCOMING,
             settings = settings,
             visible = previewVisible,
+            initialScale = previewScale,
+            initialOffsetYDp = initialOffsetYDp,
+            listState = listState,
             onDismiss = { previewVisible = false },
             onRestore = { previewVisible = true },
             onSelectAnswerStyle = { style -> onUpdateSettings { it.copy(answerStyle = style) } },

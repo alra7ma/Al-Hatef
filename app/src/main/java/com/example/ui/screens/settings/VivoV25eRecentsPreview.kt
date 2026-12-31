@@ -17,8 +17,11 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Backspace
 import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Dialpad
 import androidx.compose.material.icons.filled.FileDownload
@@ -33,6 +36,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,11 +46,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 import com.example.data.model.AppSettings
 import com.example.data.model.CallDirection
 import com.example.data.model.CallFilter
@@ -115,9 +122,11 @@ internal fun VivoV25eRecentsPreview(
 }
 
 @Composable
-private fun VivoRecentsViewportContent(
+internal fun VivoRecentsViewportContent(
     settings: AppSettings,
     interactive: Boolean,
+    onSelectTab: ((Int) -> Unit)? = null,
+    onStartCall: ((name: String?, number: String) -> Unit)? = null,
 ) {
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val realLogs by FloatingPreviewData.callLogs.collectAsStateWithLifecycle()
@@ -125,7 +134,7 @@ private fun VivoRecentsViewportContent(
         if (realLogs.isEmpty()) SAMPLE_RECENTS
         else {
             val palette = listOf(Color(0xFFE07A5F), Color(0xFF00897B), Color(0xFF3949AB), Color(0xFFFB8C00), Color(0xFF546E7A))
-            realLogs.take(10).mapIndexed { idx, log ->
+            realLogs.take(FloatingPreviewData.MAX_PREVIEW_ITEMS).mapIndexed { idx, log ->
                 val dayLbl = ArabicPhoneUtils.formatDayHeader(log.timestamp)
                 val bucket = if (dayLbl == "اليوم") 0 else if (dayLbl == "أمس") 1 else 2
                 SampleRecentsItem(
@@ -149,12 +158,26 @@ private fun VivoRecentsViewportContent(
         }
     }
     var activeFilter by remember { mutableStateOf(CallFilter.ALL) }
+    var searchQuery by remember { mutableStateOf("") }
+    var selectedDetail by remember { mutableStateOf<SampleRecentsItem?>(null) }
     var miniPadExpanded by remember(settings.recentsKeepKeypadOpen) { mutableStateOf(settings.recentsKeepKeypadOpen) }
     var miniPadInput by remember { mutableStateOf("") }
+    var feedback by remember { mutableStateOf<String?>(null) }
 
-    val grouped = remember(previewSource, activeFilter, settings.groupCallLog, settings.groupCallsByPerson) {
+    LaunchedEffect(feedback) {
+        if (feedback != null) {
+            delay(1800L)
+            feedback = null
+        }
+    }
+
+    val grouped = remember(previewSource, activeFilter, searchQuery, settings.groupCallLog, settings.groupCallsByPerson) {
+        val q = searchQuery.trim()
         val filtered = previewSource.filter { item ->
-            when (activeFilter) {
+            val matchesQuery = q.isEmpty() ||
+                item.name?.contains(q, ignoreCase = true) == true ||
+                item.number.contains(q)
+            val matchesFilter = when (activeFilter) {
                 CallFilter.ALL -> true
                 CallFilter.MISSED -> item.direction == CallDirection.MISSED
                 CallFilter.INCOMING -> item.direction == CallDirection.INCOMING
@@ -164,6 +187,7 @@ private fun VivoRecentsViewportContent(
                 CallFilter.BLOCKED -> item.direction == CallDirection.BLOCKED || item.direction == CallDirection.REJECTED
                 else -> true
             }
+            matchesQuery && matchesFilter
         }
         val merged: List<Pair<SampleRecentsItem, Int>> = if (!settings.groupCallLog && !settings.groupCallsByPerson) {
             filtered.map { it to 1 }
@@ -215,7 +239,7 @@ private fun VivoRecentsViewportContent(
                     }
                 }
 
-                // Pill search bar replica
+                // Interactive search bar replica
                 Surface(
                     shape = RoundedCornerShape(50),
                     color = MaterialTheme.colorScheme.surfaceContainerLowest,
@@ -224,12 +248,33 @@ private fun VivoRecentsViewportContent(
                     modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                 ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Icon(Icons.Default.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
-                        Text("ابحث في السجل", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                            if (searchQuery.isEmpty()) {
+                                Text("ابحث في السجل", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            BasicTextField(
+                                value = searchQuery,
+                                onValueChange = { if (interactive) searchQuery = it },
+                                singleLine = true,
+                                enabled = interactive,
+                                textStyle = TextStyle(color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp),
+                                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                        if (searchQuery.isNotEmpty()) {
+                            Icon(
+                                Icons.Default.Close,
+                                contentDescription = "مسح البحث",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(16.dp).clickable { searchQuery = "" },
+                            )
+                        }
                     }
                 }
 
@@ -294,7 +339,24 @@ private fun VivoRecentsViewportContent(
                             }
                         }
                         items(itemsOfDay, key = { "rec_${it.first.id}" }) { (item, count) ->
-                            PreviewCallLogCard(item = item, count = count, settings = settings)
+                            PreviewCallLogCard(
+                                item = item,
+                                count = count,
+                                settings = settings,
+                                interactive = interactive,
+                                onCardClick = {
+                                    if (settings.recentsTapAction == "CALL") {
+                                        onStartCall?.invoke(item.name, item.number)
+                                            ?: run { feedback = "اتصال بـ ${item.name ?: item.number}" }
+                                    } else {
+                                        selectedDetail = item
+                                    }
+                                },
+                                onCallClick = {
+                                    onStartCall?.invoke(item.name, item.number)
+                                        ?: run { feedback = "اتصال بـ ${item.name ?: item.number}" }
+                                },
+                            )
                         }
                     }
                 }
@@ -321,19 +383,40 @@ private fun VivoRecentsViewportContent(
                                     modifier = Modifier.minimumInteractiveComponentSize().clickable(enabled = interactive) { miniPadExpanded = !miniPadExpanded }.padding(4.dp),
                                 )
                                 if (miniPadInput.isNotBlank()) {
-                                    Text(ArabicPhoneUtils.formatLtr(miniPadInput), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Text(ArabicPhoneUtils.formatLtr(miniPadInput), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                        Icon(
+                                            Icons.AutoMirrored.Filled.Backspace,
+                                            contentDescription = "حذف",
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(16.dp).clickable { miniPadInput = miniPadInput.dropLast(1) },
+                                        )
+                                    }
                                 }
-                                Icon(Icons.Default.Call, contentDescription = null, tint = CallIncomingGreen, modifier = Modifier.size(18.dp))
+                                Box(
+                                    modifier = Modifier
+                                        .size(34.dp)
+                                        .clip(CircleShape)
+                                        .clickable(enabled = interactive) {
+                                            val num = miniPadInput.ifBlank { previewSource.firstOrNull()?.number.orEmpty() }
+                                            if (num.isNotBlank()) {
+                                                onStartCall?.invoke(null, num) ?: run { feedback = "اتصال بـ $num" }
+                                            }
+                                        },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(Icons.Default.Call, contentDescription = "اتصال", tint = CallIncomingGreen, modifier = Modifier.size(19.dp))
+                                }
                             }
                             if (miniPadExpanded) {
                                 listOf("123", "456", "789", "*0#").forEach { rowStr ->
                                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                                         rowStr.forEach { d ->
                                             Surface(
-                                                onClick = { if (interactive && miniPadInput.length < 12) miniPadInput += d },
+                                                onClick = { if (interactive && miniPadInput.length < 15) miniPadInput += d },
                                                 shape = RoundedCornerShape(10.dp),
                                                 color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                                                modifier = Modifier.weight(1f).height(if (interactive) 48.dp else 34.dp),
+                                                modifier = Modifier.weight(1f).height(42.dp),
                                             ) {
                                                 Box(contentAlignment = Alignment.Center) {
                                                     Text(d.toString(), fontSize = 14.sp, fontWeight = FontWeight.Bold)
@@ -358,8 +441,38 @@ private fun VivoRecentsViewportContent(
                     Icon(Icons.Default.Dialpad, contentDescription = "إظهار لوحة الأرقام", modifier = Modifier.size(22.dp))
                 }
             }
+
+            // Interactive call log detail card overlay
+            val detail = selectedDetail
+            if (detail != null) {
+                PreviewCallLogDetailOverlay(
+                    detail = detail,
+                    onDismiss = { selectedDetail = null },
+                    onCall = {
+                        selectedDetail = null
+                        onStartCall?.invoke(detail.name, detail.number)
+                            ?: run { feedback = "اتصال بـ ${detail.name ?: detail.number}" }
+                    },
+                )
+            }
+
+            if (feedback != null) {
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = MaterialTheme.colorScheme.inverseSurface.copy(alpha = 0.9f),
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 14.dp),
+                ) {
+                    Text(
+                        text = feedback.orEmpty(),
+                        color = MaterialTheme.colorScheme.inverseOnSurface,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    )
+                }
+            }
         }
 
-        VivoV25eBottomNavBar(selectedTabIndex = 1, isDark = isDark)
+        VivoV25eBottomNavBar(selectedTabIndex = 1, isDark = isDark, onSelectTab = onSelectTab)
     }
 }

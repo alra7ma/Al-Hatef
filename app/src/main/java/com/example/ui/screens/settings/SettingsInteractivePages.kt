@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -79,19 +80,18 @@ internal fun AnswerStylePickerPage(
     onTryNow: () -> Unit,
 ) {
     var previewVisible by remember { mutableStateOf(true) }
+    val listState = rememberLazyListState()
     val density = LocalDensity.current
     var headerHeightPx by remember { mutableIntStateOf(0) }
-    val previewScale = 0.68f
-    val previewSlotHeightDp = remember {
-        ((VIVO_VIEWPORT_H_DP.value * (VIVO_BASE_SCREEN_W_DP.value / VIVO_VIEWPORT_W_DP.value) +
-            VIVO_FRAME_TOP_DP.value + VIVO_FRAME_CHIN_DP.value) * previewScale + 20f).dp
-    }
+    val previewScale = VIVO_DEFAULT_PREVIEW_SLOT_SCALE
+    val previewSlotHeightDp = rememberVivoPreviewSlotHeightDp(previewScale)
     val initialOffsetYDp = remember(headerHeightPx, density) {
         if (headerHeightPx > 0) with(density) { headerHeightPx.toDp() } + 8.dp else 88.dp
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
+            state = listState,
             modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
             contentPadding = PaddingValues(bottom = 120.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -181,6 +181,7 @@ internal fun AnswerStylePickerPage(
             visible = previewVisible,
             initialScale = previewScale,
             initialOffsetYDp = initialOffsetYDp,
+            listState = listState,
             onDismiss = { previewVisible = false },
             onRestore = { previewVisible = true },
             onSelectAnswerStyle = { style -> onUpdateSettings { it.copy(answerStyle = style) } },

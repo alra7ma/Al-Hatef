@@ -11,6 +11,8 @@ import kotlinx.coroutines.flow.asStateFlow
  * and in-settings phone previews display authentic data from the device.
  */
 object FloatingPreviewData {
+    const val MAX_PREVIEW_ITEMS = 30
+
     private val _callLogs = MutableStateFlow<List<CallLogEntry>>(emptyList())
     val callLogs: StateFlow<List<CallLogEntry>> = _callLogs.asStateFlow()
 
@@ -18,8 +20,8 @@ object FloatingPreviewData {
     val contacts: StateFlow<List<ContactEntry>> = _contacts.asStateFlow()
 
     fun update(logs: List<CallLogEntry>, contacts: List<ContactEntry>) {
-        _callLogs.value = logs.take(15)
-        _contacts.value = contacts.filter { !it.isVaulted && !it.isArchived }.take(15)
+        _callLogs.value = logs.take(MAX_PREVIEW_ITEMS)
+        _contacts.value = contacts.filter { !it.isVaulted && !it.isArchived }.take(MAX_PREVIEW_ITEMS)
     }
 
     fun pickCallerSample(

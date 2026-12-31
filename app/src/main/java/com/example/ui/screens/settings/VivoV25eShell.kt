@@ -1,8 +1,11 @@
 package com.example.ui.screens.settings
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,8 +30,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -342,7 +347,11 @@ internal fun VivoV25eStatusBar(isDark: Boolean) {
  * selectedTabIndex: 0 = المفضلة, 1 = السجل, 2 = الأرقام, 3 = الأسماء, 4 = الإعدادات.
  */
 @Composable
-internal fun VivoV25eBottomNavBar(selectedTabIndex: Int, isDark: Boolean) {
+internal fun VivoV25eBottomNavBar(
+    selectedTabIndex: Int,
+    isDark: Boolean,
+    onSelectTab: ((Int) -> Unit)? = null,
+) {
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainer,
         tonalElevation = 2.dp,
@@ -354,7 +363,7 @@ internal fun VivoV25eBottomNavBar(selectedTabIndex: Int, isDark: Boolean) {
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp),
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -366,17 +375,41 @@ internal fun VivoV25eBottomNavBar(selectedTabIndex: Int, isDark: Boolean) {
                     Icons.Default.Settings to "الإعدادات",
                 ).forEachIndexed { idx, (ic, label) ->
                     val selected = idx == selectedTabIndex
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    val pillColor by animateColorAsState(
+                        targetValue = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+                        animationSpec = tween(180),
+                        label = "vivo_nav_pill_$idx",
+                    )
+                    val contentColor by animateColorAsState(
+                        targetValue = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        animationSpec = tween(180),
+                        label = "vivo_nav_tint_$idx",
+                    )
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(14.dp))
+                            .then(
+                                if (onSelectTab != null) {
+                                    Modifier.minimumInteractiveComponentSize().clickable { onSelectTab(idx) }
+                                } else {
+                                    Modifier
+                                },
+                            )
+                            .padding(vertical = 2.dp),
+                    ) {
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(14.dp))
-                                .background(if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
+                                .background(pillColor)
                                 .padding(horizontal = 12.dp, vertical = 3.dp),
                         ) {
                             Icon(
                                 ic,
-                                contentDescription = null,
-                                tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                contentDescription = label,
+                                tint = contentColor,
                                 modifier = Modifier.size(19.dp),
                             )
                         }
@@ -384,7 +417,8 @@ internal fun VivoV25eBottomNavBar(selectedTabIndex: Int, isDark: Boolean) {
                             label,
                             fontSize = 9.sp,
                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = contentColor,
+                            maxLines = 1,
                         )
                     }
                 }

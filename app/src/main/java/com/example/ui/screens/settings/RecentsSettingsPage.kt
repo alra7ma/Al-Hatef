@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccessAlarm
@@ -68,13 +69,11 @@ internal fun RecentsAndCallingPage(
 ) {
     // Auto-open the Vivo V25e Recents preview when entering this page; it closes automatically on exit.
     var previewVisible by remember { mutableStateOf(true) }
+    val listState = rememberLazyListState()
     val density = LocalDensity.current
     var headerHeightPx by remember { mutableIntStateOf(0) }
-    val previewScale = 0.68f
-    val previewSlotHeightDp = remember {
-        ((VIVO_VIEWPORT_H_DP.value * (VIVO_BASE_SCREEN_W_DP.value / VIVO_VIEWPORT_W_DP.value) +
-            VIVO_FRAME_TOP_DP.value + VIVO_FRAME_CHIN_DP.value) * previewScale + 20f).dp
-    }
+    val previewScale = VIVO_DEFAULT_PREVIEW_SLOT_SCALE
+    val previewSlotHeightDp = rememberVivoPreviewSlotHeightDp(previewScale)
     val initialOffsetYDp = remember(headerHeightPx, density) {
         if (headerHeightPx > 0) with(density) { headerHeightPx.toDp() } + 8.dp else 88.dp
     }
@@ -83,6 +82,7 @@ internal fun RecentsAndCallingPage(
 
     Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
+            state = listState,
             modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
             contentPadding = PaddingValues(bottom = 120.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -308,12 +308,13 @@ internal fun RecentsAndCallingPage(
             }
         }
 
-        // Auto-opened, draggable, pinch-to-zoom Vivo V25e Recents live preview
+        // Auto-opened, scroll-docking, interactive Vivo V25e Recents live preview
         VivoV25eRecentsFloatingPreviewHost(
             settings = settings,
             visible = previewVisible,
             initialScale = previewScale,
             initialOffsetYDp = initialOffsetYDp,
+            listState = listState,
             onDismiss = { previewVisible = false },
             onRestore = { previewVisible = true },
         )

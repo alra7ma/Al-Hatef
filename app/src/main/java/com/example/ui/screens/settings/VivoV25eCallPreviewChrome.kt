@@ -59,6 +59,8 @@ internal fun VivoCallHeader(
     timerText: String?,
     compact: Boolean = false,
     statusAccent: Color = SalmonPrimary,
+    callerNameOverride: String? = null,
+    callerNumberOverride: String? = null,
     onStatusClick: (() -> Unit)?,
 ) {
     val photoScale = when (settings.inCallPhotoSize) {
@@ -76,9 +78,11 @@ internal fun VivoCallHeader(
     val numSp = (if (compact) rawNumSp.coerceAtMost(15) else rawNumSp).sp
     val realLogs by FloatingPreviewData.callLogs.collectAsStateWithLifecycle()
     val realContacts by FloatingPreviewData.contacts.collectAsStateWithLifecycle()
-    val (callerName, callerNumber, _) = remember(realLogs, realContacts) {
+    val (fallbackName, fallbackNumber, _) = remember(realLogs, realContacts) {
         FloatingPreviewData.pickCallerSample(realLogs, realContacts)
     }
+    val callerName = callerNameOverride?.takeIf { it.isNotBlank() } ?: fallbackName
+    val callerNumber = callerNumberOverride?.takeIf { it.isNotBlank() } ?: fallbackNumber
     val country = remember(callerNumber) { ArabicPhoneUtils.detectCountry(callerNumber) }
 
     val pulseScale = if (showPulse) {
@@ -220,3 +224,133 @@ internal fun VivoCallNavChrome(showNavButtons: Boolean) {
         }
     }
 }
+
+@Composable
+internal fun VivoQuickReplyChipsOverlay(
+    onPickReply: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val replies = listOf(
+        "سأعاود الاتصال بك قريباً.",
+        "أنا في اجتماع حالياً.",
+        "أرسل لي رسالة من فضلك.",
+    )
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = Color(0xE8181A20),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp),
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(7.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("اختر رداً سريعاً", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                Text(
+                    "إلغاء",
+                    color = Color(0xFFFFB4A2),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.clickable(onClick = onDismiss).padding(horizontal = 6.dp, vertical = 4.dp),
+                )
+            }
+            replies.forEach { reply ->
+                Surface(
+                    onClick = { onPickReply(reply) },
+                    shape = RoundedCornerShape(14.dp),
+                    color = Color.White.copy(alpha = 0.14f),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = reply,
+                        color = Color.White,
+                        fontSize = 12.sp,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun VivoCallPostCallOverlay(
+    title: String,
+    callerName: String,
+    durationText: String?,
+    onRedial: () -> Unit,
+    onReceiveNewCall: () -> Unit,
+    onCloseToPhone: (() -> Unit)?,
+) {
+    Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = Color(0xEE181A22),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 18.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(title, color = Color(0xFFFFC2B0), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            Text(callerName, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (durationText != null) {
+                Text("المدة: $durationText", color = Color.White.copy(alpha = 0.78f), fontSize = 12.sp)
+            }
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Surface(
+                    onClick = onRedial,
+                    shape = RoundedCornerShape(50),
+                    color = Color(0xFF16A34A),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text(
+                        "معاودة",
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.sp,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(vertical = 11.dp),
+                    )
+                }
+                Surface(
+                    onClick = onReceiveNewCall,
+                    shape = RoundedCornerShape(50),
+                    color = SalmonPrimary,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text(
+                        "واردة جديدة",
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.sp,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(vertical = 11.dp),
+                    )
+                }
+            }
+            if (onCloseToPhone != null) {
+                Surface(
+                    onClick = onCloseToPhone,
+                    shape = RoundedCornerShape(50),
+                    color = Color.White.copy(alpha = 0.14f),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        "العودة لشاشات الهاتف",
+                        color = Color.White,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 12.sp,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(vertical = 10.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+

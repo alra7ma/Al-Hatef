@@ -15,11 +15,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Backspace
-import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.CallReceived
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.outlined.NotificationsOff
@@ -30,9 +31,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -45,28 +46,27 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.model.AppSettings
 import com.example.data.model.KeypadLettersMode
 import com.example.data.model.KeypadStyle
 import com.example.system.FloatingPreviewData
-import com.example.ui.components.callButtonIconFor
 import com.example.ui.components.simColorFor
 import com.example.ui.components.simIconFor
 import com.example.ui.screens.KEYPAD_ROWS
 import com.example.ui.theme.SalmonDeep
 import com.example.ui.theme.SalmonPrimary
 import com.example.util.ArabicPhoneUtils
+import kotlinx.coroutines.delay
 
 private fun toEasternDigits(text: String): String {
     val map = charArrayOf('٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩')
     return buildString(text.length) {
-        for (ch in text) {
-            if (ch in '0'..'9') append(map[ch - '0']) else append(ch)
-        }
+        for (ch in text) append(if (ch in '0'..'9') map[ch - '0'] else ch)
     }
 }
 
@@ -80,14 +80,6 @@ fun VivoV25eKeypadPreview(
     viewportWidthDp: Dp = VIVO_VIEWPORT_W_DP,
     viewportHeightDp: Dp = VIVO_VIEWPORT_H_DP,
 ) {
-    val realLogs by FloatingPreviewData.callLogs.collectAsStateWithLifecycle()
-    val realContacts by FloatingPreviewData.contacts.collectAsStateWithLifecycle()
-    val sampleNum = remember(realLogs, realContacts) {
-        FloatingPreviewData.pickCallerSample(realLogs, realContacts).second
-    }
-    var previewInput by remember(sampleNum) { mutableStateOf(sampleNum) }
-    val activeSim = settings.defaultSim
-
     VivoV25ePhoneShell(
         scale = scale,
         showLabel = showLabel,
@@ -96,32 +88,54 @@ fun VivoV25eKeypadPreview(
         viewportWidthDp = viewportWidthDp,
         viewportHeightDp = viewportHeightDp,
     ) {
-        VivoKeypadViewportContent(
-            settings = settings,
-            input = previewInput,
-            activeSim = activeSim,
-            interactive = interactive,
-            onAppend = { ch -> if (previewInput.length < 18) previewInput += ch },
-            onDelete = { if (previewInput.isNotEmpty()) previewInput = previewInput.dropLast(1) },
-            onClear = { previewInput = "" },
-            onPasteSample = { previewInput = sampleNum },
-        )
+        VivoKeypadViewportContent(settings = settings, interactive = interactive)
     }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun VivoKeypadViewportContent(
+internal fun VivoKeypadViewportContent(
     settings: AppSettings,
-    input: String,
-    activeSim: Int,
     interactive: Boolean,
-    onAppend: (Char) -> Unit,
-    onDelete: () -> Unit,
-    onClear: () -> Unit,
-    onPasteSample: () -> Unit,
+    onSelectTab: ((Int) -> Unit)? = null,
+    onStartCall: ((name: String?, number: String, simSlot: Int) -> Unit)? = null,
+    onSimulateIncoming: (() -> Unit)? = null,
 ) {
+    val realLogs by FloatingPreviewData.callLogs.collectAsStateWithLifecycle()
+    val realContacts by FloatingPreviewData.contacts.collectAsStateWithLifecycle()
+    val sampleNum = remember(realLogs, realContacts) {
+        FloatingPreviewData.pickCallerSample(realLogs, realContacts).second
+    }
+    var input by remember { mutableStateOf("") }
+    var feedback by remember { mutableStateOf<String?>(null) }
+    val activeSim = settings.defaultSim
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+
+    LaunchedEffect(feedback) {
+        if (feedback != null) {
+            delay(1600L)
+            feedback = null
+        }
+    }
+
+    val match = remember(input, realContacts) {
+        val digits = input.filter { it.isDigit() }
+        if (digits.length < 2) null
+        else realContacts.firstOrNull { c ->
+            c.primaryNumber.replace(Regex("[^0-9]"), "").contains(digits) || c.displayName.contains(input, ignoreCase = true)
+        }
+    }
+
+    fun placeCall(simSlot: Int) {
+        val target = input.ifBlank { sampleNum }
+        if (input.isBlank()) {
+            input = target
+            return
+        }
+        onStartCall?.invoke(match?.displayName, target, simSlot)
+            ?: run { feedback = "جارٍ الاتصال بـ $target" }
+    }
+
     val displayInput = if (settings.convertEasternDigits) toEasternDigits(input) else input
     val horizontalAlign = when {
         settings.oneHandedMode && settings.oneHandedRight -> Alignment.End
@@ -139,189 +153,225 @@ private fun VivoKeypadViewportContent(
         KeypadStyle.ROUNDED -> RoundedCornerShape(settings.keypadCornerRadiusDp.coerceIn(8, 28).dp)
         KeypadStyle.MINIMAL -> RoundedCornerShape(14.dp)
     }
-    val keyBg = when (settings.keypadStyle) {
-        KeypadStyle.MINIMAL -> Color.Transparent
-        else -> MaterialTheme.colorScheme.surfaceContainerLow
-    }
+    val keyBg = if (settings.keypadStyle == KeypadStyle.MINIMAL) Color.Transparent else MaterialTheme.colorScheme.surfaceContainerLow
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
-    ) {
-        VivoV25eStatusBar(isDark = isDark)
-
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 4.dp),
-            horizontalAlignment = horizontalAlign,
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth().height(40.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                if (settings.prayerModeOnHashLongPress) {
-                    Surface(
-                        shape = RoundedCornerShape(50),
-                        color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.7f),
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            Icon(Icons.Outlined.NotificationsOff, contentDescription = null, tint = MaterialTheme.colorScheme.onTertiaryContainer, modifier = Modifier.size(13.dp))
-                            Text("# للصلاة", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onTertiaryContainer)
-                        }
-                    }
-                } else {
-                    Spacer(Modifier.width(12.dp))
-                }
-                if (settings.keypadShowUssdButton) {
-                    Box(
-                        modifier = Modifier.size(36.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(Icons.Outlined.Tag, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
-                    }
-                }
-            }
-
-            if (settings.keypadShowPasteButton && input.isEmpty()) {
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f),
-                    onClick = { if (interactive) onPasteSample() },
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Icon(Icons.Default.ContentPaste, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("لصق الرقم من الحافظة", fontSize = 10.sp, color = MaterialTheme.colorScheme.primary)
-                            Text("01122334455", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                        }
-                    }
-                }
-            }
-
-            Spacer(Modifier.weight(1f))
+    Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            VivoV25eStatusBar(isDark = isDark)
 
             Column(
-                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp),
+                horizontalAlignment = horizontalAlign,
             ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                    modifier = Modifier.fillMaxWidth().height(40.dp),
                     verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Box(modifier = Modifier.size(40.dp), contentAlignment = Alignment.Center) {
-                        if (input.isNotEmpty() && settings.keypadShowCopyButton) {
-                            Icon(Icons.Default.ContentCopy, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(19.dp))
-                        }
-                    }
-                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                        val baseSp = settings.dialNumberSizeSp.coerceIn(22, 46)
-                        val effectiveSp = when {
-                            input.length > 14 -> (baseSp - 12).coerceAtLeast(18)
-                            input.length > 10 -> (baseSp - 6).coerceAtLeast(22)
-                            settings.elderlyMode -> (baseSp + 4).coerceAtMost(48)
-                            else -> baseSp
-                        }
-                        Text(
-                            text = displayInput.ifEmpty { "أدخل الرقم" },
-                            fontSize = effectiveSp.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = if (displayInput.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f) else MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                    Box(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(CircleShape)
-                            .then(
-                                if (interactive && input.isNotEmpty()) {
-                                    Modifier.combinedClickable(onClick = onDelete, onLongClick = onClear)
-                                } else Modifier,
-                            ),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        if (input.isNotEmpty()) {
-                            Icon(Icons.AutoMirrored.Filled.Backspace, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
-                        }
-                    }
-                }
-
-                if (settings.keypadShowCarrierBadge && input.isNotEmpty()) {
-                    val country = remember(input) { ArabicPhoneUtils.detectCountry(input)?.nameAr.orEmpty() }
-                    val carrier = remember(input) { ArabicPhoneUtils.detectCarrierHint(input) }
-                    val badgeText = listOf(country, carrier).filter { it.isNotBlank() }.joinToString(" • ").ifBlank { "مكالمة" }
-                    Surface(
-                        shape = RoundedCornerShape(50),
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    ) {
-                        Text(
-                            text = badgeText,
-                            fontSize = 11.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-                        )
-                    }
-                }
-            }
-
-            val gridModifier = if (settings.oneHandedMode) Modifier.fillMaxWidth(0.84f) else Modifier.fillMaxWidth()
-            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                Column(modifier = gridModifier, verticalArrangement = Arrangement.spacedBy(rowGap)) {
-                    KEYPAD_ROWS.forEach { row ->
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            row.forEach { key ->
-                                val sub = when {
-                                    key.digit == '0' -> "+"
-                                    key.digit == '1' && settings.keypadLettersMode != KeypadLettersMode.NONE -> key.lettersAr
-                                    settings.keypadLettersMode == KeypadLettersMode.NONE -> ""
-                                    settings.keypadLettersMode == KeypadLettersMode.ARABIC -> key.lettersAr
-                                    settings.keypadLettersMode == KeypadLettersMode.ENGLISH -> key.lettersEn
-                                    settings.keypadLettersMode == KeypadLettersMode.BOTH -> when {
-                                        key.lettersAr.isBlank() -> key.lettersEn
-                                        key.lettersEn.isBlank() -> key.lettersAr
-                                        else -> "${key.lettersEn} • ${key.lettersAr}"
-                                    }
-                                    else -> key.lettersAr
-                                }
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(keyHeight)
-                                        .clip(keyShape)
-                                        .background(keyBg)
-                                        .then(if (interactive) Modifier.clickable { onAppend(key.digit) } else Modifier),
-                                    contentAlignment = Alignment.Center,
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (onSimulateIncoming != null) {
+                            Surface(
+                                onClick = { if (interactive) onSimulateIncoming() },
+                                shape = RoundedCornerShape(50),
+                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.8f),
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(3.dp),
                                 ) {
-                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                        Text(
-                                            text = if (settings.convertEasternDigits && key.digit in '0'..'9') toEasternDigits(key.digit.toString()) else key.digit.toString(),
-                                            fontSize = (if (settings.elderlyMode) settings.keypadDigitSizeSp + 4 else settings.keypadDigitSizeSp).coerceIn(18, 42).sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = MaterialTheme.colorScheme.onSurface,
+                                    Icon(Icons.Default.CallReceived, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(13.dp))
+                                    Text("واردة", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                                }
+                            }
+                        }
+                        if (settings.prayerModeOnHashLongPress) {
+                            Surface(
+                                onClick = { if (interactive) feedback = "تم تجربة وضع الصلاة (معاينة)" },
+                                shape = RoundedCornerShape(50),
+                                color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.7f),
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    Icon(Icons.Outlined.NotificationsOff, contentDescription = null, tint = MaterialTheme.colorScheme.onTertiaryContainer, modifier = Modifier.size(13.dp))
+                                    Text("# للصلاة", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onTertiaryContainer)
+                                }
+                            }
+                        }
+                    }
+                    if (settings.keypadShowUssdButton) {
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f))
+                                .clickable(enabled = interactive) { input = "*100#" },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(Icons.Outlined.Tag, contentDescription = "رمز USSD", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                        }
+                    }
+                }
+
+                if (match != null) {
+                    Surface(
+                        onClick = { if (interactive) onStartCall?.invoke(match.displayName, match.primaryNumber, activeSim) },
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.72f),
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(match.displayName, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                            Text(ArabicPhoneUtils.formatLtr(match.primaryNumber), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                        }
+                    }
+                } else if (settings.keypadShowPasteButton && input.isEmpty()) {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f),
+                        onClick = { if (interactive) input = sampleNum },
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Icon(Icons.Default.ContentPaste, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("لصق آخر رقم", fontSize = 10.sp, color = MaterialTheme.colorScheme.primary)
+                                Text(ArabicPhoneUtils.formatLtr(sampleNum), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                            }
+                        }
+                    }
+                }
+
+                Spacer(Modifier.weight(1f))
+
+                Column(modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .then(if (interactive && input.isNotEmpty() && settings.keypadShowCopyButton) Modifier.clickable { feedback = "تم نسخ الرقم" } else Modifier),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (input.isNotEmpty() && settings.keypadShowCopyButton) {
+                                Icon(Icons.Default.ContentCopy, contentDescription = "نسخ", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(19.dp))
+                            }
+                        }
+                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                            val baseSp = settings.dialNumberSizeSp.coerceIn(22, 46)
+                            val effectiveSp = when {
+                                input.length > 14 -> (baseSp - 12).coerceAtLeast(18)
+                                input.length > 10 -> (baseSp - 6).coerceAtLeast(22)
+                                settings.elderlyMode -> (baseSp + 4).coerceAtMost(48)
+                                else -> baseSp
+                            }
+                            Text(
+                                text = displayInput.ifEmpty { "أدخل الرقم" },
+                                fontSize = effectiveSp.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (displayInput.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f) else MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .then(
+                                    if (interactive && input.isNotEmpty()) {
+                                        Modifier.combinedClickable(
+                                            onClick = { input = input.dropLast(1) },
+                                            onLongClick = { input = "" },
                                         )
-                                        if (sub.isNotEmpty()) {
+                                    } else Modifier,
+                                ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (input.isNotEmpty()) {
+                                Icon(Icons.AutoMirrored.Filled.Backspace, contentDescription = "حذف", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+                            }
+                        }
+                    }
+
+                    if (settings.keypadShowCarrierBadge && input.isNotEmpty()) {
+                        val country = remember(input) { ArabicPhoneUtils.detectCountry(input)?.nameAr.orEmpty() }
+                        val carrier = remember(input) { ArabicPhoneUtils.detectCarrierHint(input) }
+                        val badgeText = listOf(country, carrier).filter { it.isNotBlank() }.joinToString(" • ").ifBlank { "مكالمة" }
+                        Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                            Text(badgeText, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
+                        }
+                    }
+                }
+
+                val gridModifier = if (settings.oneHandedMode) Modifier.fillMaxWidth(0.84f) else Modifier.fillMaxWidth()
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                    Column(modifier = gridModifier, verticalArrangement = Arrangement.spacedBy(rowGap)) {
+                        KEYPAD_ROWS.forEach { row ->
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                row.forEach { key ->
+                                    val sub = when {
+                                        key.digit == '0' -> "+"
+                                        key.digit == '1' && settings.keypadLettersMode != KeypadLettersMode.NONE -> key.lettersAr
+                                        settings.keypadLettersMode == KeypadLettersMode.NONE -> ""
+                                        settings.keypadLettersMode == KeypadLettersMode.ARABIC -> key.lettersAr
+                                        settings.keypadLettersMode == KeypadLettersMode.ENGLISH -> key.lettersEn
+                                        settings.keypadLettersMode == KeypadLettersMode.BOTH -> when {
+                                            key.lettersAr.isBlank() -> key.lettersEn
+                                            key.lettersEn.isBlank() -> key.lettersAr
+                                            else -> "${key.lettersEn} • ${key.lettersAr}"
+                                        }
+                                        else -> key.lettersAr
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(keyHeight)
+                                            .clip(keyShape)
+                                            .background(keyBg)
+                                            .then(
+                                                if (interactive) {
+                                                    Modifier.combinedClickable(
+                                                        onClick = { if (input.length < 18) input += key.digit },
+                                                        onLongClick = {
+                                                            when (key.digit) {
+                                                                '0' -> if (input.length < 18) input += '+'
+                                                                '#' -> if (settings.prayerModeOnHashLongPress) feedback = "وضع الصلاة مفعّل (معاينة)"
+                                                            }
+                                                        },
+                                                    )
+                                                } else Modifier,
+                                            ),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                             Text(
-                                                text = sub,
-                                                fontSize = (if (settings.keypadLettersMode == KeypadLettersMode.BOTH) (settings.keypadLetterSizeSp - 1).coerceAtLeast(7) else settings.keypadLetterSizeSp).coerceIn(7, 15).sp,
-                                                maxLines = 1,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                text = if (settings.convertEasternDigits && key.digit in '0'..'9') toEasternDigits(key.digit.toString()) else key.digit.toString(),
+                                                fontSize = (if (settings.elderlyMode) settings.keypadDigitSizeSp + 4 else settings.keypadDigitSizeSp).coerceIn(18, 42).sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = MaterialTheme.colorScheme.onSurface,
                                             )
+                                            if (sub.isNotEmpty()) {
+                                                Text(
+                                                    text = sub,
+                                                    fontSize = (if (settings.keypadLettersMode == KeypadLettersMode.BOTH) (settings.keypadLetterSizeSp - 1).coerceAtLeast(7) else settings.keypadLetterSizeSp).coerceIn(7, 15).sp,
+                                                    maxLines = 1,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -329,88 +379,30 @@ private fun VivoKeypadViewportContent(
                         }
                     }
                 }
+
+                Spacer(Modifier.height(14.dp))
+
+                VivoV25eKeypadCallBar(
+                    settings = settings,
+                    activeSim = activeSim,
+                    inputNotBlank = input.isNotBlank(),
+                    interactive = interactive,
+                    onPlaceCall = { placeCall(it) },
+                )
             }
 
-            Spacer(Modifier.height(14.dp))
-
-            if (settings.keypadDualSimCallButtons) {
-                val slots = if (settings.simButtonsSwapped) listOf(2, 1) else listOf(1, 2)
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    slots.forEach { slot ->
-                        val c = simColorFor(if (slot == 1) settings.sim1ColorHex else settings.sim2ColorHex, slot)
-                        val ic = simIconFor(if (slot == 1) settings.sim1IconName else settings.sim2IconName)
-                        val label = (if (slot == 1) settings.sim1Label else settings.sim2Label).ifBlank { "SIM $slot" }
-                        Surface(
-                            shape = CircleShape,
-                            color = c,
-                            modifier = Modifier.weight(1f).height(settings.callButtonHeightDp.coerceIn(48, 84).dp),
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxSize(),
-                                horizontalArrangement = Arrangement.Center,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Icon(ic, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text(label.take(8), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1)
-                            }
-                        }
-                    }
-                }
-            } else {
-                val btnBrush = when (activeSim) {
-                    1 -> simColorFor(settings.sim1ColorHex, 1).let { Brush.horizontalGradient(listOf(it, it.copy(alpha = 0.85f))) }
-                    2 -> simColorFor(settings.sim2ColorHex, 2).let { Brush.horizontalGradient(listOf(it, it.copy(alpha = 0.85f))) }
-                    else -> Brush.horizontalGradient(listOf(SalmonPrimary, SalmonDeep))
-                }
-                val btnH = settings.callButtonHeightDp.coerceIn(48, 84).dp
-                if (settings.keypadCallButtonMode == "SWIPE") {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth(settings.callButtonWidthPercent.coerceIn(0.55f, 0.92f))
-                            .height(btnH)
-                            .clip(CircleShape)
-                            .background(btnBrush),
-                        contentAlignment = Alignment.CenterStart,
-                    ) {
-                        Text(
-                            text = "اسحب للاتصال",
-                            color = Color.White,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.align(Alignment.Center),
-                        )
-                        Box(
-                            modifier = Modifier
-                                .padding(horizontal = 4.dp)
-                                .size(btnH - 8.dp)
-                                .clip(CircleShape)
-                                .background(Color.White),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(callButtonIconFor(settings.callButtonIcon), contentDescription = null, tint = SalmonDeep, modifier = Modifier.size(22.dp))
-                        }
-                    }
-                } else {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth(settings.callButtonWidthPercent.coerceIn(0.32f, 0.90f))
-                            .height(btnH)
-                            .clip(CircleShape)
-                            .background(btnBrush)
-                            .then(if (interactive && input.isEmpty()) Modifier.clickable { onPasteSample() } else Modifier),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Icon(callButtonIconFor(settings.callButtonIcon), contentDescription = null, tint = Color.White, modifier = Modifier.size(24.dp))
-                            Text(if (input.isNotBlank()) "اتصال" else "آخر رقم", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                        }
-                    }
-                }
-            }
+            VivoV25eBottomNavBar(selectedTabIndex = 2, isDark = isDark, onSelectTab = onSelectTab)
         }
 
-        VivoV25eBottomNavBar(selectedTabIndex = 2, isDark = isDark)
+        if (feedback != null) {
+            Surface(
+                shape = RoundedCornerShape(50),
+                color = MaterialTheme.colorScheme.inverseSurface.copy(alpha = 0.9f),
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 86.dp),
+            ) {
+                Text(feedback.orEmpty(), color = MaterialTheme.colorScheme.inverseOnSurface, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
+            }
+        }
     }
 }
 
@@ -423,6 +415,9 @@ internal fun VivoV25eFloatingPreviewHost(
     onToggleSystemFloating: () -> Unit,
     onDismiss: () -> Unit,
     onRestore: () -> Unit,
+    initialScale: Float = VIVO_DEFAULT_PREVIEW_SLOT_SCALE,
+    initialOffsetYDp: Dp = 88.dp,
+    listState: LazyListState? = null,
     modifier: Modifier = Modifier,
 ) {
     VivoV25eDraggablePreviewHost(
@@ -434,9 +429,13 @@ internal fun VivoV25eFloatingPreviewHost(
         hasOverlayPerm = hasOverlayPerm,
         isSystemFloatingShowing = isSystemFloatingShowing,
         onToggleSystemFloating = onToggleSystemFloating,
+        initialScale = initialScale,
+        initialOffsetYDp = initialOffsetYDp,
+        listState = listState,
     ) { scale ->
-        VivoV25eKeypadPreview(
+        VivoV25eInteractivePhone(
             settings = settings,
+            initialTab = 2,
             scale = scale,
             interactive = true,
             showLabel = false,

@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PhoneAndroid
@@ -30,8 +31,9 @@ internal fun VivoV25eCallFloatingPreviewHost(
     hasOverlayPerm: Boolean = false,
     isSystemFloatingShowing: Boolean = false,
     onToggleSystemFloating: (() -> Unit)? = null,
-    initialScale: Float = VIVO_DEFAULT_IN_APP_SCALE,
-    initialOffsetYDp: Dp = 0.dp,
+    initialScale: Float = VIVO_DEFAULT_PREVIEW_SLOT_SCALE,
+    initialOffsetYDp: Dp = 88.dp,
+    listState: LazyListState? = null,
     modifier: Modifier = Modifier,
 ) {
     VivoV25eDraggablePreviewHost(
@@ -49,28 +51,17 @@ internal fun VivoV25eCallFloatingPreviewHost(
         onToggleSystemFloating = onToggleSystemFloating,
         initialScale = initialScale,
         initialOffsetYDp = initialOffsetYDp,
+        listState = listState,
     ) { scale ->
-        when (mode) {
-            VivoCallPreviewMode.INCOMING -> VivoV25eIncomingCallPreview(
-                settings = settings,
-                scale = scale,
-                interactive = true,
-                showLabel = false,
-                onSelectAnswerStyle = onSelectAnswerStyle,
-            )
-            VivoCallPreviewMode.ACTIVE -> VivoV25eActiveCallPreview(
-                settings = settings,
-                scale = scale,
-                interactive = true,
-                showLabel = false,
-            )
-            VivoCallPreviewMode.OUTGOING -> VivoV25eOutgoingCallPreview(
-                settings = settings,
-                scale = scale,
-                interactive = true,
-                showLabel = false,
-            )
-        }
+        VivoV25eInteractivePhone(
+            settings = settings,
+            initialTab = 2,
+            initialCallMode = mode,
+            scale = scale,
+            interactive = true,
+            showLabel = false,
+            onSelectAnswerStyle = onSelectAnswerStyle,
+        )
     }
 }
 

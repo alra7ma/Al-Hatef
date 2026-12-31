@@ -5,31 +5,52 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.PixelFormat
 import android.os.Build
-import androidx.core.net.toUri
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import android.view.Gravity
 import android.view.WindowManager
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -38,6 +59,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.ViewModelStore
@@ -50,13 +72,13 @@ import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.example.data.model.AppSettings
 import com.example.ui.screens.settings.VIVO_BASE_SCREEN_W_DP
-import com.example.ui.screens.settings.VivoV25eContactsPreview
-import com.example.ui.screens.settings.VivoV25eIncomingCallPreview
-import com.example.ui.screens.settings.VivoV25eKeypadPreview
+import com.example.ui.screens.settings.VivoCallPreviewMode
+import com.example.ui.screens.settings.VivoV25eInteractivePhone
 import com.example.ui.theme.AlHatefTheme
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 enum class FloatingPreviewMode(val labelAr: String) {
@@ -65,12 +87,13 @@ enum class FloatingPreviewMode(val labelAr: String) {
     CONTACTS("أسماء"),
 }
 
-internal const val MIN_PREVIEW_SCALE = 0.55f
-internal const val MAX_PREVIEW_SCALE = 1.55f
-private const val DEFAULT_PREVIEW_SCALE = 0.92f
+internal const val MIN_PREVIEW_SCALE = 0.45f
+internal const val MAX_PREVIEW_SCALE = 1.45f
+private const val DEFAULT_PREVIEW_SCALE = 0.62f
+private const val NON_FINITE_SCALE_FALLBACK = 0.92f
 
 internal fun clampPreviewScale(scale: Float): Float =
-    if (scale.isFinite()) scale.coerceIn(MIN_PREVIEW_SCALE, MAX_PREVIEW_SCALE) else DEFAULT_PREVIEW_SCALE
+    if (scale.isFinite()) scale.coerceIn(MIN_PREVIEW_SCALE, MAX_PREVIEW_SCALE) else NON_FINITE_SCALE_FALLBACK
 
 private class SafeOverlayOwner : androidx.lifecycle.LifecycleOwner, ViewModelStoreOwner, SavedStateRegistryOwner {
     private val lifecycleRegistry = LifecycleRegistry(this)
@@ -189,10 +212,10 @@ object FloatingPreviewOverlay {
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT,
         ).apply {
-            // Use physical LEFT gravity so dragging right (+dx) and left (-dx) always matches finger motion even in RTL.
+            // Anchor cleanly at physical top-left so the overlay never covers center content on launch.
             gravity = Gravity.TOP or Gravity.LEFT
-            x = (24f * density).roundToInt()
-            y = (84f * density).roundToInt()
+            x = (10f * density).roundToInt()
+            y = (68f * density).roundToInt()
         }
 
         val safeOwner = SafeOverlayOwner().apply { attach() }
@@ -270,11 +293,11 @@ object FloatingPreviewOverlay {
         val view = overlayView ?: return
         val wm = windowManager ?: return
         val dm = context.resources.displayMetrics
-        val viewW = view.width.takeIf { it > 0 } ?: (240f * dm.density).roundToInt()
-        val viewH = view.height.takeIf { it > 0 } ?: (340f * dm.density).roundToInt()
+        val viewW = view.width.takeIf { it > 0 } ?: (200f * dm.density).roundToInt()
+        val viewH = view.height.takeIf { it > 0 } ?: (320f * dm.density).roundToInt()
         val maxX = (dm.widthPixels - (viewW * 0.25f).roundToInt()).coerceAtLeast(0)
-        val minX = -(viewW * 0.75f).roundToInt()
-        val maxY = (dm.heightPixels - (viewH * 0.2f).roundToInt()).coerceAtLeast(0)
+        val minX = -(viewW * 0.65f).roundToInt()
+        val maxY = (dm.heightPixels - (viewH * 0.22f).roundToInt()).coerceAtLeast(0)
         lp.x = (lp.x + dx.roundToInt()).coerceIn(minX, maxX)
         lp.y = (lp.y + dy.roundToInt()).coerceIn(0, maxY)
         runCatching { wm.updateViewLayout(view, lp) }
@@ -299,46 +322,100 @@ private fun FloatingPhonePreview(
     val dm = context.resources.displayMetrics
     val realWidthDp: Dp = (dm.widthPixels / dm.density.coerceAtLeast(1f)).coerceIn(300f, 520f).dp
     val realHeightDp: Dp = (dm.heightPixels / dm.density.coerceAtLeast(1f)).coerceIn(560f, 1100f).dp
-    // Scale proportionally to the real device screen so the floating replica shares its exact dimensions & aspect ratio.
-    val matchedBaseScale = (realWidthDp.value * 0.68f) / VIVO_BASE_SCREEN_W_DP.value
-    val effectiveScale = (matchedBaseScale * (scale / DEFAULT_PREVIEW_SCALE)).coerceIn(0.60f, 1.55f)
+    val baseRenderScale = (realWidthDp.value * 0.56f) / VIVO_BASE_SCREEN_W_DP.value
+    var isPinching by remember { mutableStateOf(false) }
 
-    // Only the realistic phone mockup + a single floating close (X) button.
-    // Dragging and pinch-to-zoom work directly with fingers on the phone frame.
+    val smoothScale by animateFloatAsState(
+        targetValue = scale,
+        animationSpec = if (isPinching) {
+            spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessHigh)
+        } else {
+            spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow)
+        },
+        label = "floating_overlay_scale",
+    )
+    val layerFactor = (smoothScale / DEFAULT_PREVIEW_SCALE).coerceIn(0.62f, 2.0f)
+
     Box(
         modifier = Modifier
             .wrapContentSize()
             .pointerInput(Unit) {
-                detectTransformGestures { _, pan, zoom, _ ->
-                    if (pan.x != 0f || pan.y != 0f) onDragBy(pan.x, pan.y)
-                    if (zoom != 1f) onZoomBy(zoom)
+                // Only intercept multi-touch pinch/pan so single-finger taps/scrolls/swipes work inside the phone screen.
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    var zooming = false
+                    do {
+                        val event = awaitPointerEvent(pass = PointerEventPass.Initial)
+                        val pressed = event.changes.filter { it.pressed }
+                        if (pressed.size >= 2) {
+                            if (!zooming) {
+                                zooming = true
+                                isPinching = true
+                            }
+                            val zoom = event.calculateZoom()
+                            val pan = event.calculatePan()
+                            if (zoom.isFinite() && abs(zoom - 1f) > 0.002f) onZoomBy(zoom)
+                            if (pan.x != 0f || pan.y != 0f) onDragBy(pan.x, pan.y)
+                            event.changes.forEach { if (it.positionChanged()) it.consume() }
+                        }
+                    } while (pressed.isNotEmpty())
+                    if (zooming) isPinching = false
                 }
             }
-            .semantics { contentDescription = "معاينة الهاتف العائمة — اسحب للتحريك واقرص بإصبعين للتكبير والتصغير" },
+            .semantics { contentDescription = "معاينة الهاتف العائمة التفاعلية — اسحب المقبض العلوي للتحريك واقرص بإصبعين للحجم" },
     ) {
-        Box(modifier = Modifier.padding(top = 12.dp, end = 12.dp, start = 4.dp, bottom = 6.dp)) {
-            when (mode) {
-                FloatingPreviewMode.KEYPAD -> VivoV25eKeypadPreview(
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+            modifier = Modifier.padding(top = 6.dp, end = 12.dp, start = 4.dp, bottom = 6.dp),
+        ) {
+            // Sleek single-finger drag handle bar above the phone frame
+            Box(
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .pointerInput(Unit) {
+                        detectDragGestures { change, dragAmount ->
+                            change.consume()
+                            onDragBy(dragAmount.x, dragAmount.y)
+                        }
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = Color(0xCC1F1F23),
+                    border = BorderStroke(0.5.dp, Color.White.copy(alpha = 0.25f)),
+                ) {
+                    Box(modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)) {
+                        Box(
+                            modifier = Modifier
+                                .width(32.dp)
+                                .height(4.dp)
+                                .clip(CircleShape)
+                                .background(Color.White.copy(alpha = 0.85f)),
+                        )
+                    }
+                }
+            }
+
+            Box(
+                modifier = Modifier.graphicsLayer {
+                    scaleX = layerFactor
+                    scaleY = layerFactor
+                    transformOrigin = TransformOrigin(0.5f, 0f)
+                },
+            ) {
+                VivoV25eInteractivePhone(
                     settings = settings,
-                    scale = effectiveScale,
-                    interactive = true,
-                    showLabel = false,
-                    viewportWidthDp = realWidthDp,
-                    viewportHeightDp = realHeightDp,
-                )
-                FloatingPreviewMode.INCALL -> VivoV25eIncomingCallPreview(
-                    settings = settings,
-                    scale = effectiveScale,
+                    initialTab = when (mode) {
+                        FloatingPreviewMode.CONTACTS -> 3
+                        else -> 2
+                    },
+                    initialCallMode = if (mode == FloatingPreviewMode.INCALL) VivoCallPreviewMode.INCOMING else null,
+                    scale = baseRenderScale,
                     interactive = true,
                     showLabel = false,
                     onSelectAnswerStyle = onSelectAnswerStyle,
-                    viewportWidthDp = realWidthDp,
-                    viewportHeightDp = realHeightDp,
-                )
-                FloatingPreviewMode.CONTACTS -> VivoV25eContactsPreview(
-                    settings = settings,
-                    scale = effectiveScale,
-                    showLabel = false,
                     viewportWidthDp = realWidthDp,
                     viewportHeightDp = realHeightDp,
                 )

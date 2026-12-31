@@ -1,16 +1,21 @@
 package com.example.ui.screens.settings
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Call
@@ -39,11 +44,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -72,6 +80,14 @@ internal fun KeypadSettingsPage(
 ) {
     // Auto-open the Vivo V25e live preview when entering Keypad Settings.
     var previewVisible by remember { mutableStateOf(true) }
+    val listState = rememberLazyListState()
+    val density = LocalDensity.current
+    var headerHeightPx by remember { mutableIntStateOf(0) }
+    val previewScale = VIVO_DEFAULT_PREVIEW_SLOT_SCALE
+    val previewSlotHeightDp = rememberVivoPreviewSlotHeightDp(previewScale)
+    val initialOffsetYDp = remember(headerHeightPx, density) {
+        if (headerHeightPx > 0) with(density) { headerHeightPx.toDp() } + 8.dp else 88.dp
+    }
 
     // Automatically close any system-wide overlay preview when leaving Keypad Settings.
     DisposableEffect(Unit) {
@@ -89,43 +105,51 @@ internal fun KeypadSettingsPage(
 
     Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
+            state = listState,
             modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
             contentPadding = PaddingValues(bottom = 120.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             item {
-                SettingsPageHeader(
-                    title = "لوحة الأرقام ومظهرها",
-                    subtitle = "كل إعدادات اللوحة والأحرف والأزرار والشرائح والصوت في مكان واحد",
-                    showBack = true,
-                    onBack = onBack,
-                    trailingAction = {
-                        Surface(
-                            onClick = { previewVisible = !previewVisible },
-                            shape = RoundedCornerShape(50),
-                            color = if (previewVisible) settingsAccent() else MaterialTheme.colorScheme.surfaceContainerHigh,
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                Icon(
-                                    Icons.Default.PhoneAndroid,
-                                    contentDescription = if (previewVisible) "إخفاء معاينة Vivo V25e" else "إظهار معاينة Vivo V25e",
-                                    tint = if (previewVisible) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                                Text(
-                                    text = if (previewVisible) "إخفاء" else "معاينة",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (previewVisible) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-                                )
-                            }
-                        }
-                    },
-                )
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Box(modifier = Modifier.onSizeChanged { headerHeightPx = it.height }) {
+                        SettingsPageHeader(
+                            title = "لوحة الأرقام ومظهرها",
+                            subtitle = "كل إعدادات اللوحة والأحرف والأزرار والشرائح والصوت في مكان واحد",
+                            showBack = true,
+                            onBack = onBack,
+                            trailingAction = {
+                                Surface(
+                                    onClick = { previewVisible = !previewVisible },
+                                    shape = RoundedCornerShape(50),
+                                    color = if (previewVisible) settingsAccent() else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        Icon(
+                                            Icons.Default.PhoneAndroid,
+                                            contentDescription = if (previewVisible) "إخفاء معاينة Vivo V25e" else "إظهار معاينة Vivo V25e",
+                                            tint = if (previewVisible) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                        Text(
+                                            text = if (previewVisible) "إخفاء" else "معاينة",
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (previewVisible) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                        )
+                                    }
+                                }
+                            },
+                        )
+                    }
+                    AnimatedVisibility(visible = previewVisible) {
+                        Spacer(modifier = Modifier.fillMaxWidth().height(previewSlotHeightDp))
+                    }
+                }
             }
 
             // 1. Appearance, Theme, Style, Letters & Dimensions
@@ -406,12 +430,15 @@ internal fun KeypadSettingsPage(
             }
         }
 
-        // Auto-opened, draggable, pinch-to-zoom Vivo V25e live preview floating over Keypad Settings
+        // Auto-opened, scroll-docking, interactive Vivo V25e live preview
         VivoV25eFloatingPreviewHost(
             settings = settings,
             visible = previewVisible,
             hasOverlayPerm = hasOverlayPerm,
             isSystemFloatingShowing = isFloatingShowing,
+            initialScale = previewScale,
+            initialOffsetYDp = initialOffsetYDp,
+            listState = listState,
             onToggleSystemFloating = {
                 when {
                     !hasOverlayPerm -> onRequestOverlayPerm()

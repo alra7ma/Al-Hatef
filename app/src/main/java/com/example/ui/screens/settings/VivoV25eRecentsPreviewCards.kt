@@ -1,13 +1,16 @@
 package com.example.ui.screens.settings
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -31,8 +34,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
@@ -55,6 +60,9 @@ internal fun PreviewCallLogCard(
     item: SampleRecentsItem,
     count: Int,
     settings: AppSettings,
+    interactive: Boolean = false,
+    onCardClick: (() -> Unit)? = null,
+    onCallClick: (() -> Unit)? = null,
 ) {
     val cardCorner = settings.cardCornerRadiusDp.coerceIn(8, 28).dp
     val rowVert = if (settings.compactDensity) (settings.listRowPaddingDp - 3).coerceAtLeast(5).dp else settings.listRowPaddingDp.coerceIn(6, 22).dp
@@ -72,7 +80,11 @@ internal fun PreviewCallLogCard(
     }
 
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(
+                if (interactive && onCardClick != null) Modifier.clickable(onClick = onCardClick) else Modifier,
+            ),
         shape = RoundedCornerShape(cardCorner),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
     ) {
@@ -168,10 +180,70 @@ internal fun PreviewCallLogCard(
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 val timeText = if (settings.recentsShowTimeForOlder && item.dayBucket > 0) "${item.dayLabel} ${item.exactTime}" else item.exactTime
                 Text(timeText, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-                if (settings.recentsTapAction == "CALL") {
-                    Icon(Icons.Default.Info, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
-                } else {
-                    Icon(Icons.Default.Call, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .then(
+                            if (interactive && onCallClick != null) Modifier.clickable(onClick = onCallClick) else Modifier,
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (settings.recentsTapAction == "CALL") {
+                        Icon(Icons.Default.Info, contentDescription = "تفاصيل", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                    } else {
+                        Icon(Icons.Default.Call, contentDescription = "اتصال", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun PreviewCallLogDetailOverlay(
+    detail: SampleRecentsItem,
+    onDismiss: () -> Unit,
+    onCall: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.45f))
+            .clickable(onClick = onDismiss),
+        contentAlignment = Alignment.Center,
+    ) {
+        Surface(
+            shape = RoundedCornerShape(22.dp),
+            color = MaterialTheme.colorScheme.surface,
+            shadowElevation = 8.dp,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(detail.name ?: detail.number, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(ArabicPhoneUtils.formatLtr(detail.number), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("${detail.dayLabel} • ${detail.exactTime} • ${ArabicPhoneUtils.formatDuration(detail.durationSec)}", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Surface(
+                        onClick = onCall,
+                        shape = RoundedCornerShape(50),
+                        color = CallIncomingGreen,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text("اتصال", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp, modifier = Modifier.padding(vertical = 10.dp), maxLines = 1, textAlign = TextAlign.Center)
+                    }
+                    Surface(
+                        onClick = onDismiss,
+                        shape = RoundedCornerShape(50),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text("إغلاق", fontWeight = FontWeight.Bold, fontSize = 12.sp, modifier = Modifier.padding(vertical = 10.dp), maxLines = 1, textAlign = TextAlign.Center)
+                    }
                 }
             }
         }
@@ -184,8 +256,9 @@ internal fun VivoV25eRecentsFloatingPreviewHost(
     visible: Boolean,
     onDismiss: () -> Unit,
     onRestore: () -> Unit,
-    initialScale: Float = VIVO_DEFAULT_IN_APP_SCALE,
-    initialOffsetYDp: Dp = 0.dp,
+    initialScale: Float = VIVO_DEFAULT_PREVIEW_SLOT_SCALE,
+    initialOffsetYDp: Dp = 88.dp,
+    listState: LazyListState? = null,
     modifier: Modifier = Modifier,
 ) {
     VivoV25eDraggablePreviewHost(
@@ -197,9 +270,11 @@ internal fun VivoV25eRecentsFloatingPreviewHost(
         onToggleSystemFloating = null,
         initialScale = initialScale,
         initialOffsetYDp = initialOffsetYDp,
+        listState = listState,
     ) { scale ->
-        VivoV25eRecentsPreview(
+        VivoV25eInteractivePhone(
             settings = settings,
+            initialTab = 1,
             scale = scale,
             interactive = true,
             showLabel = false,
