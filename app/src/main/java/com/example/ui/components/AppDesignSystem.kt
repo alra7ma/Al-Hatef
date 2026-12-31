@@ -34,6 +34,10 @@ import androidx.compose.ui.unit.dp
 
 val AppCardRadius = 22.dp
 val AppCardShape = RoundedCornerShape(AppCardRadius)
+val AppIconBadgeRadius = 14.dp
+val AppIconBadgeShape = RoundedCornerShape(AppIconBadgeRadius)
+val AppInputShape = RoundedCornerShape(16.dp)
+val AppPillShape = RoundedCornerShape(50)
 
 @Composable
 fun appCardBorder(alpha: Float = 0.45f): BorderStroke =

@@ -52,7 +52,9 @@ import com.example.data.local.QuickReplyEntity
 import com.example.data.local.UssdCodeEntity
 import com.example.data.model.AppSettings
 import com.example.ui.components.LtrPhoneText
+import com.example.ui.components.AppCardShape
 import com.example.ui.components.SectionHeaderRow
+import com.example.ui.components.appCardBorder
 import com.example.ui.screens.ToolsSubScreenScaffold
 import com.example.ui.theme.CallIncomingGreen
 import com.example.util.ArabicPhoneUtils
@@ -125,7 +127,7 @@ fun AutomationScreen(
             }
 
             item {
-                Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+                Card(shape = AppCardShape, border = appCardBorder(alpha = 0.45f), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("ساعات العمل (كتم الرنين خارجها تلقائياً)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -151,7 +153,7 @@ fun AutomationScreen(
             }
 
             item {
-                Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+                Card(shape = AppCardShape, border = appCardBorder(alpha = 0.45f), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("إنشاء قاعدة جديدة (إذا ← نفّذ)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -202,7 +204,7 @@ fun AutomationScreen(
             item { SectionHeaderRow("قواعدك النشطة (${rules.count { it.isEnabled }} / ${rules.size})") }
             if (rules.isEmpty()) {
                 item {
-                    Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+                    Card(shape = AppCardShape, border = appCardBorder(alpha = 0.45f), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
                         Text(
                             "لا توجد قواعد أتمتة مضافة بعد. أضف جدولاً زمنياً بالأعلى لكتم المكالمات تلقائياً في أوقات الراحة أو العمل.",
                             modifier = Modifier.padding(16.dp),
@@ -217,7 +219,7 @@ fun AutomationScreen(
                         rule.actionType.startsWith("SILENCE")
                     val isActiveNow = rule.isEnabled && isTimeRule &&
                         ArabicPhoneUtils.isCurrentTimeInRange(rule.triggerValue, curHour, curMin)
-                    Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+                    Card(shape = AppCardShape, border = appCardBorder(alpha = 0.45f), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 0.dp, top = 10.dp, bottom = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -297,7 +299,7 @@ fun TemplatesAndUssdScreen(
             if (mode == 0) {
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 20.dp)) {
                     item {
-                        Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+                        Card(shape = AppCardShape, border = appCardBorder(alpha = 0.45f), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
                             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text("أضف قالب رد سريع (يدعم {name})", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                                 OutlinedTextField(value = qrTitle, onValueChange = { qrTitle = it }, label = { Text("عنوان مختصر") }, singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -360,7 +362,7 @@ fun TemplatesAndUssdScreen(
             } else {
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 20.dp)) {
                     item {
-                        Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+                        Card(shape = AppCardShape, border = appCardBorder(alpha = 0.45f), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
                             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text("أرقام البريد الصوتي للشريحتين", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                                 OutlinedTextField(value = vm1, onValueChange = { vm1 = it }, label = { Text("بريد SIM 1") }, singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -372,7 +374,7 @@ fun TemplatesAndUssdScreen(
                         }
                     }
                     item {
-                        Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+                        Card(shape = AppCardShape, border = appCardBorder(alpha = 0.45f), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
                             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text("أضف رموز شبكتك بضغطة واحدة", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

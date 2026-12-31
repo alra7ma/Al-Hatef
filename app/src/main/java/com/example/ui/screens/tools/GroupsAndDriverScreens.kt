@@ -237,8 +237,8 @@ fun DriverModePanel(
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Card(
-                shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(containerColor = SalmonDeep),
+                shape = RoundedCornerShape(22.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primary),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Row(
@@ -246,10 +246,10 @@ fun DriverModePanel(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Icon(Icons.Default.DirectionsCar, contentDescription = null, tint = Color.White, modifier = Modifier.size(36.dp))
+                    Icon(Icons.Default.DirectionsCar, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(36.dp))
                     Column {
-                        Text("أزرار كبيرة لتقليل التشتيت", color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                        Text("اضغط على الاسم للاتصال الفوري أو واتساب", color = Color(0xFFFFD8CC), style = MaterialTheme.typography.bodySmall)
+                        Text("أزرار كبيرة لتقليل التشتيت", color = MaterialTheme.colorScheme.onPrimary, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text("اضغط على الاسم للاتصال الفوري أو واتساب", color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f), style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }

@@ -178,6 +178,9 @@ interface AlHatefDao {
     @Query("SELECT * FROM local_contacts ORDER BY isStarred DESC, displayName ASC")
     fun observeLocalContacts(): Flow<List<LocalContactEntity>>
 
+    @Query("SELECT * FROM local_contacts WHERE id = :id LIMIT 1")
+    suspend fun getLocalContactById(id: Long): LocalContactEntity?
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertLocalContact(contact: LocalContactEntity): Long
 

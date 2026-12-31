@@ -139,8 +139,6 @@ fun SettingsTabScreen(
     LaunchedEffect(currentRoute) {
         if (
             currentRoute != SettingsRoute.KEYPAD &&
-            currentRoute != SettingsRoute.CALL_SCREEN &&
-            currentRoute != SettingsRoute.ANSWER_STYLE &&
             currentRoute != SettingsRoute.APPEARANCE
         ) {
             openPreviewSection = null
@@ -191,16 +189,35 @@ fun SettingsTabScreen(
                 )
                 SettingsRoute.CALL_SCREEN -> CallScreenSettingsPage(
                     settings = settings,
-                    cornerDp = cardCorner,
-                    hasOverlayPerm = hasOverlayPerm,
-                    isFloatingShowing = isFloatingShowing && openPreviewSection == FloatingPreviewMode.INCALL,
-                    onShowFloating = { openFloatingFor(FloatingPreviewMode.INCALL) },
-                    onHideFloating = { openPreviewSection = null; FloatingPreviewOverlay.hide() },
-                    onRequestOverlayPerm = onRequestOverlayPerm,
+                    onOpenIncoming = { navigate(SettingsRoute.CALL_SCREEN_INCOMING) },
+                    onOpenActive = { navigate(SettingsRoute.CALL_SCREEN_ACTIVE) },
+                    onOpenOutgoing = { navigate(SettingsRoute.CALL_SCREEN_OUTGOING) },
                     onOpenCallPreview = onOpenCallPreview,
                     onOpenButtonOrder = { navigate(SettingsRoute.CALL_BUTTON_ORDER) },
                     onOpenAnswerStyle = { navigate(SettingsRoute.ANSWER_STYLE) },
                     onOpenQuickReject = { navigate(SettingsRoute.QUICK_REJECT_REPLIES) },
+                    onBack = ::goBack,
+                    onUpdateSettings = onUpdateSettings,
+                )
+                SettingsRoute.CALL_SCREEN_INCOMING -> IncomingCallAppearancePage(
+                    settings = settings,
+                    onBack = ::goBack,
+                    onOpenAnswerStyle = { navigate(SettingsRoute.ANSWER_STYLE) },
+                    onOpenQuickReject = { navigate(SettingsRoute.QUICK_REJECT_REPLIES) },
+                    onShowMessage = onShowMessage,
+                    onUpdateSettings = onUpdateSettings,
+                )
+                SettingsRoute.CALL_SCREEN_ACTIVE -> ActiveCallAppearancePage(
+                    settings = settings,
+                    hasOverlayPerm = hasOverlayPerm,
+                    onRequestOverlayPerm = onRequestOverlayPerm,
+                    onOpenButtonOrder = { navigate(SettingsRoute.CALL_BUTTON_ORDER) },
+                    onShowMessage = onShowMessage,
+                    onBack = ::goBack,
+                    onUpdateSettings = onUpdateSettings,
+                )
+                SettingsRoute.CALL_SCREEN_OUTGOING -> OutgoingCallAppearancePage(
+                    settings = settings,
                     onShowMessage = onShowMessage,
                     onBack = ::goBack,
                     onUpdateSettings = onUpdateSettings,
@@ -425,7 +442,7 @@ private fun SettingsMainHomePage(
                 SettingsGroupedCard {
                     SettingsNavRow("الرد على المكالمات", "نمط الرد، الرد برسالة، تذكير، إسكات", icon = Icons.Default.Call, iconColor = SettingsBadgeColors.Green, showDividerAfter = true) { onNavigate(SettingsRoute.ANSWERING) }
                     SettingsNavRow("النغمة والاهتزاز والفلاش", "نغمة الرنين، الاهتزاز، وميض الفلاش، نطق الاسم", icon = Icons.Default.NotificationsActive, iconColor = SettingsBadgeColors.Amber, showDividerAfter = true) { onNavigate(SettingsRoute.RINGTONE_VIBRATION) }
-                    SettingsNavRow("شاشة المكالمة والخلفيات", "خلفية الواردة والصادرة، ترتيب الأزرار، وردود الرفض", icon = Icons.Default.PhoneInTalk, iconColor = SettingsBadgeColors.Indigo, showDividerAfter = true) { onNavigate(SettingsRoute.CALL_SCREEN) }
+                    SettingsNavRow("شاشة المكالمة والخلفيات", "الواردة، الجارية، والصادرة مع معاينة خاصة لكل حالة", icon = Icons.Default.PhoneInTalk, iconColor = SettingsBadgeColors.Indigo, showDividerAfter = true) { onNavigate(SettingsRoute.CALL_SCREEN) }
                     SettingsNavRow("سجل المكالمات ومظهره", "التجميع، التفاصيل، السحب، والزر العائم مع معاينة حية", icon = Icons.Default.History, iconColor = SettingsBadgeColors.Blue, showDividerAfter = true) { onNavigate(SettingsRoute.RECENTS_CALLING) }
                     SettingsNavRow("لوحة الأرقام ومظهرها", "رمز زر الاتصال، أزرار الشريحتين، الأحرف T9 مع معاينة حية", icon = Icons.Default.Dialpad, iconColor = SettingsBadgeColors.Teal, showDividerAfter = false) { onNavigate(SettingsRoute.KEYPAD) }
                 }

@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -47,7 +46,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.example.ui.components.AppCardRadius
+import com.example.ui.components.AppCardShape
+import com.example.ui.components.AppIconBadgeShape
 import com.example.ui.components.AppSearchPill
 import com.example.ui.components.appCardBorder
 import com.example.ui.theme.CallBlockedAmber
@@ -67,6 +67,9 @@ internal enum class SettingsRoute {
     ANSWER_STYLE,
     RINGTONE_VIBRATION,
     CALL_SCREEN,
+    CALL_SCREEN_INCOMING,
+    CALL_SCREEN_ACTIVE,
+    CALL_SCREEN_OUTGOING,
     CALL_BUTTON_ORDER,
     RECENTS_CALLING,
     KEYPAD,
@@ -92,10 +95,6 @@ internal object SettingsBadgeColors {
     val Orange = SalmonPrimary
     val Emerald = CallIncomingGreen
     val Coral = SalmonPrimary
-    val ScreenBgLight = Color(0xFFFFF8F5)
-    val TipCloseBgLight = Color(0xFFF3DDD5)
-    val SwitchOffTrackLight = Color(0xFFEDD2C8)
-    val SwitchOffBorderLight = Color(0xFFDCC3BC)
 }
 
 @Composable
@@ -188,7 +187,7 @@ internal fun SettingsGroupedCard(
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(AppCardRadius),
+        shape = AppCardShape,
         color = settingsCardBg(),
         border = appCardBorder(alpha = 0.45f),
         tonalElevation = 0.dp,
@@ -203,7 +202,7 @@ internal fun SettingsGroupedCard(
 @Composable
 internal fun SettingsRowDivider() {
     HorizontalDivider(
-        modifier = Modifier.padding(start = 66.dp, end = 16.dp),
+        modifier = Modifier.padding(start = 68.dp, end = 16.dp),
         thickness = 0.7.dp,
         color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
     )
@@ -216,15 +215,15 @@ internal fun SettingsIconBadge(
 ) {
     Box(
         modifier = Modifier
-            .size(38.dp)
-            .clip(RoundedCornerShape(11.dp))
-            .background(color),
+            .size(40.dp)
+            .clip(AppIconBadgeShape)
+            .background(color.copy(alpha = 0.14f)),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = Color.White,
+            tint = color,
             modifier = Modifier.size(21.dp),
         )
     }
@@ -325,7 +324,6 @@ internal fun SettingsToggleItem(
                     )
                 }
             }
-            val isLight = MaterialTheme.colorScheme.background.luminance() > 0.5f
             Switch(
                 checked = checked,
                 onCheckedChange = onCheckedChange,
@@ -333,8 +331,8 @@ internal fun SettingsToggleItem(
                     checkedTrackColor = settingsAccent(),
                     checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
                     checkedBorderColor = Color.Transparent,
-                    uncheckedTrackColor = if (isLight) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.surfaceContainerHighest,
-                    uncheckedThumbColor = Color.White,
+                    uncheckedTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    uncheckedThumbColor = MaterialTheme.colorScheme.surfaceContainerLowest,
                     uncheckedBorderColor = MaterialTheme.colorScheme.outlineVariant,
                 ),
             )
@@ -454,9 +452,7 @@ internal fun SettingsTipCard(
                 Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Text(body, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            val tipCloseBg = if (MaterialTheme.colorScheme.background.luminance() > 0.5f) {
-                SettingsBadgeColors.TipCloseBgLight
-            } else MaterialTheme.colorScheme.surfaceContainerHigh
+            val tipCloseBg = MaterialTheme.colorScheme.surfaceContainerHigh
             IconButton(onClick = onDismiss) {
                 Box(
                     modifier = Modifier.size(30.dp).clip(CircleShape).background(tipCloseBg),

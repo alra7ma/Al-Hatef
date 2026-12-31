@@ -36,6 +36,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.ui.theme.FavoriteGold
 
 @Composable
 internal fun SmsStarredDeleteDialog(
@@ -102,7 +103,7 @@ internal fun SmsSelectionActionHeader(
                     Icon(
                         if (allStarred) Icons.Default.Star else Icons.Outlined.StarOutline,
                         contentDescription = if (allStarred) "إزالة النجمة" else "تمييز بنجمة",
-                        tint = if (allStarred) Color(0xFFF5A623) else MaterialTheme.colorScheme.onPrimaryContainer,
+                        tint = if (allStarred) FavoriteGold else MaterialTheme.colorScheme.onPrimaryContainer,
                     )
                 }
             }

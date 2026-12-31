@@ -203,8 +203,19 @@ fun InCallScreen(
         return
     }
 
-    val (activeBgStyle, activeBgUri) = remember(state.isIncoming, settings.inCallIncomingBgStyle, settings.inCallIncomingBgUri, settings.inCallOutgoingBgStyle, settings.inCallOutgoingBgUri, settings.inCallBgStyle) {
-        resolveActiveCallBg(state.isIncoming, settings)
+    val isCallConnected = state.callState == Call.STATE_ACTIVE || state.callState == Call.STATE_HOLDING
+    val (activeBgStyle, activeBgUri) = remember(
+        state.isIncoming,
+        isCallConnected,
+        settings.inCallIncomingBgStyle,
+        settings.inCallIncomingBgUri,
+        settings.inCallActiveBgStyle,
+        settings.inCallActiveBgUri,
+        settings.inCallOutgoingBgStyle,
+        settings.inCallOutgoingBgUri,
+        settings.inCallBgStyle,
+    ) {
+        resolveActiveCallBg(state.isIncoming, settings, isActive = isCallConnected)
     }
     val photoScale = when (settings.inCallPhotoSize) {
         "LARGE" -> 1.25f

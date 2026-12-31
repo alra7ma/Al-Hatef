@@ -57,6 +57,7 @@ import com.example.ui.components.LtrPhoneText
 import com.example.ui.components.simColorFor
 import com.example.ui.components.simIconFor
 import com.example.ui.components.tapOrLongPress750
+import com.example.ui.theme.FavoriteGold
 import com.example.util.ArabicPhoneUtils
 
 @Composable
@@ -303,7 +304,7 @@ internal fun SmsConversationThreadScreen(
                             Icon(
                                 imageVector = if (isStarred) Icons.Default.Star else Icons.Outlined.StarOutline,
                                 contentDescription = if (isStarred) "إزالة النجمة" else "تمييز بنجمة",
-                                tint = if (isStarred) Color(0xFFF5A623) else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
+                                tint = if (isStarred) FavoriteGold else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
                                 modifier = Modifier
                                     .minimumInteractiveComponentSize()
                                     .clip(RoundedCornerShape(50))

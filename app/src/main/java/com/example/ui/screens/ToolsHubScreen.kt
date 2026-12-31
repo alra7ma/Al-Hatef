@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -51,6 +52,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.model.ToolsDestination
 import com.example.ui.components.AppCardShape
+import com.example.ui.components.AppIconBadgeShape
 import com.example.ui.components.AppScreenHeader
 import com.example.ui.components.AppSearchPill
 import com.example.ui.components.appCardBorder
@@ -327,7 +329,7 @@ private fun ToolTileCard(
             ) {
                 Box(contentAlignment = Alignment.TopEnd) {
                     Surface(
-                        shape = RoundedCornerShape(14.dp),
+                        shape = AppIconBadgeShape,
                         color = tile.tint.copy(alpha = 0.14f),
                         modifier = Modifier.size(44.dp),
                     ) {
@@ -391,19 +393,33 @@ fun ToolsSubScreenScaffold(
     content: @Composable () -> Unit,
 ) {
     BackHandler(onBack = onBack)
-    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp)) {
+    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            IconButton(onClick = onBack, modifier = Modifier.testTag("tools_sub_back")) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "رجوع")
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                border = appCardBorder(alpha = 0.5f),
+                shadowElevation = 0.dp,
+                onClick = onBack,
+                modifier = Modifier.size(48.dp).testTag("tools_sub_back"),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "رجوع",
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
             }
             Text(
                 title,
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.ExtraBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),

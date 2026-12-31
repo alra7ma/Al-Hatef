@@ -1,5 +1,6 @@
 package com.example
 
+import android.Manifest
 import android.content.Context
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -17,12 +18,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import com.example.data.model.ContactEntry
+import com.example.data.repository.ContactEditorHelper
 import com.example.system.FloatingPreviewOverlay
 import com.example.ui.components.LtrPhoneText
 import com.example.ui.screens.ContactDetailSheet
@@ -86,6 +89,13 @@ internal fun AlHatefOverlays(
     onAddReminder: (String, String, String, Long) -> Unit,
 ) {
     selectedContact?.let { contact ->
+        val ctx = LocalContext.current
+        val writePermLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            viewModel.showMessage(
+                if (granted) "تم منح صلاحية تعديل جهات الاتصال — اضغط حفظ"
+                else "لم يتم منح الصلاحية، يمكنك التعديل من تطبيق جهات الاتصال"
+            )
+        }
         ContactDetailSheet(
             contact = contact,
             availableTags = availableTags,
@@ -115,6 +125,16 @@ internal fun AlHatefOverlays(
                 )
             },
             onToggleEmergency = { num, allowed -> viewModel.saveContactMeta(num, isEmergency = allowed) },
+            onLoadEditDetails = { viewModel.loadContactEditDetails(it) },
+            onUpdateContact = { target, draft, cb -> viewModel.updateContact(target, draft, cb) },
+            onOpenSystemEdit = { target ->
+                val intent = ContactEditorHelper.buildSystemEditContactIntent(ctx, target.id)
+                if (intent != null) {
+                    runCatching { ctx.startActivity(intent) }
+                        .onFailure { viewModel.showMessage("تعذر فتح تطبيق جهات الاتصال") }
+                }
+            },
+            onRequestWriteContacts = { writePermLauncher.launch(Manifest.permission.WRITE_CONTACTS) },
         )
     }
 

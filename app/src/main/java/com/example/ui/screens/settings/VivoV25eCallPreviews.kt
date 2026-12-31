@@ -61,14 +61,17 @@ import com.example.call.resolveActiveCallBg
 import com.example.data.model.AnswerStyle
 import com.example.data.model.AppSettings
 import com.example.system.FloatingPreviewData
+import com.example.ui.theme.CallIncomingGreen
+import com.example.ui.theme.CallOutgoingBlue
 import com.example.ui.theme.SalmonDeep
 import com.example.ui.theme.SalmonPrimary
 import com.example.util.ArabicPhoneUtils
 import kotlinx.coroutines.delay
 
 internal enum class VivoCallPreviewMode(val labelAr: String) {
-    INCOMING("واردة"),
-    OUTGOING("صادرة"),
+    INCOMING("الواردة"),
+    ACTIVE("الجارية"),
+    OUTGOING("الصادرة"),
 }
 
 private const val SAMPLE_CALLER_NAME = "الرحمة للألوميتال - أحمد قطب"
@@ -106,8 +109,34 @@ internal fun VivoV25eIncomingCallPreview(
 }
 
 /**
+ * Interactive Vivo V25e (9:20) live preview for the ongoing connected call screen.
+ * Mirrors the real InCallScreen active background, live ticking timer, and call controls.
+ */
+@Composable
+internal fun VivoV25eActiveCallPreview(
+    settings: AppSettings,
+    scale: Float = 1f,
+    interactive: Boolean = true,
+    showLabel: Boolean = false,
+    modifier: Modifier = Modifier,
+) {
+    VivoV25ePhoneShell(
+        scale = scale,
+        showLabel = showLabel,
+        labelText = "معاينة الجارية • Vivo V25e (20:9)",
+        modifier = modifier,
+    ) {
+        VivoConnectedCallViewport(
+            settings = settings,
+            interactive = interactive,
+            isActiveMode = true,
+        )
+    }
+}
+
+/**
  * Interactive Vivo V25e (9:20) live preview for the outgoing calls screen.
- * Mirrors the real InCallScreen background, caller info, live timer, and interactive call controls.
+ * Mirrors the real InCallScreen outgoing background, caller info, dialing pulse, and call controls.
  */
 @Composable
 internal fun VivoV25eOutgoingCallPreview(
@@ -123,7 +152,11 @@ internal fun VivoV25eOutgoingCallPreview(
         labelText = "معاينة الصادرة • Vivo V25e (20:9)",
         modifier = modifier,
     ) {
-        VivoOutgoingCallViewport(settings = settings, interactive = interactive)
+        VivoConnectedCallViewport(
+            settings = settings,
+            interactive = interactive,
+            isActiveMode = false,
+        )
     }
 }
 
@@ -264,12 +297,13 @@ private fun VivoIncomingCallViewport(
 }
 
 @Composable
-private fun VivoOutgoingCallViewport(
+private fun VivoConnectedCallViewport(
     settings: AppSettings,
     interactive: Boolean,
+    isActiveMode: Boolean,
 ) {
-    var isConnected by remember { mutableStateOf(false) }
-    var elapsedSec by remember { mutableLongStateOf(42L) }
+    var isConnected by remember(isActiveMode) { mutableStateOf(isActiveMode) }
+    var elapsedSec by remember(isActiveMode) { mutableLongStateOf(if (isActiveMode) 102L else 0L) }
     var isMuted by remember { mutableStateOf(false) }
     var isSpeaker by remember { mutableStateOf(false) }
     var isHeld by remember { mutableStateOf(false) }
@@ -278,8 +312,8 @@ private fun VivoOutgoingCallViewport(
     var isRecording by remember { mutableStateOf(false) }
     var feedback by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(isConnected) {
-        if (isConnected) {
+    LaunchedEffect(isConnected, isHeld) {
+        if (isConnected && !isHeld) {
             while (true) {
                 delay(1000L)
                 elapsedSec += 1L
@@ -294,11 +328,21 @@ private fun VivoOutgoingCallViewport(
     }
 
     val (bgStyle, bgUri) = remember(
+        isActiveMode,
+        isConnected,
+        settings.inCallIncomingBgStyle,
+        settings.inCallIncomingBgUri,
+        settings.inCallActiveBgStyle,
+        settings.inCallActiveBgUri,
         settings.inCallOutgoingBgStyle,
         settings.inCallOutgoingBgUri,
         settings.inCallBgStyle,
     ) {
-        resolveActiveCallBg(isIncoming = false, settings = settings)
+        resolveActiveCallBg(
+            isIncoming = isActiveMode,
+            settings = settings,
+            isActive = isActiveMode || isConnected,
+        )
     }
     val bottomPad = when (settings.inCallButtonsPosition) {
         "LOWER" -> 8.dp
@@ -314,8 +358,12 @@ private fun VivoOutgoingCallViewport(
         hasCall = true,
         number = callerNumber,
         callerName = callerName,
-        callState = if (isConnected) Call.STATE_ACTIVE else Call.STATE_DIALING,
-        isIncoming = false,
+        callState = when {
+            isHeld -> Call.STATE_HOLDING
+            isConnected -> Call.STATE_ACTIVE
+            else -> Call.STATE_DIALING
+        },
+        isIncoming = isActiveMode,
         isMuted = isMuted,
         isSpeaker = isSpeaker,
         isHeld = isHeld,
@@ -324,6 +372,11 @@ private fun VivoOutgoingCallViewport(
         isHeld -> "المكالمة معلّقة"
         isConnected -> "مكالمة جارية"
         else -> "جارٍ الاتصال..."
+    }
+    val statusColor = when {
+        isHeld -> Color(0xFFFFB74D)
+        isConnected -> CallIncomingGreen
+        else -> CallOutgoingBlue
     }
     val timerText = if (settings.inCallShowTimer && isConnected) {
         ArabicPhoneUtils.formatLtr(ArabicPhoneUtils.formatTimerClock(elapsedSec))
@@ -353,10 +406,16 @@ private fun VivoOutgoingCallViewport(
                     showPulse = !isConnected && settings.incomingCallAnimation,
                     timerText = timerText,
                     compact = true,
+                    statusAccent = statusColor,
                     onStatusClick = if (interactive) {
                         {
-                            isConnected = !isConnected
-                            feedback = if (isConnected) "متصلة الآن (معاينة)" else "جارٍ الاتصال... (معاينة)"
+                            if (isActiveMode) {
+                                isHeld = !isHeld
+                                feedback = if (isHeld) "تم تعليق المكالمة (معاينة)" else "تم استئناف المكالمة (معاينة)"
+                            } else {
+                                isConnected = !isConnected
+                                feedback = if (isConnected) "تم الرد (معاينة)" else "جارٍ الاتصال... (معاينة)"
+                            }
                         }
                     } else null,
                 )
@@ -428,6 +487,7 @@ private fun VivoCallHeader(
     showPulse: Boolean,
     timerText: String?,
     compact: Boolean = false,
+    statusAccent: Color = SalmonPrimary,
     onStatusClick: (() -> Unit)?,
 ) {
     val photoScale = when (settings.inCallPhotoSize) {
@@ -463,14 +523,14 @@ private fun VivoCallHeader(
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Surface(
             shape = RoundedCornerShape(50),
-            color = SalmonPrimary.copy(alpha = 0.22f),
+            color = statusAccent.copy(alpha = 0.24f),
             modifier = Modifier
                 .clip(RoundedCornerShape(50))
                 .then(if (onStatusClick != null) Modifier.clickable(onClick = onStatusClick) else Modifier),
         ) {
             Text(
                 text = statusLabel,
-                color = Color(0xFFFFC9B9),
+                color = Color.White,
                 style = MaterialTheme.typography.labelLarge,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
             )

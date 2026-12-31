@@ -133,6 +133,50 @@ internal fun CallBackgroundSettingsCard(
 }
 
 @Composable
+internal fun SingleCallBgPickerCard(
+    title: String,
+    selectedStyle: String,
+    customUri: String,
+    onSelectPreset: (String) -> Unit,
+    onPickedImageUri: (String) -> Unit,
+    onReset: () -> Unit,
+    onShowMessage: (String) -> Unit,
+    onPreview: (() -> Unit)? = null,
+) {
+    val context = LocalContext.current
+    val picker = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                )
+            }
+            onPickedImageUri(uri.toString())
+        }
+    }
+    SettingsGroupedCard {
+        Box(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+            SingleCallBgPickerSection(
+                title = title,
+                selectedStyle = selectedStyle,
+                customUri = customUri,
+                onSelectPreset = onSelectPreset,
+                onPickImage = {
+                    runCatching {
+                        picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                    }.onFailure { onShowMessage("تعذر فتح معرض الصور") }
+                },
+                onReset = onReset,
+                onPreview = onPreview,
+            )
+        }
+    }
+}
+
+@Composable
 private fun SingleCallBgPickerSection(
     title: String,
     selectedStyle: String,

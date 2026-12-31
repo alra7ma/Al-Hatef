@@ -62,9 +62,12 @@ internal fun buildSettingsSearchIndex(): List<SettingsSearchEntry> = listOf(
     SettingsSearchEntry("وميض الفلاش عند الرنين", "المكالمات", "تشغيل فلاش الكاميرا عند وصول مكالمة", "فلاش وميض كاميرا رنين flash alert", SettingsRoute.RINGTONE_VIBRATION, Icons.Default.FlashOn, SettingsBadgeColors.Orange),
 
     // Call Screen
-    SettingsSearchEntry("شاشة المكالمة والخلفيات", "المكالمات", "خلفية الواردة والصادرة، صورة المتصل، أزرار مع معاينة حية", "شاشة مكالمة خلفية واردة صادرة صورة أزرار فقاعة عمودي معاينة vivo v25e in call", SettingsRoute.CALL_SCREEN, Icons.Default.PhoneInTalk, SettingsBadgeColors.Indigo),
+    SettingsSearchEntry("شاشة المكالمة والخلفيات", "المكالمات", "مقسمة إلى 3 أقسام: الواردة، الجارية، والصادرة مع معاينة لكل حالة", "شاشة مكالمة خلفية واردة جارية صادرة صورة أزرار معاينة vivo v25e in call", SettingsRoute.CALL_SCREEN, Icons.Default.PhoneInTalk, SettingsBadgeColors.Indigo),
+    SettingsSearchEntry("المكالمة الواردة ومظهرها", "المكالمات", "خلفية الرنين، طريقة الرد، والأزرار السريعة والخصوصية", "مكالمة واردة رنين خلفية رد سريع خصوصية شاشة قفل incoming call", SettingsRoute.CALL_SCREEN_INCOMING, Icons.Default.PhoneInTalk, SettingsBadgeColors.Green),
+    SettingsSearchEntry("المكالمة الجارية ومظهرها", "المكالمات", "خلفية الاتصال، المؤقت، ترتيب وأحجام الأزرار، والفقاعة العائمة", "مكالمة جارية متصلة مؤقت أزرار فقاعة كشاف ملاحظة active ongoing call", SettingsRoute.CALL_SCREEN_ACTIVE, Icons.Default.PhoneInTalk, SettingsBadgeColors.Orange),
+    SettingsSearchEntry("المكالمة الصادرة ومظهرها", "المكالمات", "خلفية الاتصال الصادر، مظهر المتصل، وملخص ما بعد المكالمة", "مكالمة صادرة اتصال خارج ملخص بعد المكالمة outgoing call", SettingsRoute.CALL_SCREEN_OUTGOING, Icons.Default.PhoneInTalk, SettingsBadgeColors.Blue),
     SettingsSearchEntry("ترتيب أزرار المكالمة", "المكالمات", "إعادة ترتيب كتم الصوت ولوحة الأرقام والتعليق ومكبر الصوت", "ترتيب أزرار شاشة المكالمة كتم تعليق مكبر button order", SettingsRoute.CALL_BUTTON_ORDER, Icons.Default.PhoneInTalk, SettingsBadgeColors.Teal),
-    SettingsSearchEntry("ملخص ما بعد المكالمة والخصوصية", "المكالمات", "إظهار ملخص المكالمة وتمويه شاشة القفل ومكبر الصوت التلقائي", "ملخص بعد المكالمة قفل تمويه مكبر تلقائي post call lockscreen blur speaker", SettingsRoute.CALL_SCREEN, Icons.Default.Security, SettingsBadgeColors.Indigo),
+    SettingsSearchEntry("ملخص ما بعد المكالمة والخصوصية", "المكالمات", "إظهار ملخص المكالمة وتمويه شاشة القفل ومكبر الصوت التلقائي", "ملخص بعد المكالمة قفل تمويه مكبر تلقائي post call lockscreen blur speaker", SettingsRoute.CALL_SCREEN_OUTGOING, Icons.Default.Security, SettingsBadgeColors.Indigo),
     SettingsSearchEntry("ردود الرفض السريعة", "المكالمات", "تخصيص الرسائل الجاهزة عند رفض مكالمة واردة", "ردود رفض سريعة رسائل جاهزة quick reject reply", SettingsRoute.QUICK_REJECT_REPLIES, Icons.Default.Forum, SettingsBadgeColors.Blue),
 
     // Recents

@@ -125,6 +125,14 @@ class AlHatefViewModel(application: Application) : AndroidViewModel(application)
         onScheduleReminder = { CallReminderScheduler.schedule(app, it) },
         onCancelReminder = { CallReminderScheduler.cancel(app, it) },
     )
+    private val contactEditHelper = ViewModelContactEditHelper(
+        app = app,
+        scope = viewModelScope,
+        dao = dao,
+        onMessage = ::showMessage,
+        onRefresh = ::refreshSystemData,
+        onContactUpdated = { updated -> _selectedContact.value = updated },
+    )
     private val backupHelper = ViewModelBackupHelper(
         viewModelScope, dao, prefs, ::showMessage,
         { CallReminderScheduler.schedule(app, it) }, { CallReminderScheduler.cancel(app, it) }, { _isDecoyMode.value },
@@ -392,6 +400,12 @@ class AlHatefViewModel(application: Application) : AndroidViewModel(application)
         tag: String = "", photoUri: String? = null, saveToSystem: Boolean = true, expiresInHours: Int = 0,
     ) = recordsHelper.addContact(name, phone, secondary, email, org, jobTitle, address, birthday, notes, tag, photoUri, saveToSystem, expiresInHours)
     fun deleteLocalContact(id: Long) = recordsHelper.deleteLocalContact(id)
+    suspend fun loadContactEditDetails(contact: ContactEntry) = contactEditHelper.loadEditDetails(contact)
+    fun updateContact(
+        contact: ContactEntry,
+        draft: com.example.data.repository.ContactEditDraft,
+        onResult: (com.example.data.repository.ContactEditResult) -> Unit = {},
+    ) = contactEditHelper.updateContact(contact, draft, onResult)
     fun saveContactMeta(
         number: String, tag: String? = null, notes: String? = null, preferredSim: Int? = null,
         crmStage: CrmStage? = null, dealValue: String? = null, rating: Int? = null,

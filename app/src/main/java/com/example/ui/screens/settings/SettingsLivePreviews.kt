@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.model.AppSettings
 import com.example.system.FloatingPreviewData
+import com.example.ui.theme.AvatarColors
 import com.example.ui.theme.CallMissedRed
 import com.example.ui.theme.SalmonPrimary
 
@@ -289,15 +290,15 @@ fun LiveContactsPreview(
     val rowPadV = (basePad * 0.42f).coerceIn(3f, 11f) * s
     val realContacts by FloatingPreviewData.contacts.collectAsState()
     val samples = remember(realContacts) {
-        val tints = listOf(SalmonPrimary, Color(0xFF00897B), Color(0xFF3949AB), Color(0xFFFB8C00))
+        val tints = AvatarColors.take(4)
         if (realContacts.isNotEmpty()) {
             realContacts.take(4).mapIndexed { idx, c -> Triple(c.displayName, c.primaryNumber, tints[idx % tints.size]) }
         } else {
             listOf(
-                Triple("أحمد محمد", "01022360003", SalmonPrimary),
-                Triple("سارة محمود", "01122334455", Color(0xFF00897B)),
-                Triple("محمد حسن", "01255667788", Color(0xFF3949AB)),
-                Triple("يوسف علي", "01544332211", Color(0xFFFB8C00)),
+                Triple("أحمد محمد", "01022360003", tints[0]),
+                Triple("سارة محمود", "01122334455", tints[1]),
+                Triple("محمد حسن", "01255667788", tints[2]),
+                Triple("يوسف علي", "01544332211", tints[3]),
             )
         }
     }
@@ -406,16 +407,16 @@ internal fun VivoV25eContactsPreview(
     val rowPadV = (if (settings.compactDensity) settings.listRowPaddingDp - 3 else settings.listRowPaddingDp).coerceIn(6, 16).dp
     val realContacts by FloatingPreviewData.contacts.collectAsState()
     val samples = remember(realContacts) {
-        val tints = listOf(SalmonPrimary, Color(0xFF00897B), Color(0xFF3949AB), Color(0xFFFB8C00), Color(0xFF8E24AA))
+        val tints = AvatarColors.take(5)
         if (realContacts.isNotEmpty()) {
             realContacts.take(5).mapIndexed { idx, c -> Triple(c.displayName, c.primaryNumber, tints[idx % tints.size]) }
         } else {
             listOf(
-                Triple("أحمد محمد", "01022360003", SalmonPrimary),
-                Triple("سارة محمود", "01122334455", Color(0xFF00897B)),
-                Triple("محمد حسن", "01255667788", Color(0xFF3949AB)),
-                Triple("يوسف علي", "01544332211", Color(0xFFFB8C00)),
-                Triple("فاطمة أحمد", "01099887766", Color(0xFF8E24AA)),
+                Triple("أحمد محمد", "01022360003", tints[0]),
+                Triple("سارة محمود", "01122334455", tints[1]),
+                Triple("محمد حسن", "01255667788", tints[2]),
+                Triple("يوسف علي", "01544332211", tints[3]),
+                Triple("فاطمة أحمد", "01099887766", tints[4]),
             )
         }
     }

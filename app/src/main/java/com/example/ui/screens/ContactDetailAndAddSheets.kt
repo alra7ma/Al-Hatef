@@ -29,6 +29,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.MusicNote
@@ -46,6 +47,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -66,10 +68,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.data.model.ContactEntry
 import com.example.data.model.CrmStage
+import com.example.data.repository.ContactEditDraft
+import com.example.data.repository.ContactEditResult
+import com.example.data.repository.ContactEditorHelper
+import com.example.data.repository.LoadedSystemContactDetails
+import com.example.ui.components.AppCardShape
+import com.example.ui.components.AppPillShape
 import com.example.ui.components.CallReminderDialog
 import com.example.ui.components.ContactAvatar
 import com.example.ui.components.LtrPhoneText
@@ -77,10 +86,12 @@ import com.example.ui.components.TelegramBrandIcon
 import com.example.ui.components.VisualCardMatrix
 import com.example.ui.components.WhatsAppBrandIcon
 import com.example.ui.components.WhatsAppBusinessBrandIcon
+import com.example.ui.components.appCardBorder
 import com.example.ui.theme.CallIncomingGreen
 import com.example.ui.theme.CallMissedRed
 import com.example.ui.theme.FavoriteGold
 import com.example.ui.theme.TelegramBlue
+import com.example.ui.theme.WhatsAppBusinessGreen
 import com.example.ui.theme.WhatsAppGreen
 import androidx.core.net.toUri
 import com.example.data.prefs.ContactRingtoneStore
@@ -204,6 +215,10 @@ fun ContactDetailSheet(
         periodicDays: Int?,
     ) -> Unit,
     onToggleEmergency: (String, Boolean) -> Unit = { _, _ -> },
+    onLoadEditDetails: suspend (ContactEntry) -> LoadedSystemContactDetails = { LoadedSystemContactDetails(ContactEditorHelper.draftFromContactEntry(it)) },
+    onUpdateContact: (ContactEntry, ContactEditDraft, (ContactEditResult) -> Unit) -> Unit = { _, _, cb -> cb(ContactEditResult.Failed) },
+    onOpenSystemEdit: (ContactEntry) -> Unit = {},
+    onRequestWriteContacts: () -> Unit = {},
 ) {
     var note by remember(contact.id) { mutableStateOf(contact.notes) }
     var tag by remember(contact.id) { mutableStateOf(contact.customTag) }
@@ -214,6 +229,7 @@ fun ContactDetailSheet(
     var periodicDays by remember(contact.id) { mutableIntStateOf(contact.periodicDays) }
     var showQr by remember { mutableStateOf(false) }
     var showReminderDialog by remember { mutableStateOf(false) }
+    var showEditSheet by remember { mutableStateOf(false) }
     val ctx = LocalContext.current
     var contactToneUri by remember(contact.primaryNumber) { mutableStateOf(ContactRingtoneStore.getRingtoneUri(ctx, contact.primaryNumber)) }
     val toneTitle = remember(contactToneUri) {
@@ -254,6 +270,12 @@ fun ContactDetailSheet(
                     }
                     LtrPhoneText(contact.primaryNumber, style = MaterialTheme.typography.titleSmall)
                 }
+                IconButton(
+                    onClick = { showEditSheet = true },
+                    modifier = Modifier.testTag("contact_detail_edit_icon"),
+                ) {
+                    Icon(Icons.Default.Edit, contentDescription = "تعديل جهة الاتصال", tint = MaterialTheme.colorScheme.primary)
+                }
                 IconButton(onClick = { showQr = !showQr }) {
                     Icon(Icons.Default.QrCode2, contentDescription = "رمز QR", tint = MaterialTheme.colorScheme.primary)
                 }
@@ -271,13 +293,23 @@ fun ContactDetailSheet(
                 if (showWhatsApp) DetailBrandAction("واتساب", WhatsAppGreen, { onWhatsApp(contact.primaryNumber, false) }) {
                     WhatsAppBrandIcon(size = 26.dp, contentDescription = "واتساب")
                 }
-                if (showWhatsAppBiz) DetailBrandAction("أعمال", Color(0xFF1E7E4C), { onWhatsApp(contact.primaryNumber, true) }) {
+                if (showWhatsAppBiz) DetailBrandAction("أعمال", WhatsAppBusinessGreen, { onWhatsApp(contact.primaryNumber, true) }) {
                     WhatsAppBusinessBrandIcon(size = 26.dp, contentDescription = "واتساب للأعمال")
                 }
                 DetailCircleAction(Icons.Outlined.Sms, "رسالة", MaterialTheme.colorScheme.primary) { onSms(contact.primaryNumber) }
                 if (showTelegram) DetailBrandAction("تيليجرام", TelegramBlue, { onTelegram(contact.primaryNumber) }) {
                     TelegramBrandIcon(size = 26.dp, contentDescription = "تيليجرام")
                 }
+            }
+
+            FilledTonalButton(
+                onClick = { showEditSheet = true },
+                shape = AppPillShape,
+                modifier = Modifier.fillMaxWidth().testTag("contact_detail_edit_btn"),
+            ) {
+                Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("تعديل الاسم والأرقام والبيانات", fontWeight = FontWeight.Bold)
             }
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -308,7 +340,7 @@ fun ContactDetailSheet(
             }
 
             if (contact.numbers.size > 1) {
-                Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+                Card(shape = AppCardShape, border = appCardBorder(alpha = 0.45f), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
                     Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("جميع الأرقام", style = MaterialTheme.typography.titleSmall)
                         contact.numbers.forEach { n ->
@@ -461,6 +493,17 @@ fun ContactDetailSheet(
             initialPhone = contact.primaryNumber,
             onDismiss = { showReminderDialog = false },
             onConfirm = onAddReminder,
+        )
+    }
+    if (showEditSheet) {
+        EditContactSheet(
+            contact = contact,
+            availableTags = availableTags,
+            onLoadDetails = onLoadEditDetails,
+            onSave = { draft, cb -> onUpdateContact(contact, draft, cb) },
+            onOpenSystemEdit = { onOpenSystemEdit(contact) },
+            onRequestWritePermission = onRequestWriteContacts,
+            onDismiss = { showEditSheet = false },
         )
     }
 }

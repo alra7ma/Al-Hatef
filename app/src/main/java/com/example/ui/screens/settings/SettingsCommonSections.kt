@@ -36,6 +36,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.ui.components.AppCardShape
+import com.example.ui.components.appCardBorder
 
 @Composable
 internal fun SettingsSectionHeader(
@@ -120,10 +122,11 @@ internal fun SettingsHeroSummaryCard(
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
-        shape = RoundedCornerShape(24.dp),
+        shape = AppCardShape,
         color = settingsCardBg(),
-        tonalElevation = 2.dp,
-        shadowElevation = 2.dp,
+        border = appCardBorder(alpha = 0.45f),
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp,
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(14.dp),

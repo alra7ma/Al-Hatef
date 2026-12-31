@@ -85,6 +85,8 @@ internal object PreferencesExtraKeys {
 
     val INCALL_INCOMING_BG_STYLE = stringPreferencesKey("incall_incoming_bg_style")
     val INCALL_INCOMING_BG_URI = stringPreferencesKey("incall_incoming_bg_uri")
+    val INCALL_ACTIVE_BG_STYLE = stringPreferencesKey("incall_active_bg_style")
+    val INCALL_ACTIVE_BG_URI = stringPreferencesKey("incall_active_bg_uri")
     val INCALL_OUTGOING_BG_STYLE = stringPreferencesKey("incall_outgoing_bg_style")
     val INCALL_OUTGOING_BG_URI = stringPreferencesKey("incall_outgoing_bg_uri")
     val CONTACTS_TAP_ACTION = stringPreferencesKey("contacts_tap_action")
@@ -167,6 +169,8 @@ internal fun MutablePreferences.writeSettingsExtras(updated: AppSettings) {
     this[k.OTHER_APPS_TG] = updated.otherAppsTelegramEnabled
     this[k.INCALL_INCOMING_BG_STYLE] = updated.inCallIncomingBgStyle
     this[k.INCALL_INCOMING_BG_URI] = updated.inCallIncomingBgUri
+    this[k.INCALL_ACTIVE_BG_STYLE] = updated.inCallActiveBgStyle
+    this[k.INCALL_ACTIVE_BG_URI] = updated.inCallActiveBgUri
     this[k.INCALL_OUTGOING_BG_STYLE] = updated.inCallOutgoingBgStyle
     this[k.INCALL_OUTGOING_BG_URI] = updated.inCallOutgoingBgUri
     this[k.CONTACTS_TAP_ACTION] = updated.contactsTapAction
@@ -249,6 +253,8 @@ internal fun Preferences.applySettingsExtras(base: AppSettings): AppSettings {
         otherAppsTelegramEnabled = this[k.OTHER_APPS_TG] ?: true,
         inCallIncomingBgStyle = this[k.INCALL_INCOMING_BG_STYLE] ?: "",
         inCallIncomingBgUri = this[k.INCALL_INCOMING_BG_URI] ?: "",
+        inCallActiveBgStyle = this[k.INCALL_ACTIVE_BG_STYLE] ?: "",
+        inCallActiveBgUri = this[k.INCALL_ACTIVE_BG_URI] ?: "",
         inCallOutgoingBgStyle = this[k.INCALL_OUTGOING_BG_STYLE] ?: "",
         inCallOutgoingBgUri = this[k.INCALL_OUTGOING_BG_URI] ?: "",
         contactsTapAction = this[k.CONTACTS_TAP_ACTION] ?: "DETAILS",

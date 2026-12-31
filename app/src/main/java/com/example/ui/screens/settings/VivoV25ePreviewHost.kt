@@ -9,6 +9,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,12 +17,14 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.OpenInFull
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -37,10 +40,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -62,12 +68,21 @@ internal fun VivoV25eDraggablePreviewHost(
     hasOverlayPerm: Boolean = false,
     isSystemFloatingShowing: Boolean = false,
     onToggleSystemFloating: (() -> Unit)? = null,
+    initialScale: Float = VIVO_DEFAULT_IN_APP_SCALE,
+    initialOffsetYDp: Dp = 0.dp,
     phoneContent: @Composable BoxScope.(scale: Float) -> Unit,
 ) {
-
-    var targetScale by remember { mutableFloatStateOf(VIVO_DEFAULT_IN_APP_SCALE) }
+    val density = LocalDensity.current
+    val initialOffsetYPx = with(density) { initialOffsetYDp.toPx() }
+    var targetScale by remember { mutableFloatStateOf(initialScale) }
     var offsetX by remember { mutableFloatStateOf(0f) }
-    var offsetY by remember { mutableFloatStateOf(0f) }
+    var offsetY by remember { mutableFloatStateOf(initialOffsetYPx) }
+    var hasUserDragged by remember { mutableStateOf(false) }
+    LaunchedEffect(initialOffsetYPx) {
+        if (!hasUserDragged) {
+            offsetY = initialOffsetYPx
+        }
+    }
     var showHint by remember(visible) { mutableStateOf(visible) }
     LaunchedEffect(visible) {
         if (visible) {
@@ -83,7 +98,6 @@ internal fun VivoV25eDraggablePreviewHost(
     )
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-        val density = LocalDensity.current
         val maxWPx = with(density) { maxWidth.toPx() }
         val maxHPx = with(density) { maxHeight.toPx() }
         val approxPhoneWPx = with(density) { ((VIVO_BASE_SCREEN_W_DP + VIVO_FRAME_SIDE_DP * 2) * targetScale).toPx() }
@@ -127,7 +141,7 @@ internal fun VivoV25eDraggablePreviewHost(
             exit = fadeOut(tween(150)) + scaleOut(targetScale = 0.82f),
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .offset { IntOffset(offsetX.roundToInt(), offsetY.roundToInt()) },
+                .absoluteOffset { IntOffset(offsetX.roundToInt(), offsetY.roundToInt()) },
         ) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -140,6 +154,7 @@ internal fun VivoV25eDraggablePreviewHost(
                                 targetScale = (targetScale * zoom).coerceIn(VIVO_MIN_SCALE, VIVO_MAX_SCALE)
                             }
                             if (pan.x != 0f || pan.y != 0f) {
+                                hasUserDragged = true
                                 val (cx, cy) = clampOffsets(offsetX + pan.x, offsetY + pan.y)
                                 offsetX = cx
                                 offsetY = cy
@@ -148,7 +163,40 @@ internal fun VivoV25eDraggablePreviewHost(
                     }
                     .semantics { contentDescription = "معاينة Vivo V25e الحية — اسحب للتحريك واقرص بإصبعين للتحكم في الحجم" },
             ) {
-                Box { phoneContent(smoothScale) }
+                Box {
+                    Box(modifier = Modifier.padding(top = 12.dp, end = 12.dp, start = 4.dp)) {
+                        phoneContent(smoothScale)
+                    }
+                    Surface(
+                        onClick = onDismiss,
+                        shape = CircleShape,
+                        color = Color.Transparent,
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .size(48.dp)
+                            .testTag("floating_preview_close_button")
+                            .semantics { contentDescription = "إغلاق المعاينة" },
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Surface(
+                                shape = CircleShape,
+                                color = Color(0xE61F1F23),
+                                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.28f)),
+                                shadowElevation = 6.dp,
+                                modifier = Modifier.size(28.dp),
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Default.Close,
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
 
                 AnimatedVisibility(
                     visible = showHint,

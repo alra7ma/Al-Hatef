@@ -55,7 +55,9 @@ import com.example.data.model.AppSettings
 import com.example.data.model.BlockRuleType
 import com.example.data.model.CallStats
 import com.example.ui.components.LtrPhoneText
+import com.example.ui.components.AppCardShape
 import com.example.ui.components.SectionHeaderRow
+import com.example.ui.components.appCardBorder
 import com.example.ui.screens.ToolsSubScreenScaffold
 import com.example.ui.theme.CallBlockedAmber
 import com.example.ui.theme.CallIncomingGreen
@@ -123,7 +125,7 @@ fun BlocklistScreen(
             }
 
             item {
-                Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+                Card(shape = AppCardShape, border = appCardBorder(alpha = 0.45f), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text("قواعد الحماية العامة", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                         SettingSwitchRow("حظر الأرقام المخفية / المجهولة", settings.blockHiddenNumbers) { v -> onUpdateSettings { it.copy(blockHiddenNumbers = v) } }
@@ -136,7 +138,7 @@ fun BlocklistScreen(
             }
 
             item {
-                Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+                Card(shape = AppCardShape, border = appCardBorder(alpha = 0.45f), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("حزم بادئات الحماية الإقليمية الجاهزة", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                         Text("أضف أشهر بادئات التسويق والأرقام الدولية المشبوهة بضغطة واحدة:", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -157,7 +159,7 @@ fun BlocklistScreen(
             }
 
             item {
-                Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+                Card(shape = AppCardShape, border = appCardBorder(alpha = 0.45f), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("مختبر قواعد الحظر الفوري", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                         OutlinedTextField(
@@ -187,7 +189,7 @@ fun BlocklistScreen(
             }
 
             item {
-                Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+                Card(shape = AppCardShape, border = appCardBorder(alpha = 0.45f), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("إضافة قاعدة حظر أو استثناء", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                         OutlinedTextField(value = pattern, onValueChange = { pattern = it }, label = { Text("الرقم أو البادئة (مثل 010 أو +971)") }, singleLine = true, modifier = Modifier.fillMaxWidth())

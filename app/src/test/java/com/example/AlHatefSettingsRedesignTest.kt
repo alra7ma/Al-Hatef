@@ -244,16 +244,22 @@ class AlHatefSettingsRedesignTest {
     }
 
     @Test
-    fun callBackgroundHelpers_resolveIncomingAndOutgoingSeparately() {
+    fun callBackgroundHelpers_resolveIncomingActiveAndOutgoingSeparately() {
         val settings = AppSettings(
             inCallBgStyle = "WARM_DARK",
             inCallIncomingBgStyle = "CUSTOM_IMAGE",
             inCallIncomingBgUri = "content://in/img.jpg",
+            inCallActiveBgStyle = "OCEAN_DARK",
+            inCallActiveBgUri = "",
             inCallOutgoingBgStyle = "EMERALD_DARK",
             inCallOutgoingBgUri = "content://out/img.jpg",
         )
         assertEquals("CUSTOM_IMAGE" to "content://in/img.jpg", resolveActiveCallBg(true, settings))
+        assertEquals("OCEAN_DARK" to "", resolveActiveCallBg(true, settings, isActive = true))
         assertEquals("EMERALD_DARK" to "", resolveActiveCallBg(false, settings))
+        val fallbackActive = settings.copy(inCallActiveBgStyle = "")
+        assertEquals("CUSTOM_IMAGE" to "content://in/img.jpg", resolveActiveCallBg(true, fallbackActive, isActive = true))
+        assertEquals("EMERALD_DARK" to "", resolveActiveCallBg(false, fallbackActive, isActive = true))
         assertEquals(resolveCallBgColors("WARM_DARK"), resolveCallBgColors("CUSTOM_IMAGE", "WARM_DARK"))
         assertTrue(CALL_BG_PRESETS.size >= 6)
         assertTrue(AnswerStyle.entries.size > 6)
@@ -288,5 +294,26 @@ class AlHatefSettingsRedesignTest {
         assertTrue(ArabicPhoneUtils.isSmsReplyableAddress("888"))
         assertTrue(ArabicPhoneUtils.isDialableAddress("*365*90#"))
         assertFalse(ArabicPhoneUtils.isSmsReplyableAddress("*365*90#"))
+    }
+
+    @Test
+    fun contactEditorHelper_normalizesPhonesAndDetectsReadOnlyAccounts() {
+        val raw = listOf(
+            com.example.data.repository.EditablePhoneItem("  010 2850 4731  ", 2, "موبايل"),
+            com.example.data.repository.EditablePhoneItem("", 2, "موبايل"),
+            com.example.data.repository.EditablePhoneItem("+201028504731", 1, "منزل"),
+            com.example.data.repository.EditablePhoneItem("011 2233 4455", 3, "عمل"),
+        )
+        val normalized = com.example.data.repository.ContactEditorHelper.normalizePhoneDrafts(raw)
+        assertEquals(2, normalized.size)
+        assertEquals("01028504731", normalized[0].number)
+        assertEquals("موبايل", normalized[0].labelAr)
+        assertEquals("01122334455", normalized[1].number)
+        assertEquals("عمل", normalized[1].labelAr)
+
+        assertTrue(com.example.data.repository.ContactEditorHelper.isReadOnlyAccountType("com.whatsapp"))
+        assertTrue(com.example.data.repository.ContactEditorHelper.isReadOnlyAccountType("org.telegram.messenger"))
+        assertFalse(com.example.data.repository.ContactEditorHelper.isReadOnlyAccountType("com.google"))
+        assertFalse(com.example.data.repository.ContactEditorHelper.isReadOnlyAccountType(null))
     }
 }

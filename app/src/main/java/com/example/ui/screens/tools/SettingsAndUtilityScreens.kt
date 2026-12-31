@@ -56,7 +56,9 @@ import com.example.data.model.SwipeAction
 import com.example.ui.components.ContactAvatar
 import com.example.ui.components.LtrPhoneText
 import com.example.ui.components.SectionHeaderRow
+import com.example.ui.components.AppCardShape
 import com.example.ui.components.VisualCardMatrix
+import com.example.ui.components.appCardBorder
 import com.example.ui.screens.ToolsSubScreenScaffold
 import com.example.ui.theme.CallIncomingGreen
 import com.example.ui.theme.CallMissedRed
@@ -79,7 +81,7 @@ fun PrivacyVaultScreen(
     ToolsSubScreenScaffold(title = "الخصوصية والخزينة", onBack = onBack) {
         LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 20.dp)) {
             item {
-                Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+                Card(shape = AppCardShape, border = appCardBorder(alpha = 0.45f), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("قفل التطبيق برمز سري (PIN)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                         OutlinedTextField(
@@ -123,7 +125,7 @@ fun PrivacyVaultScreen(
                 }
             }
             item {
-                Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+                Card(shape = AppCardShape, border = appCardBorder(alpha = 0.45f), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         SettingSwitchRow("إخفاء اسم المتصل على شاشة القفل", settings.hideCallerOnLockscreen) { v -> onUpdateSettings { it.copy(hideCallerOnLockscreen = v) } }
                         SettingSwitchRow("تمويه شاشة المكالمة عند قفل الهاتف", settings.lockScreenPrivacyBlur) { v -> onUpdateSettings { it.copy(lockScreenPrivacyBlur = v) } }
@@ -134,7 +136,7 @@ fun PrivacyVaultScreen(
             }
             item { SectionHeaderRow("جهات الاتصال المخفية بالخزينة (${vaultedContacts.size})") }
             items(vaultedContacts, key = { it.id }) { c ->
-                Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+                Card(shape = AppCardShape, border = appCardBorder(alpha = 0.45f), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
                     Row(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         ContactAvatar(c.displayName, size = 40.dp)
                         Column(modifier = Modifier.weight(1f)) {
@@ -165,7 +167,7 @@ fun SmartModesScreen(
     ToolsSubScreenScaffold(title = "الأوضاع الذكية وسهولة الاستخدام", onBack = onBack) {
         LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 20.dp)) {
             item {
-                Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+                Card(shape = AppCardShape, border = appCardBorder(alpha = 0.45f), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("وضع رنين الهاتف الآن", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -185,7 +187,7 @@ fun SmartModesScreen(
                 }
             }
             item {
-                Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+                Card(shape = AppCardShape, border = appCardBorder(alpha = 0.45f), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         SettingSwitchRow("وضع كبار السن", settings.elderlyMode, "أزرار وخطوط عملاقة ووضوح عالٍ") { v -> onUpdateSettings { it.copy(elderlyMode = v) } }
                         SettingSwitchRow("وضع القيادة", settings.driverMode, "تأكيد أقل وأزرار مريحة وتقليل التشتيت") { v -> onUpdateSettings { it.copy(driverMode = v) } }
@@ -205,7 +207,7 @@ fun SmartModesScreen(
                 }
             }
             item {
-                Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+                Card(shape = AppCardShape, border = appCardBorder(alpha = 0.45f), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("تنبيه مدة المكالمة (اهتزاز كل X دقيقة)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -241,7 +243,7 @@ fun SmartModesScreen(
                 }
             }
             item {
-                Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+                Card(shape = AppCardShape, border = appCardBorder(alpha = 0.45f), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("أرقام البريد الصوتي (ضغط مطوّل على 1)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                         OutlinedTextField(value = vm1, onValueChange = { vm1 = it }, label = { Text("بريد SIM 1") }, singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -270,7 +272,7 @@ fun AppearanceScreen(
     ToolsSubScreenScaffold(title = "المظهر والثيمات والخطوط", onBack = onBack) {
         LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 20.dp)) {
             item {
-                Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+                Card(shape = AppCardShape, border = appCardBorder(alpha = 0.45f), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text("الثيم واللون الأساسي", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -286,7 +288,7 @@ fun AppearanceScreen(
                 }
             }
             item {
-                Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+                Card(shape = AppCardShape, border = appCardBorder(alpha = 0.45f), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("حجم الخط العربي: ${"%.0f".format(settings.fontScale * 100)}%", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                         Slider(value = settings.fontScale.coerceIn(0.8f, 1.4f), onValueChange = { v -> onUpdateSettings { it.copy(fontScale = v) } }, valueRange = 0.8f..1.4f)
@@ -306,7 +308,7 @@ fun AppearanceScreen(
                 }
             }
             item {
-                Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+                Card(shape = AppCardShape, border = appCardBorder(alpha = 0.45f), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         SettingSwitchRow("إظهار الصور الرمزية", settings.showAvatars) { v -> onUpdateSettings { it.copy(showAvatars = v) } }
                         SettingSwitchRow("إظهار الأرقام تحت الأسماء", settings.showNumbersInList) { v -> onUpdateSettings { it.copy(showNumbersInList = v) } }

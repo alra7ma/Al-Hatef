@@ -372,9 +372,11 @@ data class AppSettings(
     val otherAppsWhatsAppEnabled: Boolean = true,
     val otherAppsWhatsAppBizEnabled: Boolean = true,
     val otherAppsTelegramEnabled: Boolean = true,
-    // Separate incoming / outgoing call screen backgrounds
+    // Separate incoming / active / outgoing call screen backgrounds
     val inCallIncomingBgStyle: String = "",
     val inCallIncomingBgUri: String = "",
+    val inCallActiveBgStyle: String = "",
+    val inCallActiveBgUri: String = "",
     val inCallOutgoingBgStyle: String = "",
     val inCallOutgoingBgUri: String = "",
     // Row tap actions (DETAILS or CALL)

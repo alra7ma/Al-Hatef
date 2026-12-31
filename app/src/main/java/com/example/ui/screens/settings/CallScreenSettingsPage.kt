@@ -1,255 +1,301 @@
 package com.example.ui.screens.settings
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.CallMade
+import androidx.compose.material.icons.automirrored.filled.CallReceived
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.Message
-import androidx.compose.material.icons.filled.AccountCircle
-import androidx.compose.material.icons.filled.ArrowDownward
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.CallEnd
-import androidx.compose.material.icons.filled.Dialpad
-import androidx.compose.material.icons.filled.HideImage
-import androidx.compose.material.icons.filled.Layers
-import androidx.compose.material.icons.filled.People
-import androidx.compose.material.icons.filled.PictureInPictureAlt
-import androidx.compose.material.icons.filled.Receipt
-import androidx.compose.material.icons.filled.Replay
-import androidx.compose.material.icons.filled.ScreenLockPortrait
-import androidx.compose.material.icons.filled.Sensors
-import androidx.compose.material.icons.filled.SwapVert
-import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.PhoneInTalk
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material.icons.filled.ViewAgenda
 import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.call.CALL_BG_PRESETS
+import com.example.call.resolveCallBgColors
 import com.example.data.model.AppSettings
+import com.example.ui.components.AppCardShape
+import com.example.ui.components.AppIconBadgeShape
+import com.example.ui.components.AppPillShape
+import com.example.ui.components.appCardBorder
+import com.example.ui.theme.CallIncomingGreen
+import com.example.ui.theme.CallOutgoingBlue
+import com.example.ui.theme.SalmonPrimary
 
 @Composable
 internal fun CallScreenSettingsPage(
     settings: AppSettings,
-    cornerDp: Dp,
-    hasOverlayPerm: Boolean,
-    isFloatingShowing: Boolean,
-    onShowFloating: () -> Unit,
-    onHideFloating: () -> Unit,
-    onRequestOverlayPerm: () -> Unit,
+    onOpenIncoming: () -> Unit,
+    onOpenActive: () -> Unit,
+    onOpenOutgoing: () -> Unit,
     onOpenCallPreview: () -> Unit,
     onOpenButtonOrder: () -> Unit,
-    onOpenAnswerStyle: () -> Unit = {},
-    onOpenQuickReject: () -> Unit = {},
-    onShowMessage: (String) -> Unit = {},
+    onOpenAnswerStyle: () -> Unit,
+    onOpenQuickReject: () -> Unit,
     onBack: () -> Unit,
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
 ) {
-    var showAdvanced by remember { mutableStateOf(false) }
-    var previewVisible by remember { mutableStateOf(true) }
-    var previewMode by remember { mutableStateOf(VivoCallPreviewMode.INCOMING) }
+    val incomingBg = settings.inCallIncomingBgStyle.ifBlank { settings.inCallBgStyle }
+    val activeBg = settings.inCallActiveBgStyle.ifBlank { incomingBg }
+    val outgoingBg = settings.inCallOutgoingBgStyle.ifBlank { settings.inCallBgStyle }
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
-            contentPadding = PaddingValues(bottom = 120.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            item {
-                SettingsPageHeader(
-                    title = "شاشة المكالمة",
-                    subtitle = "الخلفيات، طرق الرد، الأزرار وسلوك ما بعد المكالمة مع معاينة Vivo V25e حية",
-                    showBack = true,
-                    onBack = onBack,
-                    trailingAction = {
-                        VivoCallPreviewModeToggleBar(
-                            previewVisible = previewVisible,
-                            activeMode = previewMode,
-                            onSelectMode = { mode ->
-                                if (previewVisible && previewMode == mode) {
-                                    previewVisible = false
-                                } else {
-                                    previewMode = mode
-                                    previewVisible = true
-                                }
-                            },
-                        )
-                    },
+    LazyColumn(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+        contentPadding = PaddingValues(bottom = 120.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item {
+            SettingsPageHeader(
+                title = "شاشة المكالمة والخلفيات",
+                subtitle = "اختر القسم لتخصيص الخلفية والمظهر مع معاينة احترافية حية لكل حالة",
+                showBack = true,
+                onBack = onBack,
+            )
+        }
+        item {
+            SettingsSectionHeader("أقسام شاشة المكالمة (3 أقسام)")
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                CallScreenSectionCard(
+                    title = "المكالمة الواردة ومظهرها",
+                    subtitle = "خلفية الرنين، طريقة الرد (${settings.answerStyle.labelAr})، والأزرار السريعة",
+                    badgeText = "معاينة واردة",
+                    icon = Icons.AutoMirrored.Filled.CallReceived,
+                    accentColor = CallIncomingGreen,
+                    bgStyleKey = incomingBg,
+                    onClick = onOpenIncoming,
+                )
+                CallScreenSectionCard(
+                    title = "المكالمة الجارية ومظهرها",
+                    subtitle = "خلفية الاتصال، المؤقت، ترتيب وأحجام الأزرار، والفقاعة العائمة",
+                    badgeText = "معاينة جارية",
+                    icon = Icons.Default.PhoneInTalk,
+                    accentColor = SalmonPrimary,
+                    bgStyleKey = activeBg,
+                    onClick = onOpenActive,
+                )
+                CallScreenSectionCard(
+                    title = "المكالمة الصادرة ومظهرها",
+                    subtitle = "خلفية الاتصال الصادر، مظهر المتصل، وملخص ما بعد المكالمة",
+                    badgeText = "معاينة صادرة",
+                    icon = Icons.AutoMirrored.Filled.CallMade,
+                    accentColor = CallOutgoingBlue,
+                    bgStyleKey = outgoingBg,
+                    onClick = onOpenOutgoing,
                 )
             }
-            item {
-                SettingsSectionHeader("الرد والرفض السريع")
-                SettingsGroupedCard {
-                    SettingsNavRow(
-                        title = "طريقة الرد على المكالمات",
-                        subtitle = "اختر من بين 11 طريقة للرد والرفض",
-                        valueText = settings.answerStyle.labelAr,
-                        icon = Icons.Default.TouchApp,
-                        iconColor = SettingsBadgeColors.Green,
-                        showDividerAfter = true,
-                        onClick = onOpenAnswerStyle,
-                    )
-                    SettingsNavRow(
-                        title = "ردود الرفض السريعة الجاهزة",
-                        subtitle = "رسائل معدّة مسبقاً تُرسل عند رفض المكالمة",
-                        icon = Icons.AutoMirrored.Filled.Message,
-                        iconColor = SettingsBadgeColors.Blue,
-                        showDividerAfter = false,
-                        onClick = onOpenQuickReject,
-                    )
-                }
-            }
-            item {
-                SettingsSectionHeader("خلفيات المكالمات")
-                CallBackgroundSettingsCard(
-                    settings = settings,
-                    onUpdateSettings = onUpdateSettings,
-                    onShowMessage = onShowMessage,
-                    onPreviewIncoming = {
-                        previewMode = VivoCallPreviewMode.INCOMING
-                        previewVisible = true
-                    },
-                    onPreviewOutgoing = {
-                        previewMode = VivoCallPreviewMode.OUTGOING
-                        previewVisible = true
-                    },
-                )
-            }
-            item {
-                SettingsSectionHeader("تخطيط الشاشة والأزرار")
-                SettingsGroupedCard {
-                    SettingsDropdownItem(
-                        title = "حجم صورة المتصل",
-                        icon = Icons.Default.AccountCircle,
-                        iconColor = SettingsBadgeColors.Indigo,
-                        selectedValue = settings.inCallPhotoSize,
-                        options = listOf("NORMAL" to "عادي", "LARGE" to "كبير", "XLARGE" to "كبير جدًا"),
-                        showDividerAfter = true,
-                        onSelect = { v -> onUpdateSettings { it.copy(inCallPhotoSize = v) } },
-                    )
-                    SettingsToggleItem("إظهار الرقم تحت الاسم", "يظهر رقم جهة الاتصال المحفوظة تحت الاسم", icon = Icons.Default.Visibility, iconColor = SettingsBadgeColors.Blue, checked = settings.inCallShowNumberUnderName, showDividerAfter = true) { v ->
-                        onUpdateSettings { it.copy(inCallShowNumberUnderName = v) }
-                    }
-                    SettingsToggleItem("حافة زجاجية لأزرار المكالمة", icon = Icons.Default.AutoAwesome, iconColor = SettingsBadgeColors.Purple, checked = settings.inCallGlassBorder, showDividerAfter = true) { v ->
-                        onUpdateSettings { it.copy(inCallGlassBorder = v) }
-                    }
-                    SettingsToggleItem("زر إنهاء المكالمة ضمن صف الأزرار", icon = Icons.Default.CallEnd, iconColor = SettingsBadgeColors.Red, checked = settings.inCallEndInButtonRow, showDividerAfter = true) { v ->
-                        onUpdateSettings { it.copy(inCallEndInButtonRow = v) }
-                    }
-                    SettingsToggleItem("إخفاء زر جهات الاتصال", icon = Icons.Default.People, iconColor = SettingsBadgeColors.Teal, checked = settings.inCallHideContactsBtn, showDividerAfter = true) { v ->
-                        onUpdateSettings { it.copy(inCallHideContactsBtn = v) }
-                    }
-                    SettingsToggleItem("إعادة ترتيب أزرار شاشة المكالمة", icon = Icons.Default.SwapVert, iconColor = SettingsBadgeColors.Indigo, checked = settings.inCallReorderButtons, showDividerAfter = true) { v ->
-                        onUpdateSettings { it.copy(inCallReorderButtons = v) }
-                    }
-                    SettingsNavRow("ترتيب الأزرار", subtitle = "انقل كل زر للأعلى أو للأسفل وتحقق من المعاينة.", icon = Icons.Default.Tune, iconColor = SettingsBadgeColors.Amber, showDividerAfter = true, onClick = onOpenButtonOrder)
-                    SettingsToggleItem("إظهار أزرار التنقل أثناء المكالمات", icon = Icons.Default.Dialpad, iconColor = SettingsBadgeColors.Blue, checked = settings.inCallShowNavButtons, showDividerAfter = true) { v ->
-                        onUpdateSettings { it.copy(inCallShowNavButtons = v) }
-                    }
-                    SettingsDropdownItem(
-                        title = "موضع أزرار المكالمة",
-                        subtitle = "تحريك أزرار المكالمة أقرب إلى الحافة السفلية",
-                        icon = Icons.Default.ArrowDownward,
-                        iconColor = SettingsBadgeColors.Amber,
-                        selectedValue = settings.inCallButtonsPosition,
-                        options = listOf("DEFAULT" to "افتراضي", "LOWER" to "أسفل", "BOTTOM" to "الأسفل"),
-                        showDividerAfter = false,
-                        onSelect = { v -> onUpdateSettings { it.copy(inCallButtonsPosition = v) } },
-                    )
-                }
-            }
-            item {
-                SettingsSectionHeader("السلوك وما بعد المكالمة")
-                SettingsGroupedCard {
-                    SettingsToggleItem("فقاعة المكالمة فوق التطبيقات", "فقاعة عائمة تعيدك إلى المكالمة مع مكبر الصوت والكتم", icon = Icons.Default.PictureInPictureAlt, iconColor = SettingsBadgeColors.Green, checked = settings.inCallBubbleEnabled, showDividerAfter = true) { v ->
-                        onUpdateSettings { it.copy(inCallBubbleEnabled = v) }
-                        if (v && !hasOverlayPerm) onRequestOverlayPerm()
-                    }
-                    SettingsToggleItem("إطفاء الشاشة عند الأذن", "استخدام مستشعر القرب أثناء المكالمات", icon = Icons.Default.Sensors, iconColor = SettingsBadgeColors.Teal, checked = settings.inCallProximityScreenOff, showDividerAfter = true) { v ->
-                        onUpdateSettings { it.copy(inCallProximityScreenOff = v) }
-                    }
-                    SettingsToggleItem("إبقاء الهاتف عموديًا", "لن تدور الشاشة عند إمالة الهاتف", icon = Icons.Default.ScreenLockPortrait, iconColor = SettingsBadgeColors.Slate, checked = settings.inCallPortraitLock, showDividerAfter = true) { v ->
-                        onUpdateSettings { it.copy(inCallPortraitLock = v) }
-                    }
-                    SettingsToggleItem("ملخص المكالمة", "بعد المكالمة: مدتها مع زرّي معاودة الاتصال والرسالة", icon = Icons.Default.Receipt, iconColor = SettingsBadgeColors.Indigo, checked = settings.showPostCallSummary, showDividerAfter = true) { v ->
-                        onUpdateSettings { it.copy(showPostCallSummary = v) }
-                    }
-                    SettingsDropdownItem(
-                        title = "بقاء شاشة انتهاء المكالمة",
-                        subtitle = "المدة التي تبقى فيها شاشة «انتهت المكالمة» قبل الإغلاق",
-                        icon = Icons.Default.Timer,
-                        iconColor = SettingsBadgeColors.Orange,
-                        selectedValue = settings.inCallEndScreenDurationSec,
-                        options = listOf(1 to "ثانية واحدة (افتراضي)", 3 to "3 ثوانٍ", 5 to "5 ثوانٍ", -1 to "حتى ألمس الشاشة"),
-                        showDividerAfter = true,
-                        onSelect = { v -> onUpdateSettings { it.copy(inCallEndScreenDurationSec = v) } },
-                    )
-                    SettingsToggleItem("زرا «معاودة الاتصال» و«إغلاق» بعد المكالمة", icon = Icons.Default.Replay, iconColor = SettingsBadgeColors.Green, checked = settings.inCallPostCallButtons, showDividerAfter = true) { v ->
-                        onUpdateSettings { it.copy(inCallPostCallButtons = v) }
-                    }
-                    SettingsToggleItem("إخفاء الصورة الرمزية فوق الصورة", "عند امتلاء صورة شاشة الاتصال، لا تُرسم الدائرة فوقها", icon = Icons.Default.HideImage, iconColor = SettingsBadgeColors.Slate, checked = settings.inCallHideAvatarOverPhoto, showDividerAfter = true) { v ->
-                        onUpdateSettings { it.copy(inCallHideAvatarOverPhoto = v) }
-                    }
-                    SettingsToggleItem("شريط داكن أسفل الأزرار", "يعتّم الصورة خلف أزرار الاتصال لتبقى مقروءة", icon = Icons.Default.ViewAgenda, iconColor = SettingsBadgeColors.Slate, checked = settings.inCallDarkScrimBehindButtons, showDividerAfter = false) { v ->
-                        onUpdateSettings { it.copy(inCallDarkScrimBehindButtons = v) }
-                    }
-                }
-            }
-            item {
-                SettingsExpandableSectionCard(
-                    title = "خيارات متقدمة",
-                    subtitle = "الألوان والأحجام والخصوصية والمعاينة المباشرة",
-                    icon = Icons.Default.Layers,
-                    iconColor = SettingsBadgeColors.Purple,
-                    expanded = showAdvanced,
-                    onToggle = { showAdvanced = !showAdvanced },
+        }
+        item {
+            SettingsSectionHeader("الخلفية الافتراضية المشتركة")
+            SettingsGroupedCard {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    SettingsInCallCustomizerCard(
-                        settings = settings,
-                        cornerDp = cornerDp,
-                        expanded = true,
-                        onExpandedChange = {},
-                        hasOverlayPerm = hasOverlayPerm,
-                        isFloatingShowing = isFloatingShowing,
-                        onShowFloating = onShowFloating,
-                        onHideFloating = onHideFloating,
-                        onRequestOverlayPerm = onRequestOverlayPerm,
-                        onUpdateSettings = onUpdateSettings,
-                        onOpenCallPreview = onOpenCallPreview,
-                        showHeader = false,
+                    Text(
+                        "تُستخدم تلقائياً لأي قسم لا يملك خلفية خاصة به.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(CALL_BG_PRESETS, key = { "default_${it.first}" }) { (key, label) ->
+                            val isSelected = settings.inCallBgStyle == key
+                            val colors = resolveCallBgColors(key)
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .clickable { onUpdateSettings { it.copy(inCallBgStyle = key) } }
+                                    .padding(2.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(width = 54.dp, height = 66.dp)
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(Brush.verticalGradient(colors))
+                                        .border(
+                                            width = if (isSelected) 2.5.dp else 1.dp,
+                                            color = if (isSelected) settingsAccent() else Color.White.copy(alpha = 0.25f),
+                                            shape = RoundedCornerShape(14.dp),
+                                        ),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    if (isSelected) {
+                                        Icon(Icons.Default.Check, contentDescription = "مختار", tint = Color.White, modifier = Modifier.size(20.dp))
+                                    }
+                                }
+                                Text(
+                                    label,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
+        item {
+            SettingsSectionHeader("اختصارات سريعة")
+            SettingsGroupedCard {
+                SettingsNavRow(
+                    title = "نمط الرد على المكالمات",
+                    subtitle = "11 طريقة مختلفة للرد والرفض",
+                    valueText = settings.answerStyle.labelAr,
+                    icon = Icons.Default.TouchApp,
+                    iconColor = SettingsBadgeColors.Green,
+                    showDividerAfter = true,
+                    onClick = onOpenAnswerStyle,
+                )
+                SettingsNavRow(
+                    title = "ترتيب أزرار شاشة المكالمة",
+                    subtitle = "نقل الأزرار للأعلى أو للأسفل",
+                    icon = Icons.Default.Tune,
+                    iconColor = SettingsBadgeColors.Amber,
+                    showDividerAfter = true,
+                    onClick = onOpenButtonOrder,
+                )
+                SettingsNavRow(
+                    title = "ردود الرفض السريعة",
+                    subtitle = "رسائل جاهزة تُرسل عند الرفض",
+                    icon = Icons.AutoMirrored.Filled.Message,
+                    iconColor = SettingsBadgeColors.Blue,
+                    showDividerAfter = false,
+                    onClick = onOpenQuickReject,
+                )
+            }
+        }
+        item {
+            Button(
+                onClick = onOpenCallPreview,
+                shape = AppPillShape,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = settingsAccent(),
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                ),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
+            ) {
+                Icon(Icons.Default.Visibility, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("معاينة شاشة المكالمة بملء الشاشة", fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
 
-        VivoV25eCallFloatingPreviewHost(
-            mode = previewMode,
-            settings = settings,
-            visible = previewVisible,
-            onDismiss = { previewVisible = false },
-            onRestore = { previewVisible = true },
-            onSelectAnswerStyle = { style -> onUpdateSettings { it.copy(answerStyle = style) } },
-            hasOverlayPerm = hasOverlayPerm,
-            isSystemFloatingShowing = isFloatingShowing,
-            onToggleSystemFloating = {
-                when {
-                    !hasOverlayPerm -> onRequestOverlayPerm()
-                    isFloatingShowing -> onHideFloating()
-                    else -> {
-                        previewVisible = false
-                        onShowFloating()
-                    }
+@Composable
+private fun CallScreenSectionCard(
+    title: String,
+    subtitle: String,
+    badgeText: String,
+    icon: ImageVector,
+    accentColor: Color,
+    bgStyleKey: String,
+    onClick: () -> Unit,
+) {
+    val swatchColors = resolveCallBgColors(bgStyleKey)
+    Surface(
+        onClick = onClick,
+        shape = AppCardShape,
+        color = settingsCardBg(),
+        border = appCardBorder(alpha = 0.45f),
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(width = 48.dp, height = 64.dp)
+                    .clip(AppIconBadgeShape)
+                    .background(Brush.verticalGradient(swatchColors))
+                    .border(1.dp, accentColor.copy(alpha = 0.45f), AppIconBadgeShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(accentColor.copy(alpha = 0.25f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
                 }
-            },
-        )
+            }
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                )
+                Spacer(Modifier.height(1.dp))
+                Surface(
+                    shape = AppPillShape,
+                    color = accentColor.copy(alpha = 0.14f),
+                ) {
+                    Text(
+                        badgeText,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = accentColor,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                    )
+                }
+            }
+            Icon(
+                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = "فتح $title",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                modifier = Modifier.size(22.dp),
+            )
+        }
     }
 }

@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.data.model.AppSettings
 
@@ -29,6 +30,8 @@ internal fun VivoV25eCallFloatingPreviewHost(
     hasOverlayPerm: Boolean = false,
     isSystemFloatingShowing: Boolean = false,
     onToggleSystemFloating: (() -> Unit)? = null,
+    initialScale: Float = VIVO_DEFAULT_IN_APP_SCALE,
+    initialOffsetYDp: Dp = 0.dp,
     modifier: Modifier = Modifier,
 ) {
     VivoV25eDraggablePreviewHost(
@@ -36,10 +39,16 @@ internal fun VivoV25eCallFloatingPreviewHost(
         onDismiss = onDismiss,
         onRestore = onRestore,
         modifier = modifier,
-        restoreLabel = if (mode == VivoCallPreviewMode.INCOMING) "معاينة الواردة" else "معاينة الصادرة",
+        restoreLabel = when (mode) {
+            VivoCallPreviewMode.INCOMING -> "معاينة الواردة"
+            VivoCallPreviewMode.ACTIVE -> "معاينة الجارية"
+            VivoCallPreviewMode.OUTGOING -> "معاينة الصادرة"
+        },
         hasOverlayPerm = hasOverlayPerm,
         isSystemFloatingShowing = isSystemFloatingShowing,
         onToggleSystemFloating = onToggleSystemFloating,
+        initialScale = initialScale,
+        initialOffsetYDp = initialOffsetYDp,
     ) { scale ->
         when (mode) {
             VivoCallPreviewMode.INCOMING -> VivoV25eIncomingCallPreview(
@@ -48,6 +57,12 @@ internal fun VivoV25eCallFloatingPreviewHost(
                 interactive = true,
                 showLabel = false,
                 onSelectAnswerStyle = onSelectAnswerStyle,
+            )
+            VivoCallPreviewMode.ACTIVE -> VivoV25eActiveCallPreview(
+                settings = settings,
+                scale = scale,
+                interactive = true,
+                showLabel = false,
             )
             VivoCallPreviewMode.OUTGOING -> VivoV25eOutgoingCallPreview(
                 settings = settings,

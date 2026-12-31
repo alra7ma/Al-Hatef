@@ -47,7 +47,9 @@ import androidx.compose.ui.unit.dp
 import com.example.data.local.CallNoteEntity
 import com.example.data.model.ToolsDestination
 import com.example.ui.components.LtrPhoneText
+import com.example.ui.components.AppCardShape
 import com.example.ui.components.SectionHeaderRow
+import com.example.ui.components.appCardBorder
 import com.example.ui.screens.ToolsSubScreenScaffold
 import com.example.ui.theme.CallBlockedAmber
 import com.example.ui.theme.CallIncomingGreen
@@ -99,7 +101,7 @@ fun NotesHubScreen(
     ) {
         LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 20.dp)) {
             item {
-                Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+                Card(shape = AppCardShape, border = appCardBorder(alpha = 0.45f), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("إضافة ملاحظة جديدة", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                         OutlinedTextField(value = newNumber, onValueChange = { newNumber = it }, label = { Text("رقم الهاتف") }, singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -155,7 +157,7 @@ fun NotesHubScreen(
                     )
                 }
                 items(filtered, key = { it.id }) { n ->
-                    Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+                    Card(shape = AppCardShape, border = appCardBorder(alpha = 0.45f), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
                         Column(modifier = Modifier.padding(start = 12.dp, end = 0.dp, top = 10.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 Column(modifier = Modifier.weight(1f)) {
@@ -182,7 +184,7 @@ fun NotesHubScreen(
                 }
             } else {
                 item {
-                    Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+                    Card(shape = AppCardShape, border = appCardBorder(alpha = 0.45f), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
                         Text("لا توجد ملاحظات مطابقة حالياً.", modifier = Modifier.padding(18.dp), style = MaterialTheme.typography.bodyMedium)
                     }
                 }
@@ -377,7 +379,7 @@ fun FeatureCatalogScreen(
             }
             if (filtered.isEmpty()) {
                 item {
-                    Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+                    Card(shape = AppCardShape, border = appCardBorder(alpha = 0.45f), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
                         Text("لا توجد مزايا مطابقة للبحث حالياً.", modifier = Modifier.padding(18.dp), style = MaterialTheme.typography.bodyMedium)
                     }
                 }
@@ -410,9 +412,9 @@ fun FeatureCatalogScreen(
                 }
                 val dest = grp.dest
                 if (dest != null) {
-                    Card(onClick = { onOpenDestination(dest) }, shape = RoundedCornerShape(20.dp), colors = cardColors) { cardBody() }
+                    Card(onClick = { onOpenDestination(dest) }, shape = AppCardShape, border = appCardBorder(alpha = 0.45f), colors = cardColors) { cardBody() }
                 } else {
-                    Card(shape = RoundedCornerShape(20.dp), colors = cardColors) { cardBody() }
+                    Card(shape = AppCardShape, border = appCardBorder(alpha = 0.45f), colors = cardColors) { cardBody() }
                 }
             }
         }

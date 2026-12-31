@@ -44,7 +44,16 @@ fun resolveCallBgColors(styleKey: String, fallback: String = "WARM_DARK"): List<
     }
 }
 
-fun resolveActiveCallBg(isIncoming: Boolean, settings: AppSettings): Pair<String, String> {
+fun resolveActiveCallBg(
+    isIncoming: Boolean,
+    settings: AppSettings,
+    isActive: Boolean = false,
+): Pair<String, String> {
+    if (isActive && settings.inCallActiveBgStyle.isNotBlank()) {
+        val style = settings.inCallActiveBgStyle
+        val uri = if (style == "CUSTOM_IMAGE") settings.inCallActiveBgUri else ""
+        return style to uri
+    }
     return if (isIncoming) {
         val style = settings.inCallIncomingBgStyle.ifBlank { settings.inCallBgStyle }
         val uri = if (style == "CUSTOM_IMAGE") settings.inCallIncomingBgUri else ""

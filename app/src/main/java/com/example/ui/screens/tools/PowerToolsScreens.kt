@@ -52,7 +52,9 @@ import androidx.compose.ui.unit.dp
 import com.example.data.local.CallNoteEntity
 import com.example.data.model.ToolsDestination
 import com.example.ui.components.LtrPhoneText
+import com.example.ui.components.AppCardShape
 import com.example.ui.components.SectionHeaderRow
+import com.example.ui.components.appCardBorder
 import com.example.ui.screens.ToolsSubScreenScaffold
 import com.example.ui.theme.CallBlockedAmber
 import com.example.ui.theme.CallIncomingGreen
@@ -89,7 +91,7 @@ fun NumberToolsScreen(
             if (mode == 0) {
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 20.dp)) {
                     item {
-                        Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+                        Card(shape = AppCardShape, border = appCardBorder(alpha = 0.45f), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
                             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text("استخراج جميع أرقام الهواتف من أي نص", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                                 Text("الصق رسالة واتساب أو إعلاناً أو فاتورة لاستخراج كل الأرقام (العربية والغربية) فوراً.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -131,7 +133,7 @@ fun NumberToolsScreen(
                         items(extracted) { num ->
                             val country = ArabicPhoneUtils.detectCountry(num)
                             val carrier = ArabicPhoneUtils.detectCarrierHint(num)
-                            Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+                            Card(shape = AppCardShape, border = appCardBorder(alpha = 0.45f), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
                                 Column(modifier = Modifier.padding(start = 12.dp, end = 2.dp, top = 10.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                         Column(modifier = Modifier.weight(1f)) {
@@ -199,7 +201,7 @@ fun NumberToolsScreen(
 
                     if (digits.isNotEmpty()) {
                         item {
-                            Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+                            Card(shape = AppCardShape, border = appCardBorder(alpha = 0.45f), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
                                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Text("نتائج التحليل الفوري", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                                     Text("الدولة: ${country?.let { "${it.flag} ${it.nameAr} (${it.code})" } ?: "غير محددة"}")
@@ -217,7 +219,7 @@ fun NumberToolsScreen(
                         }
 
                         item {
-                            Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+                            Card(shape = AppCardShape, border = appCardBorder(alpha = 0.45f), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
                                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Text("صيغ وروابط جاهزة للنسخ والمشاركة", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                                     FormatCopyRow("الصيغة الدولية (+)", intlFormat, onCopy)

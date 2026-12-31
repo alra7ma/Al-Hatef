@@ -44,7 +44,9 @@ import androidx.compose.ui.unit.dp
 import com.example.data.local.EmergencyCardEntity
 import com.example.data.model.AppSettings
 import com.example.data.model.ContactEntry
+import com.example.ui.components.AppCardShape
 import com.example.ui.components.LtrPhoneText
+import com.example.ui.components.appCardBorder
 import com.example.ui.screens.ToolsSubScreenScaffold
 import com.example.ui.theme.CallIncomingGreen
 import com.example.ui.theme.CallMissedRed
@@ -80,7 +82,7 @@ fun DiagnosticsAndBackupScreen(
     ToolsSubScreenScaffold(title = "الصوت والتشخيص والنسخ الاحتياطي", onBack = onBack) {
         LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 20.dp)) {
             item {
-                Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+                Card(shape = AppCardShape, border = appCardBorder(alpha = 0.45f), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("الصوت والحساسات والتنبيهات", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                         SettingSwitchRow("صوت نقرات لوحة الأرقام", settings.keypadSound) { v -> onUpdateSettings { it.copy(keypadSound = v) } }
@@ -106,7 +108,7 @@ fun DiagnosticsAndBackupScreen(
             }
 
             item {
-                Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+                Card(shape = AppCardShape, border = appCardBorder(alpha = 0.45f), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("تسمية شريحتي الاتصال", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                         OutlinedTextField(value = sim1Name, onValueChange = { sim1Name = it }, label = { Text("اسم SIM 1") }, singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -119,7 +121,7 @@ fun DiagnosticsAndBackupScreen(
             }
 
             item {
-                Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+                Card(shape = AppCardShape, border = appCardBorder(alpha = 0.45f), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text("تشخيص الصلاحيات وأدوار النظام", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                         DiagRow("صلاحية جهات الاتصال", hasContactsPerm)
@@ -139,7 +141,7 @@ fun DiagnosticsAndBackupScreen(
             }
 
             item {
-                Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+                Card(shape = AppCardShape, border = appCardBorder(alpha = 0.45f), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("النسخ الاحتياطي المشفّر والاستعادة (AES-256 محلي)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                         OutlinedTextField(
@@ -219,7 +221,7 @@ fun DuplicatesCleanerScreen(
             }
             if (mode == 0) {
                 if (groups.isEmpty()) {
-                    Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+                    Card(shape = AppCardShape, border = appCardBorder(alpha = 0.45f), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
                         Text("ممتاز! لم يتم العثور على أرقام مكررة حالياً.", modifier = Modifier.padding(20.dp), style = MaterialTheme.typography.titleSmall)
                     }
                 } else {
@@ -235,7 +237,7 @@ fun DuplicatesCleanerScreen(
                             }
                         }
                         items(groups, key = { grp -> grp.joinToString("_") { it.id.toString() } }) { grp ->
-                            Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+                            Card(shape = AppCardShape, border = appCardBorder(alpha = 0.45f), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
                                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                         Text("رقم متكرر (${grp.size} مرات)", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
@@ -260,13 +262,13 @@ fun DuplicatesCleanerScreen(
                 }
             } else {
                 if (weirdContacts.isEmpty()) {
-                    Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+                    Card(shape = AppCardShape, border = appCardBorder(alpha = 0.45f), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
                         Text("كل الأسماء والأرقام تبدو منظمة وصحيحة!", modifier = Modifier.padding(20.dp), style = MaterialTheme.typography.titleSmall)
                     }
                 } else {
                     LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 20.dp)) {
                         items(weirdContacts, key = { it.id }) { c ->
-                            Card(onClick = { onOpenContact(c) }, shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+                            Card(onClick = { onOpenContact(c) }, shape = AppCardShape, border = appCardBorder(alpha = 0.45f), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
                                 Row(modifier = Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(c.displayName, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
@@ -313,7 +315,7 @@ fun EmergencyCardScreen(
     ToolsSubScreenScaffold(title = "بطاقة الطوارئ الطبية SOS", onBack = onBack) {
         LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 20.dp)) {
             item {
-                Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+                Card(shape = AppCardShape, border = appCardBorder(alpha = 0.45f), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("الاسم الكامل") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                         Text("فصيلة الدم:", style = MaterialTheme.typography.labelLarge)

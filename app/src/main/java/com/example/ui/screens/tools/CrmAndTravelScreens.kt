@@ -53,7 +53,9 @@ import com.example.data.model.ContactEntry
 import com.example.data.model.CrmStage
 import com.example.ui.components.CallReminderDialog
 import com.example.ui.components.LtrPhoneText
+import com.example.ui.components.AppCardShape
 import com.example.ui.components.SectionHeaderRow
+import com.example.ui.components.appCardBorder
 import com.example.ui.screens.ToolsSubScreenScaffold
 import com.example.ui.theme.CallBlockedAmber
 import com.example.ui.theme.CallIncomingGreen
@@ -235,7 +237,7 @@ fun CrmAndQueueScreen(
                                 "NO_ANSWER" -> CallBlockedAmber
                                 else -> MaterialTheme.colorScheme.primary
                             }
-                            Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+                            Card(shape = AppCardShape, border = appCardBorder(alpha = 0.45f), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
                                 Column(modifier = Modifier.padding(start = 12.dp, end = 0.dp, top = 10.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -306,7 +308,7 @@ fun CrmAndQueueScreen(
                     }
                     if (crmContacts.isEmpty()) {
                         item {
-                            Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+                            Card(shape = AppCardShape, border = appCardBorder(alpha = 0.45f), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
                                 Text(
                                     "افتح أي جهة اتصال من تبويب «الأسماء» واختر حالتها (عميل جديد / قيد المتابعة / تم الاتفاق) لتظهر هنا.",
                                     modifier = Modifier.padding(16.dp),
@@ -316,7 +318,7 @@ fun CrmAndQueueScreen(
                         }
                     } else {
                         items(crmContacts, key = { it.id }) { c ->
-                            Card(onClick = { onOpenContact(c) }, shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+                            Card(onClick = { onOpenContact(c) }, shape = AppCardShape, border = appCardBorder(alpha = 0.45f), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
                                 Row(modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 0.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(c.displayName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -385,7 +387,7 @@ fun TravelAndWorldClockScreen(
     ToolsSubScreenScaffold(title = "السفر والتوقيت العالمي", onBack = onBack) {
         LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 20.dp)) {
             item {
-                Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+                Card(shape = AppCardShape, border = appCardBorder(alpha = 0.45f), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         SettingSwitchRow("وضع السفر الذكي", settings.travelMode, "تفعيل تنبيهات المكالمات الدولية وتفضيل التطبيقات المجانية") { v -> onUpdateSettings { it.copy(travelMode = v) } }
                         SettingSwitchRow("تأكيد قبل الاتصال الدولي", settings.confirmInternational) { v -> onUpdateSettings { it.copy(confirmInternational = v) } }
@@ -421,7 +423,7 @@ fun TravelAndWorldClockScreen(
 
             items(filtered, key = { it.code }) { c ->
                 val (localTime, isNight) = ArabicPhoneUtils.formatLocalTimeForOffset(c.utcOffsetHours)
-                Card(onClick = { onDialCode(c.code) }, shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+                Card(onClick = { onDialCode(c.code) }, shape = AppCardShape, border = appCardBorder(alpha = 0.45f), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
                     Row(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text(c.flag, style = MaterialTheme.typography.headlineSmall)
                         Column(modifier = Modifier.weight(1f)) {
