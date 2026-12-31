@@ -9,6 +9,7 @@ import com.example.data.model.ContactEntry
 import com.example.data.prefs.PreferencesManager
 import com.example.util.ArabicPhoneUtils
 import com.example.util.BackupCryptoUtils
+import com.example.util.suspendRunCatching
 import com.example.util.JsonBackupFullExtras
 import com.example.util.VcfCsvBackupUtils
 import kotlinx.coroutines.CoroutineScope
@@ -127,7 +128,7 @@ internal class ViewModelBackupHelper(
     fun restoreJsonBackup(rawContent: String, password: String, existingSystemKeys: Set<String> = emptySet()) {
         if (deniedInDecoy()) return
         scope.launch {
-            runCatching {
+            suspendRunCatching {
                 withContext(Dispatchers.IO) {
                     val json = if (BackupCryptoUtils.isEncrypted(rawContent)) {
                         require(password.isNotBlank()) { "هذا الملف مشفّر — أدخل كلمة المرور أولاً" }

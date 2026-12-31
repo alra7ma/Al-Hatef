@@ -101,7 +101,7 @@ internal fun AddContactDialog(
                 OutlinedTextField(value = birthday, onValueChange = { birthday = it }, label = { Text("تاريخ الميلاد (DD/MM)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = note, onValueChange = { note = it }, label = { Text("ملاحظات قابلة للبحث") }, modifier = Modifier.fillMaxWidth())
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    items(availableTags) { t ->
+                    items(availableTags, key = { it }) { t ->
                         FilterChip(selected = tag == t, onClick = { tag = if (tag == t) "" else t }, label = { Text(t) })
                     }
                 }

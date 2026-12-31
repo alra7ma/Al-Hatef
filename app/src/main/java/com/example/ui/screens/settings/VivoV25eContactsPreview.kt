@@ -212,7 +212,7 @@ internal fun VivoV25eContactsPreview(
                                     modifier = Modifier.height(28.dp),
                                 )
                             }
-                            items(tags) { tag ->
+                            items(tags, key = { it }) { tag ->
                                 FilterChip(
                                     selected = activeTag == tag,
                                     onClick = { if (interactive) activeTag = if (activeTag == tag) null else tag },
@@ -275,7 +275,7 @@ internal fun VivoV25eContactsPreview(
 
                         if (settings.showContactGrid) {
                             val cols = settings.contactGridColumns.coerceIn(2, 4)
-                            items(displayed.chunked(cols)) { rowItems ->
+                            items(displayed.chunked(cols), key = { row -> row.joinToString("_") { "${it.name}_${it.number}" } }) { rowItems ->
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -339,7 +339,7 @@ internal fun VivoV25eContactsPreview(
                                 }
                             }
                         } else {
-                            items(displayed) { item ->
+                            items(displayed, key = { "${it.name}_${it.number}" }) { item ->
                                 Surface(
                                     shape = RoundedCornerShape(corner),
                                     color = MaterialTheme.colorScheme.surfaceContainerLow,

@@ -1,6 +1,7 @@
 package com.example.util
 
 import android.util.Base64
+import java.security.GeneralSecurityException
 import java.security.SecureRandom
 import javax.crypto.Cipher
 import javax.crypto.SecretKeyFactory
@@ -18,6 +19,7 @@ object BackupCryptoUtils {
     private const val MAGIC_V2 = "ALHATEF_ENC_V2:"
     private const val SALT_LEN = 16
     private const val IV_LEN = 12
+    private const val GCM_TAG_LEN = 16
     private const val ITERATIONS_V1 = 10_000
     private const val ITERATIONS_V2 = 100_000
     private const val KEY_BITS = 256
@@ -51,16 +53,26 @@ object BackupCryptoUtils {
             else -> return trimmed
         }
         require(password.isNotBlank()) { "أدخل كلمة مرور فك التشفير" }
+        require(encoded.isNotBlank()) { "ملف مشفّر تالف" }
         val raw = runCatching { Base64.decode(encoded, Base64.NO_WRAP) }
             .getOrElse { throw IllegalArgumentException("ملف مشفّر تالف") }
-        require(raw.size > SALT_LEN + IV_LEN) { "ملف مشفّر تالف" }
+        require(raw.size >= SALT_LEN + IV_LEN + GCM_TAG_LEN) { "ملف مشفّر تالف" }
         val salt = raw.copyOfRange(0, SALT_LEN)
         val iv = raw.copyOfRange(SALT_LEN, SALT_LEN + IV_LEN)
         val ciphertext = raw.copyOfRange(SALT_LEN + IV_LEN, raw.size)
-        val key = deriveKey(password, salt, iterations)
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, iv))
-        return String(cipher.doFinal(ciphertext), Charsets.UTF_8)
+        return try {
+            val key = deriveKey(password, salt, iterations)
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, iv))
+            String(cipher.doFinal(ciphertext), Charsets.UTF_8)
+        } catch (_: GeneralSecurityException) {
+            throw IllegalArgumentException("كلمة المرور غير صحيحة أو الملف المشفّر تالف")
+        } finally {
+            salt.fill(0)
+            iv.fill(0)
+            ciphertext.fill(0)
+            raw.fill(0)
+        }
     }
 
     private fun deriveKey(password: String, salt: ByteArray, iterations: Int): SecretKeySpec {

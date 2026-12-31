@@ -25,7 +25,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         CustomGroupEntity::class,
         CallScriptEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = false,
 )
 abstract class AlHatefDatabase : RoomDatabase() {
@@ -59,6 +59,14 @@ abstract class AlHatefDatabase : RoomDatabase() {
             }
         }
 
+        internal val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_call_notes_createdAt` ON `call_notes` (`createdAt`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_reminders_isDone_dueAt` ON `reminders` (`isDone`, `dueAt`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_blocked_events_timestamp` ON `blocked_events` (`timestamp`)")
+            }
+        }
+
         @Volatile
         private var INSTANCE: AlHatefDatabase? = null
 
@@ -69,7 +77,7 @@ abstract class AlHatefDatabase : RoomDatabase() {
                     AlHatefDatabase::class.java,
                     "alhatef_database.db",
                 )
-                    .addMigrations(MIGRATION_1_2)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                     .fallbackToDestructiveMigration(false)
                     .build()
                     .also { INSTANCE = it }

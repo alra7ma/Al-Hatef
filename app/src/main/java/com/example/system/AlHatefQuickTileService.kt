@@ -5,6 +5,7 @@ import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import com.example.AlHatefApp
 import com.example.R
+import com.example.util.suspendRunCatching
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -23,7 +24,7 @@ class AlHatefQuickTileService : TileService() {
         listenJob?.cancel()
         listenJob = serviceScope.launch {
             val app = application as? AlHatefApp ?: return@launch
-            val enabled = runCatching { app.preferences.current().announceCallerEnabled }.getOrNull() ?: return@launch
+            val enabled = suspendRunCatching { app.preferences.current().announceCallerEnabled }.getOrNull() ?: return@launch
             withContext(Dispatchers.Main) { applyTileState(enabled) }
         }
     }
@@ -33,7 +34,7 @@ class AlHatefQuickTileService : TileService() {
         serviceScope.launch {
             val app = application as? AlHatefApp ?: return@launch
             var nextEnabled: Boolean? = null
-            val ok = runCatching {
+            val ok = suspendRunCatching {
                 app.preferences.update { cur ->
                     val next = !cur.announceCallerEnabled
                     nextEnabled = next

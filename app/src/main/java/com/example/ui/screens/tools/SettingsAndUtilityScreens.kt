@@ -276,7 +276,7 @@ fun AppearanceScreen(
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text("الثيم واللون الأساسي", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            items(AppThemeMode.entries) { m ->
+                            items(AppThemeMode.entries, key = { it.name }) { m ->
                                 FilterChip(
                                     selected = settings.themeMode == m,
                                     onClick = { onUpdateSettings { it.copy(themeMode = m) } },
@@ -300,7 +300,7 @@ fun AppearanceScreen(
                         }
                         Text("تبويب البداية عند فتح التطبيق", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            items(AppTab.entries.filter { it !in settings.hiddenTabs() }) { tab ->
+                            items(AppTab.entries.filter { it !in settings.hiddenTabs() }, key = { it.name }) { tab ->
                                 FilterChip(selected = settings.startTab == tab, onClick = { onUpdateSettings { it.copy(startTab = tab) } }, label = { Text(tab.labelAr) })
                             }
                         }
@@ -316,13 +316,13 @@ fun AppearanceScreen(
                         SettingSwitchRow("عرض مضغوط لعناصر أكثر", settings.compactDensity) { v -> onUpdateSettings { it.copy(compactDensity = v) } }
                         Text("إجراء السحب يميناً", style = MaterialTheme.typography.labelLarge)
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            items(SwipeAction.entries) { a ->
+                            items(SwipeAction.entries, key = { "right_${it.name}" }) { a ->
                                 FilterChip(selected = settings.swipeRightAction == a, onClick = { onUpdateSettings { it.copy(swipeRightAction = a) } }, label = { Text(a.labelAr) })
                             }
                         }
                         Text("إجراء السحب يساراً", style = MaterialTheme.typography.labelLarge)
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            items(SwipeAction.entries) { a ->
+                            items(SwipeAction.entries, key = { "left_${it.name}" }) { a ->
                                 FilterChip(selected = settings.swipeLeftAction == a, onClick = { onUpdateSettings { it.copy(swipeLeftAction = a) } }, label = { Text(a.labelAr) })
                             }
                         }

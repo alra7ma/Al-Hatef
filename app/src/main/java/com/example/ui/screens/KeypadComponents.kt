@@ -139,7 +139,7 @@ internal fun KeypadClipboardBanner(
             }
             if (allClips.size > 1) {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 6.dp)) {
-                    items(allClips) { num ->
+                    items(allClips, key = { it }) { num ->
                         FilterChip(
                             selected = false,
                             onClick = { onSelect(num); onDismiss() },

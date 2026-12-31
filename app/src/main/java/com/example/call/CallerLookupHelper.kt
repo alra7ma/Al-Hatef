@@ -8,6 +8,7 @@ import android.provider.ContactsContract
 import androidx.core.content.ContextCompat
 import com.example.AlHatefApp
 import com.example.util.ArabicPhoneUtils
+import com.example.util.suspendRunCatching
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -44,7 +45,7 @@ suspend fun resolveCallerInfo(
     }
 
     if (app != null) {
-        val localMatch = runCatching {
+        val localMatch = suspendRunCatching {
             app.database.dao().dumpLocalContacts().firstOrNull { lc ->
                 ArabicPhoneUtils.numbersMatch(lc.phoneNumber, cleaned) ||
                     (lc.secondaryNumber.isNotBlank() && ArabicPhoneUtils.numbersMatch(lc.secondaryNumber, cleaned))

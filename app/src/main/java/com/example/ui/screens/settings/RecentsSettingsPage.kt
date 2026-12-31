@@ -230,7 +230,7 @@ internal fun RecentsAndCallingPage(
                 ) {
                     Text("عند السحب لليمين (بداية السطر):", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = settingsAccent())
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        items(SwipeAction.entries) { action ->
+                        items(SwipeAction.entries, key = { "right_${it.name}" }) { action ->
                             val sel = settings.swipeRightAction == action
                             FilterChip(
                                 selected = sel,
@@ -244,7 +244,7 @@ internal fun RecentsAndCallingPage(
                     }
                     Text("عند السحب لليسار (نهاية السطر):", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = settingsAccent())
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        items(SwipeAction.entries) { action ->
+                        items(SwipeAction.entries, key = { "left_${it.name}" }) { action ->
                             val sel = settings.swipeLeftAction == action
                             FilterChip(
                                 selected = sel,

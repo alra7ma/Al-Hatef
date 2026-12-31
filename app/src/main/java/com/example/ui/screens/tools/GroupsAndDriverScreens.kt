@@ -105,7 +105,7 @@ fun GroupsAndScriptsScreen(
                                     }
                                 }
                                 LazyRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    items(colorChoices) { hex ->
+                                    items(colorChoices, key = { it }) { hex ->
                                         val c = Color(hex.toColorInt())
                                         val isSelected = groupColor == hex
                                         Surface(

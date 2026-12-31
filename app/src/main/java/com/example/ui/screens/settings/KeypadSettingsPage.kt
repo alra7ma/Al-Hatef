@@ -140,7 +140,7 @@ internal fun KeypadSettingsPage(
                 ) {
                     Text("الحروف تحت الأرقام:", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = settingsAccent())
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        items(KeypadLettersMode.entries) { mode ->
+                        items(KeypadLettersMode.entries, key = { it.name }) { mode ->
                             val sel = settings.keypadLettersMode == mode
                             FilterChip(
                                 selected = sel,
@@ -155,7 +155,7 @@ internal fun KeypadSettingsPage(
 
                     Text("شكل أزرار الأرقام:", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = settingsAccent())
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        items(KeypadStyle.entries) { st ->
+                        items(KeypadStyle.entries, key = { it.name }) { st ->
                             val sel = settings.keypadStyle == st
                             FilterChip(
                                 selected = sel,
@@ -389,7 +389,7 @@ internal fun KeypadSettingsPage(
                 item {
                     SettingsSectionCard(title = "مدة وضع الصلاة", cornerDp = cornerDp, showHeader = false) {
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            items(listOf(0 to "اسأل كل مرة", 15 to "15 د", 20 to "20 د", 30 to "30 د", 45 to "45 د", 60 to "60 د", 90 to "90 د")) { (mins, label) ->
+                            items(listOf(0 to "اسأل كل مرة", 15 to "15 د", 20 to "20 د", 30 to "30 د", 45 to "45 د", 60 to "60 د", 90 to "90 د"), key = { it.first }) { (mins, label) ->
                                 val sel = settings.prayerModeDurationMin == mins
                                 FilterChip(
                                     selected = sel,

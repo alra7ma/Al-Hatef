@@ -99,7 +99,7 @@ internal fun SettingsSimAndCallsCard(
 
         Text("الشريحة المفضلة للاتصال:", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            items(simOptions) { (slot, label) ->
+            items(simOptions, key = { "call_${it.first}" }) { (slot, label) ->
                 val sel = settings.defaultSim == slot
                 FilterChip(
                     selected = sel,
@@ -118,7 +118,7 @@ internal fun SettingsSimAndCallsCard(
 
         Text("الشريحة المفضلة لإرسال الرسائل:", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            items(simOptions) { (slot, label) ->
+            items(simOptions, key = { "sms_${it.first}" }) { (slot, label) ->
                 val sel = settings.defaultSmsSim == slot
                 FilterChip(
                     selected = sel,
@@ -232,7 +232,7 @@ private fun SimStylePicker(
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(title, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            items(SIM_COLOR_OPTIONS) { (hex, label) ->
+            items(SIM_COLOR_OPTIONS, key = { it.first }) { (hex, label) ->
                 val color = simColorFor(hex, fallbackSlot)
                 val selected = selectedColorHex.equals(hex, ignoreCase = true)
                 Box(
@@ -254,7 +254,7 @@ private fun SimStylePicker(
             }
         }
         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            items(SIM_ICON_OPTIONS) { opt ->
+            items(SIM_ICON_OPTIONS, key = { it.key }) { opt ->
                 val sel = selectedIconName == opt.key
                 FilterChip(
                     selected = sel,
@@ -340,7 +340,7 @@ internal fun SettingsAppearanceCard(
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
         Text("السمة اللونية والأحجام", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = settingsAccent())
         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            items(AppThemeMode.entries) { mode ->
+            items(AppThemeMode.entries, key = { it.name }) { mode ->
                 val sel = settings.themeMode == mode
                 FilterChip(
                     selected = sel,

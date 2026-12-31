@@ -13,6 +13,7 @@ import com.example.AlHatefApp
 import com.example.R
 import com.example.data.model.AppSettings
 import com.example.util.ArabicPhoneUtils
+import com.example.util.suspendRunCatching
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -156,7 +157,7 @@ class AlHatefInCallService : InCallService() {
         }
         if (app != null) {
             serviceScope.launch(Dispatchers.IO) {
-                val s = runCatching { app.preferences.current() }.getOrNull()
+                val s = suspendRunCatching { app.preferences.current() }.getOrNull()
                 hideOnLockscreen = s?.hideCallerOnLockscreen ?: false
                 disconnectVibrate = s?.disconnectVibrate ?: true
                 connectVibrate = s?.connectVibrate ?: false
@@ -175,7 +176,7 @@ class AlHatefInCallService : InCallService() {
         if (app != null && st == Call.STATE_RINGING) {
             ringingAlertJob?.cancel()
             ringingAlertJob = serviceScope.launch(Dispatchers.IO) {
-                val settings = runCatching { app.preferences.current() }.getOrNull() ?: return@launch
+                val settings = suspendRunCatching { app.preferences.current() }.getOrNull() ?: return@launch
                 hideOnLockscreen = settings.hideCallerOnLockscreen
                 val resolved = if (rawNumber.isNotBlank()) resolveCallerInfo(this@AlHatefInCallService, app, rawNumber) else ResolvedCallerInfo()
                 val callerName = resolved.name.ifBlank { systemDisplayName }.ifBlank { number }
@@ -183,12 +184,12 @@ class AlHatefInCallService : InCallService() {
                     CallManager.updateResolvedCaller(rawNumber, resolved.name, resolved.photoUri)
                 }
                 val callerDigits = ArabicPhoneUtils.digitsOnly(number)
-                val callerMeta = if (callerDigits.isNotBlank()) runCatching {
+                val callerMeta = if (callerDigits.isNotBlank()) suspendRunCatching {
                     app.database.dao().getContactMeta(callerDigits.takeLast(9))
                 }.getOrNull() else null
                 val isFamilyOrEmergency = callerMeta != null &&
                     (callerMeta.isEmergencyAllowed || callerMeta.customTag.contains("عائلة"))
-                val autoRuleSilence = runCatching {
+                val autoRuleSilence = suspendRunCatching {
                     app.database.dao().getEnabledAutomationRules().any { rule ->
                         ArabicPhoneUtils.doesRuleSilenceCall(rule.triggerType, rule.triggerValue, rule.actionType, isFamilyOrEmergency)
                     }
@@ -282,17 +283,19 @@ class AlHatefInCallService : InCallService() {
             val wasRejected = CallManager.consumeRejectedFlag()
             if (wasIncomingBefore && !wasRejected && after.endedDurationSec == 0L && callerNum.isNotBlank() && app != null) {
                 serviceScope.launch(Dispatchers.IO) {
-                    val s = runCatching { app.preferences.current() }.getOrNull()
-                    if (s?.missedCallReminder60Min == true) {
-                        val resolved = resolveCallerInfo(this@AlHatefInCallService, app, callerNum)
-                        val entity = com.example.data.local.ReminderEntity(
-                            contactName = resolved.name.ifBlank { callerName }.ifBlank { callerNum },
-                            phoneNumber = callerNum,
-                            title = "تذكير بمكالمة فائتة",
-                            dueAt = System.currentTimeMillis() + 60 * 60_000L,
-                        )
-                        val id = app.database.dao().upsertReminder(entity)
-                        com.example.system.CallReminderScheduler.schedule(app, entity.copy(id = id))
+                    withContext(NonCancellable) {
+                        val s = suspendRunCatching { app.preferences.current() }.getOrNull()
+                        if (s?.missedCallReminder60Min == true) {
+                            val resolved = resolveCallerInfo(this@AlHatefInCallService, app, callerNum)
+                            val entity = com.example.data.local.ReminderEntity(
+                                contactName = resolved.name.ifBlank { callerName }.ifBlank { callerNum },
+                                phoneNumber = callerNum,
+                                title = "تذكير بمكالمة فائتة",
+                                dueAt = System.currentTimeMillis() + 60 * 60_000L,
+                            )
+                            val id = app.database.dao().upsertReminder(entity)
+                            com.example.system.CallReminderScheduler.schedule(app, entity.copy(id = id))
+                        }
                     }
                 }
             }

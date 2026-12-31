@@ -23,6 +23,7 @@ private object ContactPhotoCache {
         override fun sizeOf(key: String, value: ImageBitmap): Int =
             (value.width * value.height * 4).coerceAtLeast(1)
     }
+    val failedKeys = LruCache<String, Boolean>(128)
 
     fun bucketFor(targetPx: Int): Int = when {
         targetPx <= 128 -> 128
@@ -61,6 +62,7 @@ private object ContactPhotoCache {
 
 fun clearContactPhotoCache() {
     ContactPhotoCache.cache.evictAll()
+    ContactPhotoCache.failedKeys.evictAll()
 }
 
 @Composable
@@ -76,15 +78,18 @@ fun LocalContactPhoto(
     val bucketPx = ContactPhotoCache.bucketFor(targetPx)
     val cacheKey = "$photoUri#$bucketPx"
     val cached = ContactPhotoCache.cache.get(cacheKey)
+    val knownFailed = ContactPhotoCache.failedKeys.get(cacheKey) == true
     val bitmapState = produceState<ImageBitmap?>(initialValue = cached, cacheKey) {
         value = cached
-        if (value == null) {
+        if (value == null && !knownFailed) {
             val loaded = withContext(Dispatchers.IO) {
                 ContactPhotoCache.decodeSampled(context, photoUri, bucketPx)
             }
             if (loaded != null) {
                 ContactPhotoCache.cache.put(cacheKey, loaded)
                 value = loaded
+            } else {
+                ContactPhotoCache.failedKeys.put(cacheKey, true)
             }
         }
     }

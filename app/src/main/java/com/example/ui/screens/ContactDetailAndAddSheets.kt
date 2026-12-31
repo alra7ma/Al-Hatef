@@ -311,14 +311,14 @@ fun ContactDetailSheet(
 
             Text("الوسم والتصنيف", style = MaterialTheme.typography.labelLarge)
             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                items(availableTags) { t ->
+                items(availableTags, key = { it }) { t ->
                     FilterChip(selected = tag == t, onClick = { tag = if (tag == t) "" else t }, label = { Text(t) })
                 }
             }
 
             Text("حالة العميل / المتابعة", style = MaterialTheme.typography.labelLarge)
             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                items(CrmStage.entries) { st ->
+                items(CrmStage.entries, key = { it.name }) { st ->
                     FilterChip(selected = stage == st, onClick = { stage = st }, label = { Text(st.labelAr) })
                 }
             }

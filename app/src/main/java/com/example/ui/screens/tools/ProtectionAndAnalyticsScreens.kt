@@ -194,7 +194,7 @@ fun BlocklistScreen(
                         Text("إضافة قاعدة حظر أو استثناء", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                         OutlinedTextField(value = pattern, onValueChange = { pattern = it }, label = { Text("الرقم أو البادئة (مثل 010 أو +971)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            items(BlockRuleType.entries) { rt ->
+                            items(BlockRuleType.entries, key = { it.name }) { rt ->
                                 FilterChip(selected = ruleType == rt, onClick = { ruleType = rt }, label = { Text(rt.labelAr) })
                             }
                         }
@@ -441,7 +441,7 @@ fun AnalyticsScreen(
             // Top Contacts
             if (stats.topContacts.isNotEmpty()) {
                 item { SectionHeaderRow("الأكثر تواصلاً") }
-                items(stats.topContacts) { (label, pair) ->
+                items(stats.topContacts, key = { it.first }) { (label, pair) ->
                     Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
                         Row(modifier = Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(

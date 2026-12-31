@@ -311,7 +311,7 @@ internal fun SettingsQuickThemeCard(
             color = settingsAccent(),
         )
         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            items(AppThemeMode.entries) { mode ->
+            items(AppThemeMode.entries, key = { it.name }) { mode ->
                 val sel = settings.themeMode == mode
                 FilterChip(
                     selected = sel,

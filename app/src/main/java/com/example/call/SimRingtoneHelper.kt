@@ -15,6 +15,7 @@ import android.telephony.SubscriptionManager
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import com.example.data.model.AppSettings
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Resolves the SIM slot (1 or 2, or 0 if unknown) associated with a Telecom [Call].
@@ -64,6 +65,8 @@ fun resolveIncomingRingtoneUri(
  * in-app ringtone previews.
  */
 object SimRingtonePlayer {
+    private val lock = Any()
+    private val playGeneration = AtomicInteger(0)
     @Volatile private var mediaPlayer: MediaPlayer? = null
     @Volatile private var fallbackRingtone: Ringtone? = null
     @Volatile private var weMutedRingStream: Boolean = false
@@ -83,33 +86,57 @@ object SimRingtonePlayer {
         val volFraction = (ringVol.toFloat() / maxRingVol.toFloat()).coerceIn(0.1f, 1f)
 
         val uri = runCatching { uriStr.toUri() }.getOrNull() ?: return
+        val gen = playGeneration.incrementAndGet()
         val mutedOk = runCatching {
             am.adjustStreamVolume(AudioManager.STREAM_RING, AudioManager.ADJUST_MUTE, 0)
             true
         }.getOrDefault(false)
         if (!mutedOk) return
-        weMutedRingStream = true
-
-        val started = runCatching {
-            val mp = MediaPlayer().apply {
-                setAudioAttributes(
-                    AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_MEDIA)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                        .build()
-                )
-                setDataSource(appCtx, uri)
-                isLooping = true
-                setVolume(volFraction, volFraction)
-                prepare()
-                start()
+        synchronized(lock) {
+            if (playGeneration.get() != gen) {
+                runCatching { am.adjustStreamVolume(AudioManager.STREAM_RING, AudioManager.ADJUST_UNMUTE, 0) }
+                return
             }
-            mediaPlayer = mp
-            activePreviewKey = "incoming"
-            true
-        }.getOrDefault(false)
+            weMutedRingStream = true
+        }
 
-        if (!started) {
+        var created: MediaPlayer? = null
+        val prepared = try {
+            val mp = MediaPlayer()
+            created = mp
+            mp.setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build()
+            )
+            mp.setDataSource(appCtx, uri)
+            mp.isLooping = true
+            mp.setVolume(volFraction, volFraction)
+            mp.prepare()
+            mp
+        } catch (_: Throwable) {
+            runCatching { created?.release() }
+            restoreRingStream(appCtx)
+            return
+        }
+
+        val attached = synchronized(lock) {
+            if (playGeneration.get() != gen) {
+                false
+            } else {
+                try {
+                    prepared.start()
+                    mediaPlayer = prepared
+                    activePreviewKey = "incoming"
+                    true
+                } catch (_: Throwable) {
+                    false
+                }
+            }
+        }
+        if (!attached) {
+            runCatching { prepared.release() }
             restoreRingStream(appCtx)
         }
     }
@@ -121,41 +148,54 @@ object SimRingtonePlayer {
             return
         }
         stop(appCtx)
+        val gen = playGeneration.incrementAndGet()
         val uri = uriStr.takeIf { it.isNotBlank() }?.let { runCatching { it.toUri() }.getOrNull() }
             ?: runCatching { RingtoneManager.getActualDefaultRingtoneUri(appCtx, RingtoneManager.TYPE_RINGTONE) }.getOrNull()
             ?: return
         runCatching {
             val rt = RingtoneManager.getRingtone(appCtx, uri) ?: return
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) rt.isLooping = false
-            rt.play()
-            fallbackRingtone = rt
-            activePreviewKey = key
+            synchronized(lock) {
+                if (playGeneration.get() != gen) return
+                rt.play()
+                fallbackRingtone = rt
+                activePreviewKey = key
+            }
         }
     }
 
     fun stop(context: Context? = null) {
-        activePreviewKey = ""
-        val mp = mediaPlayer
-        mediaPlayer = null
+        val mp: MediaPlayer?
+        val rt: Ringtone?
+        synchronized(lock) {
+            playGeneration.incrementAndGet()
+            activePreviewKey = ""
+            mp = mediaPlayer
+            mediaPlayer = null
+            rt = fallbackRingtone
+            fallbackRingtone = null
+        }
         if (mp != null) {
             runCatching { if (mp.isPlaying) mp.stop() }
             runCatching { mp.release() }
         }
-        val rt = fallbackRingtone
-        fallbackRingtone = null
         if (rt != null) {
             runCatching { rt.stop() }
         }
         if (context != null) {
             restoreRingStream(context.applicationContext)
         } else {
-            weMutedRingStream = false
+            synchronized(lock) { weMutedRingStream = false }
         }
     }
 
     private fun restoreRingStream(appCtx: Context) {
-        if (!weMutedRingStream) return
-        weMutedRingStream = false
+        val shouldUnmute = synchronized(lock) {
+            val cur = weMutedRingStream
+            weMutedRingStream = false
+            cur
+        }
+        if (!shouldUnmute) return
         runCatching {
             appCtx.getSystemService(AudioManager::class.java)
                 ?.adjustStreamVolume(AudioManager.STREAM_RING, AudioManager.ADJUST_UNMUTE, 0)

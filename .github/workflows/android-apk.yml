@@ -118,12 +118,16 @@ jobs:
             --no-daemon \
             --stacktrace
 
-      - name: Build Consistently Signed Debug APK
+      - name: Build Consistently Signed Release APK
         env:
           VERSION_NAME: 1.0.${{ github.run_number }}
         run: |
           export VERSION_CODE=$((100 + ${GITHUB_RUN_NUMBER:-1}))
-          ./gradlew :app:assembleDebug \
+          ./gradlew :app:assembleRelease \
+            -Pandroid.injected.signing.store.file="$PWD/debug.keystore" \
+            -Pandroid.injected.signing.store.password=android \
+            -Pandroid.injected.signing.key.alias=androiddebugkey \
+            -Pandroid.injected.signing.key.password=android \
             -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8" \
             --max-workers=2 \
             --no-daemon \
@@ -131,7 +135,7 @@ jobs:
 
       - name: Verify APK Signature
         run: |
-          APK_PATH="app/build/outputs/apk/debug/app-debug.apk"
+          APK_PATH="app/build/outputs/apk/release/app-release.apk"
           SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
           APKSIGNER=""
           if [ -n "$SDK_ROOT" ] && [ -d "$SDK_ROOT/build-tools" ]; then
@@ -147,7 +151,7 @@ jobs:
       - name: Copy APK to Easy Download Name
         run: |
           mkdir -p apk-output
-          cp app/build/outputs/apk/debug/app-debug.apk "apk-output/AlHatef-v1.0.${{ github.run_number }}-debug.apk"
+          cp app/build/outputs/apk/release/app-release.apk "apk-output/AlHatef-v1.0.${{ github.run_number }}-release.apk"
           ls -lh apk-output/
 
       - name: Upload APK Artifact

@@ -130,7 +130,7 @@ fun NumberToolsScreen(
                                 onTrailingClick = { onCopy(extracted.joinToString("\n")) },
                             )
                         }
-                        items(extracted) { num ->
+                        items(extracted, key = { it }) { num ->
                             val country = ArabicPhoneUtils.detectCountry(num)
                             val carrier = ArabicPhoneUtils.detectCarrierHint(num)
                             Card(shape = AppCardShape, border = appCardBorder(alpha = 0.45f), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {

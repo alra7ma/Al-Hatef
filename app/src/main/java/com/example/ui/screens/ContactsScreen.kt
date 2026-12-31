@@ -209,7 +209,7 @@ fun ContactsScreen(
         val customTags = remember(settings.customTagsCsv) { settings.customTags() }
         val chipColors = appFilterChipColors()
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 6.dp)) {
-            items(customTags) { tag ->
+            items(customTags, key = { it }) { tag ->
                 val selected = selectedTag == tag
                 FilterChip(
                     selected = selected,

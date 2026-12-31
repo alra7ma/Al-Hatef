@@ -77,7 +77,7 @@ internal fun SettingsTabsManagerCard(
     ) {
         Text("التبويب الافتراضي عند فتح التطبيق:", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            items(orderedTabs.filter { it !in hiddenTabs }) { tab ->
+            items(orderedTabs.filter { it !in hiddenTabs }, key = { it.name }) { tab ->
                 val sel = settings.startTab == tab
                 FilterChip(
                     selected = sel,

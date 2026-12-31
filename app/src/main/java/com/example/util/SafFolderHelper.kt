@@ -69,11 +69,18 @@ object SafFolderHelper {
             val parentUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, docId)
             val created = DocumentsContract.createDocument(context.contentResolver, parentUri, mimeType, fileName)
                 ?: return null
-            context.contentResolver.openOutputStream(created, "w")?.use { out ->
-                out.write(content.toByteArray(Charsets.UTF_8))
-                out.flush()
-            } ?: return null
-            created
+            try {
+                val out = context.contentResolver.openOutputStream(created, "w")
+                    ?: error("تعذر فتح مجرى الكتابة")
+                out.use {
+                    it.write(content.toByteArray(Charsets.UTF_8))
+                    it.flush()
+                }
+                created
+            } catch (t: Throwable) {
+                runCatching { DocumentsContract.deleteDocument(context.contentResolver, created) }
+                throw t
+            }
         }.getOrNull()
     }
 
@@ -91,18 +98,20 @@ object SafFolderHelper {
             val parentUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, docId)
             val created = DocumentsContract.createDocument(context.contentResolver, parentUri, mimeType, fileName)
                 ?: return null
-            val copied = context.contentResolver.openOutputStream(created, "w")?.use { out ->
-                sourceFile.inputStream().use { input ->
-                    input.copyTo(out)
+            try {
+                val out = context.contentResolver.openOutputStream(created, "w")
+                    ?: error("تعذر فتح مجرى النسخ")
+                out.use { stream ->
+                    sourceFile.inputStream().use { input ->
+                        input.copyTo(stream)
+                    }
+                    stream.flush()
                 }
-                out.flush()
-                true
-            } ?: false
-            if (!copied) {
+                created
+            } catch (t: Throwable) {
                 runCatching { DocumentsContract.deleteDocument(context.contentResolver, created) }
-                return null
+                throw t
             }
-            created
         }.getOrNull()
     }
 

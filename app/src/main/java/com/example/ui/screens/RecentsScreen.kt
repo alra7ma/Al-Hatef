@@ -262,7 +262,7 @@ fun RecentsScreen(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             contentPadding = PaddingValues(vertical = 6.dp),
         ) {
-            items(CallFilter.entries) { f ->
+            items(CallFilter.entries, key = { it.name }) { f ->
                 val selected = filter == f
                 FilterChip(
                     selected = selected,

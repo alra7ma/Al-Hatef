@@ -237,7 +237,7 @@ private fun VivoRecentsViewportContent(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     contentPadding = PaddingValues(vertical = 4.dp),
                 ) {
-                    items(PREVIEW_FILTERS) { f ->
+                    items(PREVIEW_FILTERS, key = { it.name }) { f ->
                         val sel = activeFilter == f
                         FilterChip(
                             selected = sel,

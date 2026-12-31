@@ -102,7 +102,19 @@ internal fun SmsInboxThreadsList(
     val archivedCount = remember(threads, extras.archivedThreadKeys) {
         threads.count { smsThreadKey(it.address) in extras.archivedThreadKeys }
     }
-    val displayedThreads = remember(threads, contacts, extras.archivedThreadKeys, pinnedRank, showArchived, searchQuery, bodyMatchedKeys) {
+    val contactByKey = remember(contacts) {
+        val map = HashMap<String, ContactEntry>(contacts.size * 2)
+        for (c in contacts) {
+            val primaryKey = smsThreadKey(c.primaryNumber)
+            if (primaryKey.isNotEmpty()) map.putIfAbsent(primaryKey, c)
+            for (n in c.numbers) {
+                val numKey = smsThreadKey(n.number)
+                if (numKey.isNotEmpty()) map.putIfAbsent(numKey, c)
+            }
+        }
+        map
+    }
+    val displayedThreads = remember(threads, contactByKey, extras.archivedThreadKeys, pinnedRank, showArchived, searchQuery, bodyMatchedKeys) {
         val q = searchQuery.trim()
         threads
             .filter { (smsThreadKey(it.address) in extras.archivedThreadKeys) == showArchived }
@@ -110,10 +122,7 @@ internal fun SmsInboxThreadsList(
                 if (q.isBlank()) true
                 else {
                     val key = smsThreadKey(t.address)
-                    val name = contacts.firstOrNull {
-                        ArabicPhoneUtils.numbersMatch(it.primaryNumber, t.address) ||
-                            it.numbers.any { n -> ArabicPhoneUtils.numbersMatch(n.number, t.address) }
-                    }?.displayName.orEmpty()
+                    val name = contactByKey[key]?.displayName.orEmpty()
                     ArabicPhoneUtils.matchesQuery(q, name, t.address, t.lastBody) || key in bodyMatchedKeys
                 }
             }
@@ -195,17 +204,12 @@ internal fun SmsInboxThreadsList(
             verticalArrangement = Arrangement.spacedBy(6.dp),
             contentPadding = PaddingValues(vertical = 4.dp),
         ) {
-            itemsIndexed(displayedThreads, key = { idx, it -> "sms_${idx}_${it.threadId}_${it.address}" }) { _, thread ->
+            itemsIndexed(displayedThreads, key = { _, it -> "sms_${it.threadId}_${it.address}" }) { _, thread ->
                 val threadKey = smsThreadKey(thread.address)
                 val isSelected = threadKey in selectedKeys
                 val isPinned = threadKey in pinnedRank
                 val isUnread = thread.unreadCount > 0 || threadKey in extras.unreadOverrideKeys
-                val matched = remember(thread.address, contacts) {
-                    contacts.firstOrNull {
-                        ArabicPhoneUtils.numbersMatch(it.primaryNumber, thread.address) ||
-                            it.numbers.any { n -> ArabicPhoneUtils.numbersMatch(n.number, thread.address) }
-                    }
-                }
+                val matched = contactByKey[threadKey]
                 val title = matched?.displayName ?: thread.address
                 val bgColor = when {
                     isSelected -> MaterialTheme.colorScheme.secondaryContainer

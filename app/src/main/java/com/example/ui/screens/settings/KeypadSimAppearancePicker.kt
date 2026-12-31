@@ -42,7 +42,7 @@ internal fun KeypadSimMiniPicker(
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(title, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            items(SIM_COLOR_OPTIONS) { (hex, label) ->
+            items(SIM_COLOR_OPTIONS, key = { it.first }) { (hex, label) ->
                 val color = simColorFor(hex, fallbackSlot)
                 val selected = selectedColorHex.equals(hex, ignoreCase = true)
                 Box(
@@ -68,7 +68,7 @@ internal fun KeypadSimMiniPicker(
             }
         }
         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            items(SIM_ICON_OPTIONS) { opt ->
+            items(SIM_ICON_OPTIONS, key = { it.key }) { opt ->
                 val sel = selectedIconName == opt.key
                 FilterChip(
                     selected = sel,

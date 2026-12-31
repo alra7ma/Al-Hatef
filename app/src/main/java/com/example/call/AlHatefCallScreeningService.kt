@@ -7,6 +7,7 @@ import android.util.Log
 import com.example.AlHatefApp
 import com.example.data.local.BlockedEventEntity
 import com.example.util.ArabicPhoneUtils
+import com.example.util.suspendRunCatching
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -41,7 +42,7 @@ class AlHatefCallScreeningService : CallScreeningService() {
         // Screen off the main thread with a bounded timeout so Android's 5s SLA never stalls or ANRs.
         serviceScope.launch {
             val blockDecision: Pair<Boolean, Boolean> = withTimeoutOrNull(4_000L) {
-                runCatching { evaluateCall(app, rawNumber, isHidden, normalized, digits) }
+                suspendRunCatching { evaluateCall(app, rawNumber, isHidden, normalized, digits) }
                     .getOrDefault(false to false)
             } ?: (false to false)
 
@@ -115,7 +116,8 @@ class AlHatefCallScreeningService : CallScreeningService() {
         if (settings.blockUnknownNumbers && !isHidden && app.telecomHelper.hasContactsPermission()) {
             val suffixKey = digits.takeLast(9)
             val inLocal = suffixKey.length >= 7 && dao.dumpLocalContacts().any {
-                ArabicPhoneUtils.digitsOnly(it.phoneNumber).takeLast(9) == suffixKey
+                ArabicPhoneUtils.digitsOnly(it.phoneNumber).takeLast(9) == suffixKey ||
+                    (it.secondaryNumber.isNotBlank() && ArabicPhoneUtils.digitsOnly(it.secondaryNumber).takeLast(9) == suffixKey)
             }
             if (!inLocal && !isNumberInSystemContacts(rawNumber)) {
                 recordBlockedEvent(dao, rawNumber, "حظر الأرقام غير المسجلة")

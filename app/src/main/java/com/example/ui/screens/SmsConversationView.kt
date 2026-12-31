@@ -192,7 +192,7 @@ internal fun SmsConversationThreadScreen(
             verticalArrangement = Arrangement.spacedBy(6.dp),
             contentPadding = PaddingValues(vertical = 6.dp),
         ) {
-            itemsIndexed(orderedMessages, key = { idx, it -> "msg_${idx}_${it.id}" }) { index, msg ->
+            itemsIndexed(orderedMessages, key = { _, it -> "msg_${it.id}_${it.date}" }) { index, msg ->
                 val dayLabel = dayHeaders[index]
                 val showDayHeader = index == 0 || dayHeaders[index - 1] != dayLabel
                 val isSelected = msg.id in selectedIds

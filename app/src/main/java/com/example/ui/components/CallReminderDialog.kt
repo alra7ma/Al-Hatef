@@ -138,7 +138,7 @@ fun CallReminderDialog(
                 )
                 Text("اختيار سريع:", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    items(presets) { (label, offset) ->
+                    items(presets, key = { it.first }) { (label, offset) ->
                         FilterChip(
                             selected = false,
                             onClick = {

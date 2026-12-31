@@ -160,7 +160,7 @@ class PhoneRepository(
 
     suspend fun loadSystemCallLogs(): List<CallLogEntry> = withContext(Dispatchers.IO) {
         if (!telecomHelper.hasCallLogPermission()) return@withContext emptyList()
-        val result = ArrayList<CallLogEntry>(2048)
+        var result = ArrayList<CallLogEntry>(0)
         val sims = telecomHelper.getSimCards()
         val simSlotCache = HashMap<String, Int>(8)
         val countryCache = HashMap<String, com.example.data.model.CountryCodeEntry?>(512)
@@ -181,6 +181,7 @@ class PhoneRepository(
                 null,
                 "${CallLog.Calls.DATE} DESC"
             )?.use { cursor ->
+                result = ArrayList(cursor.count.coerceIn(0, MAX_CALL_LOG_ENTRIES))
                 val idCol = cursor.getColumnIndexOrThrow(CallLog.Calls._ID)
                 val numCol = cursor.getColumnIndexOrThrow(CallLog.Calls.NUMBER)
                 val nameCol = cursor.getColumnIndexOrThrow(CallLog.Calls.CACHED_NAME)

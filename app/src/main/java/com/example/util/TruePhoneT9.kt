@@ -109,14 +109,10 @@ object TruePhoneT9 {
             ch in '\u2066'..'\u2069' ||
             ch == '\uFEFF'
 
-    private fun mapCharToDigitPair(ch: Char): Pair<Char, Char>? {
-        val digit = when (ch) {
-            in '٠'..'٩' -> ('0' + (ch - '٠'))
-            in '۰'..'۹' -> ('0' + (ch - '۰'))
-            else -> ArabicPhoneUtils.charToT9Digit(ch)
-        } ?: return null
-        val alt = if (ch == 'ة') '7' else '\u0000'
-        return digit to alt
+    private fun mapCharToPrimaryDigit(ch: Char): Char = when (ch) {
+        in '٠'..'٩' -> ('0' + (ch - '٠'))
+        in '۰'..'۹' -> ('0' + (ch - '۰'))
+        else -> ArabicPhoneUtils.charToT9Digit(ch) ?: '\u0000'
     }
 
     private fun queryMask(qDigits: String): Int {
@@ -142,20 +138,21 @@ object TruePhoneT9 {
             if (d in 0..9) qChars[d] = true
         }
 
+        val dBuf = CharArray(96)
+        val aBuf = CharArray(96)
+        val iBuf = IntArray(96)
+
         fun scanField(text: String, fieldIndex: Int) {
             if (text.isBlank() || tokens.size >= MAX_WORDS) return
             val len = text.length
             var i = 0
             var orderInField = 0
-            val dBuf = CharArray(96)
-            val aBuf = CharArray(96)
-            val iBuf = IntArray(96)
-            var rawFirst = '\u0000'
-            var rawSecond = '\u0000'
+            var rawFirst: Char
+            var rawSecond: Char
 
             while (i < len && tokens.size < MAX_WORDS) {
                 // Skip separators
-                while (i < len && (isTashkeelOrTatweel(text[i]) || mapCharToDigitPair(text[i]) == null)) i++
+                while (i < len && (isTashkeelOrTatweel(text[i]) || mapCharToPrimaryDigit(text[i]) == '\u0000')) i++
                 if (i >= len) break
                 var wLen = 0
                 rawFirst = '\u0000'
@@ -166,12 +163,13 @@ object TruePhoneT9 {
                         i++
                         continue
                     }
-                    val pair = mapCharToDigitPair(ch) ?: break
+                    val digit = mapCharToPrimaryDigit(ch)
+                    if (digit == '\u0000') break
                     if (wLen == 0) rawFirst = ch
                     else if (wLen == 1) rawSecond = ch
                     if (wLen < dBuf.size) {
-                        dBuf[wLen] = pair.first
-                        aBuf[wLen] = pair.second
+                        dBuf[wLen] = digit
+                        aBuf[wLen] = if (ch == 'ة') '7' else '\u0000'
                         iBuf[wLen] = i
                         wLen++
                     }

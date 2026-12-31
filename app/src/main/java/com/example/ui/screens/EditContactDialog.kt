@@ -417,7 +417,7 @@ fun EditContactSheet(
             Text("الوسم والتصنيف", style = MaterialTheme.typography.labelLarge)
             val chipColors = appFilterChipColors()
             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                items(availableTags) { t ->
+                items(availableTags, key = { it }) { t ->
                     FilterChip(
                         selected = tag == t,
                         onClick = { tag = if (tag == t) "" else t },

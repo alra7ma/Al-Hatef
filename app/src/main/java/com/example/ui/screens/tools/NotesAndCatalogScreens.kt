@@ -107,7 +107,7 @@ fun NotesHubScreen(
                         OutlinedTextField(value = newNumber, onValueChange = { newNumber = it }, label = { Text("رقم الهاتف") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(value = newNote, onValueChange = { newNote = it }, label = { Text("نص الملاحظة أو الاتفاق") }, modifier = Modifier.fillMaxWidth())
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            items(outcomes.drop(1)) { out ->
+                            items(outcomes.drop(1), key = { it }) { out ->
                                 FilterChip(selected = newOutcome == out, onClick = { newOutcome = out }, label = { Text(out) })
                             }
                         }
@@ -142,7 +142,7 @@ fun NotesHubScreen(
 
             item {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    items(outcomes) { out ->
+                    items(outcomes, key = { it }) { out ->
                         FilterChip(selected = outcomeFilter == out, onClick = { outcomeFilter = out }, label = { Text(out) })
                     }
                 }

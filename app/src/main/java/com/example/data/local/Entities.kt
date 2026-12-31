@@ -1,6 +1,7 @@
 package com.example.data.local
 
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
 
 @Entity(tableName = "blocked_rules")
@@ -37,7 +38,10 @@ data class ContactMetaEntity(
     val updatedAt: Long = System.currentTimeMillis(),
 )
 
-@Entity(tableName = "call_notes")
+@Entity(
+    tableName = "call_notes",
+    indices = [Index(value = ["createdAt"])],
+)
 data class CallNoteEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val normalizedNumber: String,
@@ -47,7 +51,10 @@ data class CallNoteEntity(
     val createdAt: Long = System.currentTimeMillis(),
 )
 
-@Entity(tableName = "reminders")
+@Entity(
+    tableName = "reminders",
+    indices = [Index(value = ["isDone", "dueAt"])],
+)
 data class ReminderEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val contactName: String,
@@ -153,7 +160,10 @@ data class LocalContactEntity(
     val createdAt: Long = System.currentTimeMillis(),
 )
 
-@Entity(tableName = "blocked_events")
+@Entity(
+    tableName = "blocked_events",
+    indices = [Index(value = ["timestamp"])],
+)
 data class BlockedEventEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val number: String,
