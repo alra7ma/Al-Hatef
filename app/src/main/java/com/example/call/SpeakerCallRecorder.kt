@@ -53,6 +53,12 @@ object SpeakerCallRecorder {
     private val _playingId = MutableStateFlow<String?>(null)
     val playingId: StateFlow<String?> = _playingId.asStateFlow()
 
+    private val _playbackDurationMs = MutableStateFlow(0)
+    val playbackDurationMs: StateFlow<Int> = _playbackDurationMs.asStateFlow()
+
+    private val _playbackSpeed = MutableStateFlow(1.0f)
+    val playbackSpeed: StateFlow<Float> = _playbackSpeed.asStateFlow()
+
     private val _activeSourceLabel = MutableStateFlow("")
     val activeSourceLabel: StateFlow<String> = _activeSourceLabel.asStateFlow()
 
@@ -330,12 +336,41 @@ object SpeakerCallRecorder {
                     true
                 }
                 prepare()
+                applySpeed(this, _playbackSpeed.value)
                 start()
             }
         }.getOrNull() ?: return false
         player = mp
+        _playbackDurationMs.value = runCatching { mp.duration }.getOrDefault(0).coerceAtLeast(0)
         _playingId.value = item.id
         return true
+    }
+
+    private fun applySpeed(mp: MediaPlayer, speed: Float) {
+        val safe = speed.coerceIn(0.5f, 2.0f)
+        runCatching {
+            val params = mp.playbackParams
+            params.speed = safe
+            mp.playbackParams = params
+        }
+    }
+
+    @Synchronized
+    fun currentPlaybackPositionMs(): Int = runCatching { player?.currentPosition ?: 0 }.getOrDefault(0).coerceAtLeast(0)
+
+    @Synchronized
+    fun seekTo(positionMs: Int) {
+        val p = player ?: return
+        val max = runCatching { p.duration }.getOrDefault(0).coerceAtLeast(0)
+        runCatching { p.seekTo(positionMs.coerceIn(0, max)) }
+    }
+
+    @Synchronized
+    fun setPlaybackSpeed(speed: Float) {
+        val safe = speed.coerceIn(0.5f, 2.0f)
+        _playbackSpeed.value = safe
+        val p = player ?: return
+        applySpeed(p, safe)
     }
 
     @Synchronized
@@ -343,8 +378,44 @@ object SpeakerCallRecorder {
         val p = player
         player = null
         _playingId.value = null
+        _playbackDurationMs.value = 0
         runCatching { p?.stop() }
         runCatching { p?.release() }
+    }
+
+    fun pruneOldRecordings(
+        context: Context,
+        folderUri: String,
+        retentionDays: Int,
+        nowMs: Long = System.currentTimeMillis(),
+    ): Int {
+        if (retentionDays <= 0) return 0
+        val cutoffMs = nowMs - retentionDays * 86_400_000L
+        val all = listRecordings(context, folderUri)
+        var removed = 0
+        all.filter { it.timestampMs in 1 until cutoffMs }.forEach { item ->
+            if (deleteRecording(context, item)) removed++
+        }
+        return removed
+    }
+
+    internal fun filterRecordings(
+        items: List<CallRecordingItem>,
+        query: String,
+        dateFilter: String,
+        nowMs: Long = System.currentTimeMillis(),
+    ): List<CallRecordingItem> {
+        val minTime = when (dateFilter) {
+            "TODAY" -> nowMs - 86_400_000L
+            "WEEK" -> nowMs - 7 * 86_400_000L
+            else -> 0L
+        }
+        val cleanQ = query.trim().lowercase()
+        return items.filter { item ->
+            val timeOk = minTime == 0L || item.timestampMs >= minTime
+            val qOk = cleanQ.isEmpty() || item.displayName.lowercase().contains(cleanQ)
+            timeOk && qOk
+        }
     }
 
     @Synchronized

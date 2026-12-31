@@ -261,7 +261,6 @@ internal fun ToolsDestinationRouter(
             },
             onRequestPerms = onLaunchPermissions,
             onTestFlash = { scope.launch(Dispatchers.IO) { viewModel.telecom.blinkFlash(3) } },
-            onTestTts = { viewModel.telecom.speakArabic("تجربة نطق اسم المتصل من تطبيق الهاتف") },
             onExportJsonBackup = { pass ->
                 scope.launch {
                     val out = viewModel.buildJsonBackup(pass)
@@ -331,6 +330,7 @@ internal fun ToolsDestinationRouter(
         )
         ToolsDestination.CALLER_ANNOUNCEMENT -> CallerAnnouncementScreen(
             settings = settings,
+            allContacts = allContacts,
             onUpdateSettings = { viewModel.updateSettings(it) },
             onTestSpeak = { phrase, rate, pitch ->
                 viewModel.telecom.speakArabic(phrase, speechRate = rate, pitch = pitch)

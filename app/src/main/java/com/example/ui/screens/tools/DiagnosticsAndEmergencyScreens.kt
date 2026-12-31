@@ -66,7 +66,6 @@ fun DiagnosticsAndBackupScreen(
     onRequestScreeningRole: () -> Unit,
     onRequestPerms: () -> Unit,
     onTestFlash: () -> Unit,
-    onTestTts: () -> Unit,
     onExportJsonBackup: (String) -> Unit,
     onImportJsonBackup: (String) -> Unit,
     onExportVcf: () -> Unit,

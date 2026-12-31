@@ -111,6 +111,10 @@ internal object PreferencesExtraKeys {
     val ANNOUNCE_RESPECT_SILENT = booleanPreferencesKey("announce_respect_silent")
     val ANNOUNCE_HEADSET_ONLY = booleanPreferencesKey("announce_headset_only")
     val ANNOUNCE_SPEAK_SIM_NAME = booleanPreferencesKey("announce_speak_sim_name")
+    val ANNOUNCE_SPEAK_TAG_OR_ORG = booleanPreferencesKey("announce_speak_tag_or_org")
+    val ANNOUNCE_NEVER_LIST_CSV = stringPreferencesKey("announce_never_list_csv")
+    val ANNOUNCE_ALWAYS_VIP_CSV = stringPreferencesKey("announce_always_vip_csv")
+    val RECORDINGS_RETENTION_DAYS = intPreferencesKey("recordings_retention_days")
 }
 
 internal fun MutablePreferences.writeSettingsExtras(updated: AppSettings) {
@@ -206,6 +210,10 @@ internal fun MutablePreferences.writeSettingsExtras(updated: AppSettings) {
     this[k.ANNOUNCE_RESPECT_SILENT] = updated.announceRespectSilent
     this[k.ANNOUNCE_HEADSET_ONLY] = updated.announceHeadsetOnly
     this[k.ANNOUNCE_SPEAK_SIM_NAME] = updated.announceSpeakSimName
+    this[k.ANNOUNCE_SPEAK_TAG_OR_ORG] = updated.announceSpeakTagOrOrg
+    this[k.ANNOUNCE_NEVER_LIST_CSV] = updated.announceNeverListCsv
+    this[k.ANNOUNCE_ALWAYS_VIP_CSV] = updated.announceAlwaysVipListCsv
+    this[k.RECORDINGS_RETENTION_DAYS] = updated.recordingsRetentionDays
 }
 
 internal fun Preferences.applySettingsExtras(base: AppSettings): AppSettings {
@@ -302,5 +310,9 @@ internal fun Preferences.applySettingsExtras(base: AppSettings): AppSettings {
         announceRespectSilent = this[k.ANNOUNCE_RESPECT_SILENT] ?: true,
         announceHeadsetOnly = this[k.ANNOUNCE_HEADSET_ONLY] ?: false,
         announceSpeakSimName = this[k.ANNOUNCE_SPEAK_SIM_NAME] ?: false,
+        announceSpeakTagOrOrg = this[k.ANNOUNCE_SPEAK_TAG_OR_ORG] ?: false,
+        announceNeverListCsv = this[k.ANNOUNCE_NEVER_LIST_CSV] ?: "",
+        announceAlwaysVipListCsv = this[k.ANNOUNCE_ALWAYS_VIP_CSV] ?: "",
+        recordingsRetentionDays = (this[k.RECORDINGS_RETENTION_DAYS] ?: 0).takeIf { it in setOf(0, 7, 30, 90) } ?: 0,
     )
 }

@@ -182,7 +182,6 @@ internal fun RingtoneVibrationPage(
     onBack: () -> Unit,
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
     onTestFlash: () -> Unit,
-    onTestTts: () -> Unit,
     onShowMessage: (String) -> Unit,
 ) {
     val context = LocalContext.current

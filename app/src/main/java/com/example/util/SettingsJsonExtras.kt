@@ -95,6 +95,10 @@ internal object SettingsJsonExtras {
         o.put("announceRespectSilent", s.announceRespectSilent)
         o.put("announceHeadsetOnly", s.announceHeadsetOnly)
         o.put("announceSpeakSimName", s.announceSpeakSimName)
+        o.put("announceSpeakTagOrOrg", s.announceSpeakTagOrOrg)
+        o.put("announceNeverListCsv", s.announceNeverListCsv)
+        o.put("announceAlwaysVipListCsv", s.announceAlwaysVipListCsv)
+        o.put("recordingsRetentionDays", s.recordingsRetentionDays)
     }
 
     fun decodeFrom(o: JSONObject, base: AppSettings): AppSettings = base.copy(
@@ -190,5 +194,10 @@ internal object SettingsJsonExtras {
         announceRespectSilent = o.optBoolean("announceRespectSilent", base.announceRespectSilent),
         announceHeadsetOnly = o.optBoolean("announceHeadsetOnly", base.announceHeadsetOnly),
         announceSpeakSimName = o.optBoolean("announceSpeakSimName", base.announceSpeakSimName),
+        announceSpeakTagOrOrg = o.optBoolean("announceSpeakTagOrOrg", base.announceSpeakTagOrOrg),
+        announceNeverListCsv = o.optString("announceNeverListCsv", base.announceNeverListCsv),
+        announceAlwaysVipListCsv = o.optString("announceAlwaysVipListCsv", base.announceAlwaysVipListCsv),
+        recordingsRetentionDays = o.optInt("recordingsRetentionDays", base.recordingsRetentionDays)
+            .takeIf { it in setOf(0, 7, 30, 90) } ?: 0,
     )
 }

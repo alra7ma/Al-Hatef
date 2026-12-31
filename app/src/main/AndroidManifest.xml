@@ -149,7 +149,7 @@
             android:name=".system.AlHatefQuickTileService"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_round"
-            android:label="@string/quick_tile_label"
+            android:label="@string/quick_tile_announce_label"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />

@@ -25,7 +25,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -66,10 +65,12 @@ class AlHatefViewModel(application: Application) : AndroidViewModel(application)
     private val _lockedContactPrompt = MutableStateFlow<ContactEntry?>(null)
     val lockedContactPrompt: StateFlow<ContactEntry?> = _lockedContactPrompt.asStateFlow()
 
-    private val _redialCountdown = MutableStateFlow<Pair<String, Int>?>(null)
-    val redialCountdown: StateFlow<Pair<String, Int>?> = _redialCountdown.asStateFlow()
-    private var redialJob: Job? = null
-    private var redialSimSlot: Int = 0
+    private val redialController = ViewModelRedialController(
+        scope = viewModelScope,
+        settingsProvider = { settings.value },
+        onExecuteCall = ::executeCall,
+    )
+    val redialCountdown: StateFlow<Pair<String, Int>?> = redialController.redialCountdown
 
     private val _recentsFilter = MutableStateFlow(CallFilter.ALL)
     val recentsFilter: StateFlow<CallFilter> = _recentsFilter.asStateFlow()
@@ -145,6 +146,17 @@ class AlHatefViewModel(application: Application) : AndroidViewModel(application)
         onMessage = ::showMessage,
         onTagRenamed = { oldName, newName -> if (_selectedTag.value == oldName) _selectedTag.value = newName },
         onTagDeleted = { name -> if (_selectedTag.value == name) _selectedTag.value = "" },
+    )
+    private val pinSecurityHelper = ViewModelPinSecurityHelper(
+        app = app,
+        settingsProvider = { settings.value },
+        onUpdateSettings = ::updateSettings,
+        onMessage = ::showMessage,
+        onLockStateChanged = { locked, recentsUnlocked, decoy ->
+            _isLocked.value = locked
+            _isRecentsUnlocked.value = recentsUnlocked
+            _isDecoyMode.value = decoy
+        },
     )
     private val smsRolesHelper = ViewModelSmsAndRolesHelper(app, viewModelScope, telecom, ::showMessage)
     val smsThreads = smsRolesHelper.smsThreads
@@ -266,60 +278,21 @@ class AlHatefViewModel(application: Application) : AndroidViewModel(application)
         _clipboardPhones.value = emptyList()
     }
 
-    private data class NavEntry(val tab: AppTab, val toolsDest: ToolsDestination = ToolsDestination.HUB)
+    private val navBackStack = ViewModelNavBackStack(
+        selectedTab = { _selectedTab.value },
+        toolsDest = { _toolsDest.value },
+        onApply = { tab, dest ->
+            _selectedTab.value = tab
+            _toolsDest.value = dest
+        },
+        onMarkStartTabApplied = { appliedInitialStartTab = true },
+    )
 
-    private val navBackStack = ArrayDeque<NavEntry>()
-
-    private fun pushCurrentNavIfDifferent(targetTab: AppTab, targetDest: ToolsDestination) {
-        val current = NavEntry(_selectedTab.value, _toolsDest.value)
-        val target = NavEntry(targetTab, targetDest)
-        if (current != target && navBackStack.lastOrNull() != current) {
-            navBackStack.addLast(current)
-            if (navBackStack.size > 32) navBackStack.removeFirst()
-        }
-    }
-
-    fun setTab(tab: AppTab) {
-        appliedInitialStartTab = true
-        pushCurrentNavIfDifferent(tab, ToolsDestination.HUB)
-        _selectedTab.value = tab
-        _toolsDest.value = ToolsDestination.HUB
-    }
-
-    fun openTools(dest: ToolsDestination) {
-        appliedInitialStartTab = true
-        pushCurrentNavIfDifferent(AppTab.TOOLS, dest)
-        _selectedTab.value = AppTab.TOOLS
-        _toolsDest.value = dest
-    }
-
-    fun goBack(): Boolean {
-        val prev = navBackStack.removeLastOrNull() ?: return false
-        _selectedTab.value = prev.tab
-        _toolsDest.value = prev.toolsDest
-        return true
-    }
-
-    fun resetToTab(tab: AppTab) {
-        appliedInitialStartTab = true
-        navBackStack.clear()
-        _selectedTab.value = tab
-        _toolsDest.value = ToolsDestination.HUB
-    }
-
-    fun goBackFromTools(): Boolean {
-        if (_selectedTab.value == AppTab.TOOLS && _toolsDest.value != ToolsDestination.HUB) {
-            val prev = navBackStack.removeLastOrNull()
-            if (prev != null) {
-                _selectedTab.value = prev.tab
-                _toolsDest.value = prev.toolsDest
-            } else {
-                _toolsDest.value = ToolsDestination.HUB
-            }
-            return true
-        }
-        return goBack()
-    }
+    fun setTab(tab: AppTab) = navBackStack.setTab(tab)
+    fun openTools(dest: ToolsDestination) = navBackStack.openTools(dest)
+    fun goBack(): Boolean = navBackStack.goBack()
+    fun resetToTab(tab: AppTab) = navBackStack.resetToTab(tab)
+    fun goBackFromTools(): Boolean = navBackStack.goBackFromTools()
 
     fun updateDialInput(value: String) {
         _dialInput.value = ArabicPhoneUtils.cleanDialInput(value, settings.value.convertEasternDigits)
@@ -364,29 +337,10 @@ class AlHatefViewModel(application: Application) : AndroidViewModel(application)
 
     fun dismissLockedContactPrompt() { _lockedContactPrompt.value = null }
 
-    fun startAutoRedial(number: String, simSlot: Int = settings.value.defaultSim) {
-        val clean = ArabicPhoneUtils.cleanDialInput(number, settings.value.convertEasternDigits)
-        if (clean.isBlank()) return
-        val interval = settings.value.autoRedialIntervalSec.coerceIn(5, 60)
-        val attempts = settings.value.autoRedialAttempts.coerceIn(1, 20)
-        redialJob?.cancel(); redialSimSlot = simSlot
-        redialJob = viewModelScope.launch {
-            for (attempt in 1..attempts) {
-                for (sec in interval downTo 1) { _redialCountdown.value = clean to sec; delay(1000) }
-                _redialCountdown.value = null; executeCall(clean, redialSimSlot)
-                if (attempt < attempts) {
-                    delay(5000); while (com.example.call.CallManager.state.value.hasCall) delay(1000)
-                    if (com.example.call.CallManager.state.value.endedDurationSec > 0L) break
-                }
-            }
-        }
-    }
+    fun startAutoRedial(number: String, simSlot: Int = settings.value.defaultSim) =
+        redialController.start(number, simSlot)
 
-    fun cancelAutoRedial() {
-        redialJob?.cancel()
-        redialJob = null
-        _redialCountdown.value = null
-    }
+    fun cancelAutoRedial() = redialController.cancel()
 
     fun requestCall(rawNumber: String, simSlot: Int = settings.value.defaultSim) {
         val cleaned = ArabicPhoneUtils.cleanDialInput(rawNumber, settings.value.convertEasternDigits)
@@ -485,46 +439,10 @@ class AlHatefViewModel(application: Application) : AndroidViewModel(application)
     fun deleteCallScript(id: Long) = recordsHelper.deleteCallScript(id)
 
     // Security PIN
-    fun pinLockoutRemainingSec(): Int = com.example.util.PinSecurityHelper.remainingLockoutSec(app)
-    fun verifyPin(pin: String): Boolean {
-        val s = settings.value
-        if (s.appPinHash.isBlank()) { _isLocked.value = false; _isRecentsUnlocked.value = true; return true }
-        val lockRem = com.example.util.PinSecurityHelper.remainingLockoutSec(app)
-        if (lockRem > 0) { showMessage("محاولات خاطئة متكررة — انتظر $lockRem ثانية"); return false }
-        val isMain = com.example.util.PinSecurityHelper.verifyPinHash(pin, s.appPinHash)
-        val isDecoy = !isMain && s.decoyPinHash.isNotBlank() && com.example.util.PinSecurityHelper.verifyPinHash(pin, s.decoyPinHash)
-        if (isMain || isDecoy) {
-            com.example.util.PinSecurityHelper.resetGuard(app)
-            if (isMain && com.example.util.PinSecurityHelper.needsUpgrade(s.appPinHash)) updateSettings { it.copy(appPinHash = com.example.util.PinSecurityHelper.hashPin(pin)) }
-            if (isDecoy && com.example.util.PinSecurityHelper.needsUpgrade(s.decoyPinHash)) updateSettings { it.copy(decoyPinHash = com.example.util.PinSecurityHelper.hashPin(pin)) }
-            _isLocked.value = false; _isRecentsUnlocked.value = true; _isDecoyMode.value = isDecoy
-            return true
-        }
-        val nextLock = com.example.util.PinSecurityHelper.recordFailure(app)
-        if (nextLock > 0) showMessage("محاولات خاطئة متكررة — انتظر $nextLock ثانية")
-        return false
-    }
-    fun lockNow() {
-        val s = settings.value
-        if (s.pinEnabled && s.appPinHash.isNotBlank()) { _isRecentsUnlocked.value = false; _isDecoyMode.value = false; if (!s.lockRecentsOnly) _isLocked.value = true }
-    }
-    fun setAppPin(pin: String, decoyPin: String = "") {
-        if (pin.length in 1..3 || decoyPin.length in 1..3) { showMessage("رمز الحماية يجب أن يتكون من 4 أرقام على الأقل"); return }
-        val existingDecoy = settings.value.decoyPinHash
-        if (pin.length >= 4 && ((decoyPin.length >= 4 && pin == decoyPin) || (decoyPin.isBlank() && com.example.util.PinSecurityHelper.verifyPinHash(pin, existingDecoy)))) {
-            showMessage("الرمز الوهمي يجب أن يختلف عن الرمز الحقيقي"); return
-        }
-        val enabled = pin.length >= 4
-        if (!enabled) { _isDecoyMode.value = false; com.example.util.PinSecurityHelper.resetGuard(app) }
-        updateSettings {
-            it.copy(
-                pinEnabled = enabled,
-                appPinHash = if (enabled) com.example.util.PinSecurityHelper.hashPin(pin) else "",
-                decoyPinHash = when { !enabled -> ""; decoyPin.length >= 4 -> com.example.util.PinSecurityHelper.hashPin(decoyPin); else -> it.decoyPinHash },
-            )
-        }
-        showMessage(if (enabled) "تم تفعيل رمز الحماية" else "تم إلغاء قفل التطبيق")
-    }
+    fun pinLockoutRemainingSec(): Int = pinSecurityHelper.remainingLockoutSec()
+    fun verifyPin(pin: String): Boolean = pinSecurityHelper.verifyPin(pin)
+    fun lockNow() = pinSecurityHelper.lockNow()
+    fun setAppPin(pin: String, decoyPin: String = "") = pinSecurityHelper.setAppPin(pin, decoyPin)
 
     // Delegated merge / backup / export / reset
     fun mergeDuplicateGroup(group: List<ContactEntry>) = backupHelper.mergeDuplicateGroup(group, localContacts.value)

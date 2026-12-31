@@ -221,13 +221,21 @@ class AlHatefInCallService : InCallService() {
                             }
                         }
                     }
-                    if (CallerAnnouncementHelper.shouldAnnounceNow(this@AlHatefInCallService, settings)) {
+                    if (CallerAnnouncementHelper.shouldAnnounceNow(
+                            context = this@AlHatefInCallService,
+                            settings = settings,
+                            callerNumber = rawNumber,
+                            isEmergencyAllowed = callerMeta?.isEmergencyAllowed == true,
+                        )
+                    ) {
                         val isSavedContact = resolved.name.isNotBlank()
                         val phrase = CallerAnnouncementHelper.buildAnnouncementPhrase(
                             settings = settings,
                             callerName = callerName,
                             simSlot = incomingSimSlot,
                             isSavedContact = isSavedContact,
+                            callerNumber = rawNumber,
+                            contactTag = callerMeta?.customTag.orEmpty(),
                         )
                         if (!phrase.isNullOrBlank()) {
                             val delayMs = settings.announceDelaySec.coerceIn(0, 5) * 1000L

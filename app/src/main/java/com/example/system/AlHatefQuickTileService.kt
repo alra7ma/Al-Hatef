@@ -1,42 +1,72 @@
 package com.example.system
 
-import android.annotation.SuppressLint
-import android.app.PendingIntent
-import android.content.Intent
 import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
-import com.example.MainActivity
+import com.example.AlHatefApp
+import com.example.R
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class AlHatefQuickTileService : TileService() {
 
+    private var tileScope: CoroutineScope? = null
+
     override fun onStartListening() {
         super.onStartListening()
-        qsTile?.apply {
-            state = Tile.STATE_ACTIVE
-            label = "الهاتف"
-            updateTile()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO).also { tileScope = it }
+        scope.launch {
+            val app = application as? AlHatefApp ?: return@launch
+            val enabled = runCatching { app.preferences.current().announceCallerEnabled }.getOrNull() ?: return@launch
+            withContext(Dispatchers.Main) { applyTileState(enabled) }
         }
     }
 
     override fun onClick() {
         super.onClick()
-        val intent = Intent(this, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
-            putExtra(AlHatefWidgetProvider.EXTRA_START_TARGET, "KEYPAD")
+        val scope = tileScope ?: CoroutineScope(SupervisorJob() + Dispatchers.IO).also { tileScope = it }
+        scope.launch {
+            val app = application as? AlHatefApp ?: return@launch
+            var nextEnabled: Boolean? = null
+            val ok = runCatching {
+                app.preferences.update { cur ->
+                    val next = !cur.announceCallerEnabled
+                    nextEnabled = next
+                    cur.copy(announceCallerEnabled = next)
+                }
+            }.isSuccess
+            val updated = nextEnabled
+            if (ok && updated != null) {
+                withContext(Dispatchers.Main) { applyTileState(updated) }
+            }
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            val pi = PendingIntent.getActivity(
-                this,
-                201,
-                intent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    }
+
+    override fun onStopListening() {
+        tileScope?.cancel()
+        tileScope = null
+        super.onStopListening()
+    }
+
+    override fun onDestroy() {
+        tileScope?.cancel()
+        tileScope = null
+        super.onDestroy()
+    }
+
+    private fun applyTileState(enabled: Boolean) {
+        val tile = qsTile ?: return
+        tile.state = if (enabled) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
+        tile.label = getString(R.string.quick_tile_announce_label)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            tile.subtitle = getString(
+                if (enabled) R.string.quick_tile_announce_on else R.string.quick_tile_announce_off,
             )
-            startActivityAndCollapse(pi)
-        } else {
-            @Suppress("DEPRECATION")
-            @SuppressLint("StartActivityAndCollapseDeprecated")
-            startActivityAndCollapse(intent)
         }
+        tile.updateTile()
     }
 }

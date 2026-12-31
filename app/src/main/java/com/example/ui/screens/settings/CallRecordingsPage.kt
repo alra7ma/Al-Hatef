@@ -80,22 +80,42 @@ internal fun CallRecordingsPage(
     val isRecording by SpeakerCallRecorder.isRecording.collectAsStateWithLifecycle()
     val startedAt by SpeakerCallRecorder.recordingStartedAtMs.collectAsStateWithLifecycle()
     val playingId by SpeakerCallRecorder.playingId.collectAsStateWithLifecycle()
+    val playbackDurationMs by SpeakerCallRecorder.playbackDurationMs.collectAsStateWithLifecycle()
+    val playbackSpeed by SpeakerCallRecorder.playbackSpeed.collectAsStateWithLifecycle()
     val activeSource by SpeakerCallRecorder.activeSourceLabel.collectAsStateWithLifecycle()
     val lastError by SpeakerCallRecorder.lastError.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     var hasMicPerm by remember { mutableStateOf(SpeakerCallRecorder.hasRecordPermission(context)) }
     var recordings by remember { mutableStateOf<List<CallRecordingItem>>(emptyList()) }
     var elapsedSec by remember { mutableLongStateOf(0L) }
+    var searchQuery by remember { mutableStateOf("") }
+    var dateFilter by remember { mutableStateOf("ALL") }
+    var playbackPosMs by remember { mutableLongStateOf(0L) }
 
     fun refreshList() {
         scope.launch {
             recordings = withContext(Dispatchers.IO) {
+                SpeakerCallRecorder.pruneOldRecordings(context, settings.recordingsFolderUri, settings.recordingsRetentionDays)
                 SpeakerCallRecorder.listRecordings(context, settings.recordingsFolderUri)
             }
         }
     }
 
-    LaunchedEffect(settings.recordingsFolderUri) { refreshList() }
+    val filteredRecordings = remember(recordings, searchQuery, dateFilter) {
+        SpeakerCallRecorder.filterRecordings(recordings, searchQuery, dateFilter)
+    }
+
+    LaunchedEffect(settings.recordingsFolderUri, settings.recordingsRetentionDays) { refreshList() }
+    LaunchedEffect(playingId) {
+        if (playingId == null) {
+            playbackPosMs = 0L
+        } else {
+            while (playingId != null) {
+                playbackPosMs = SpeakerCallRecorder.currentPlaybackPositionMs().toLong()
+                delay(250L)
+            }
+        }
+    }
     LaunchedEffect(isRecording, startedAt) {
         while (isRecording && startedAt > 0L) {
             elapsedSec = ((System.currentTimeMillis() - startedAt) / 1000L).coerceAtLeast(0L)
@@ -368,24 +388,42 @@ internal fun CallRecordingsPage(
                     icon = Icons.AutoMirrored.Filled.VolumeUp,
                     iconColor = SettingsBadgeColors.Teal,
                     checked = settings.autoSpeakerOnRecord,
-                    showDividerAfter = false,
+                    showDividerAfter = true,
                 ) { v -> onUpdateSettings { it.copy(autoSpeakerOnRecord = v) } }
+                CallRecordingsRetentionRow(
+                    retentionDays = settings.recordingsRetentionDays,
+                    onSelect = { days ->
+                        onUpdateSettings { it.copy(recordingsRetentionDays = days) }
+                        if (days > 0) onShowMessage("سيتم حذف التسجيلات الأقدم من $days يوماً تلقائياً")
+                    },
+                )
             }
         }
         item {
             Text(
-                text = "التسجيلات المحفوظة (${recordings.size})",
+                text = "التسجيلات المحفوظة (${filteredRecordings.size}/${recordings.size})",
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
             )
         }
-        if (recordings.isEmpty()) {
+        if (recordings.isNotEmpty()) {
+            item {
+                CallRecordingsSearchAndFilter(
+                    query = searchQuery,
+                    onQueryChange = { searchQuery = it },
+                    dateFilter = dateFilter,
+                    onDateFilterChange = { dateFilter = it },
+                )
+            }
+        }
+        if (filteredRecordings.isEmpty()) {
             item {
                 SettingsGroupedCard {
                     Text(
-                        text = "لا توجد تسجيلات بعد. اضغط «بدء تسجيل الآن» أو سجّل مباشرة من شاشة المكالمة.",
+                        text = if (recordings.isEmpty()) "لا توجد تسجيلات بعد. اضغط «بدء تسجيل الآن» أو سجّل مباشرة من شاشة المكالمة."
+                        else "لا توجد تسجيلات مطابقة للبحث أو الفلتر المحدد.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(18.dp),
@@ -395,53 +433,57 @@ internal fun CallRecordingsPage(
         } else {
             item {
                 SettingsGroupedCard {
-                    recordings.forEachIndexed { idx, rec ->
+                    filteredRecordings.forEachIndexed { idx, rec ->
                         val isPlaying = playingId == rec.id
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(start = 2.dp, end = 0.dp, top = 8.dp, bottom = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            IconButton(onClick = {
-                                if (!SpeakerCallRecorder.togglePlayback(context, rec)) {
-                                    onShowMessage("تعذر تشغيل هذا التسجيل")
-                                }
-                            }) {
-                                Icon(
-                                    if (isPlaying) Icons.Default.Stop else Icons.Default.PlayArrow,
-                                    contentDescription = if (isPlaying) "إيقاف" else "تشغيل",
-                                    tint = if (isPlaying) SettingsBadgeColors.Red else SettingsBadgeColors.Indigo,
-                                )
-                            }
-                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(rec.displayName, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(
-                                    "${ArabicPhoneUtils.formatDateTime(rec.timestampMs)} • ${ArabicPhoneUtils.formatDuration(rec.durationSec)} • ${rec.sizeKb} KB • ${if (rec.isExternalFolder) "مجلد مختار" else "داخلي"}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
+                        Column(modifier = Modifier.fillMaxWidth()) {
                             Row(
+                                modifier = Modifier.fillMaxWidth().padding(start = 2.dp, end = 0.dp, top = 8.dp, bottom = if (isPlaying) 2.dp else 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy((-14).dp),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
                                 IconButton(onClick = {
-                                    if (!SpeakerCallRecorder.shareRecording(context, rec)) {
-                                        onShowMessage("تعذر مشاركة التسجيل")
+                                    if (!SpeakerCallRecorder.togglePlayback(context, rec)) {
+                                        onShowMessage("تعذر تشغيل هذا التسجيل")
                                     }
                                 }) {
-                                    Icon(Icons.Default.Share, contentDescription = "مشاركة التسجيل", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+                                    Icon(
+                                        if (isPlaying) Icons.Default.Stop else Icons.Default.PlayArrow,
+                                        contentDescription = if (isPlaying) "إيقاف" else "تشغيل",
+                                        tint = if (isPlaying) SettingsBadgeColors.Red else SettingsBadgeColors.Indigo,
+                                    )
                                 }
-                                IconButton(onClick = {
-                                    SpeakerCallRecorder.deleteRecording(context, rec)
-                                    refreshList()
-                                    onShowMessage("تم حذف التسجيل")
-                                }) {
-                                    Icon(Icons.Default.Delete, contentDescription = "حذف التسجيل", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(rec.displayName, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(
+                                        "${ArabicPhoneUtils.formatDateTime(rec.timestampMs)} • ${ArabicPhoneUtils.formatDuration(rec.durationSec)} • ${rec.sizeKb} KB • ${if (rec.isExternalFolder) "مجلد مختار" else "داخلي"}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy((-14).dp)) {
+                                    IconButton(onClick = {
+                                        if (!SpeakerCallRecorder.shareRecording(context, rec)) onShowMessage("تعذر مشاركة التسجيل")
+                                    }) {
+                                        Icon(Icons.Default.Share, contentDescription = "مشاركة التسجيل", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+                                    }
+                                    IconButton(onClick = {
+                                        SpeakerCallRecorder.deleteRecording(context, rec); refreshList(); onShowMessage("تم حذف التسجيل")
+                                    }) {
+                                        Icon(Icons.Default.Delete, contentDescription = "حذف التسجيل", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+                                    }
                                 }
                             }
+                            if (isPlaying) {
+                                RecordingInlinePlayerBar(
+                                    positionMs = playbackPosMs.toInt(),
+                                    durationMs = if (playbackDurationMs > 0) playbackDurationMs else (rec.durationSec * 1000L).toInt(),
+                                    speed = playbackSpeed,
+                                    onSeek = { ms -> SpeakerCallRecorder.seekTo(ms); playbackPosMs = ms.toLong() },
+                                    onSpeedChange = { sp -> SpeakerCallRecorder.setPlaybackSpeed(sp) },
+                                )
+                            }
                         }
-                        if (idx < recordings.lastIndex) SettingsRowDivider()
+                        if (idx < filteredRecordings.lastIndex) SettingsRowDivider()
                     }
                 }
             }

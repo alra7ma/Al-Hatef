@@ -4,6 +4,7 @@ import android.content.Context
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import com.example.data.model.AppSettings
+import com.example.util.ArabicPhoneUtils
 
 data class AnnouncePrefixOption(val labelAr: String, val value: String)
 
@@ -17,6 +18,15 @@ object CallerAnnouncementHelper {
 
     val delayOptionsSec: List<Int> = listOf(0, 1, 2, 3, 5)
     val repeatIntervalOptionsSec: List<Int> = listOf(2, 3, 4, 5)
+
+    fun parseNumberList(csv: String): List<String> = CallRecordingPolicy.parseNumberList(csv)
+    fun addNumber(csv: String, raw: String): String = CallRecordingPolicy.addNumber(csv, raw)
+    fun removeNumber(csv: String, target: String): String = CallRecordingPolicy.removeNumber(csv, target)
+
+    fun isInList(csv: String, callerNumber: String): Boolean {
+        if (callerNumber.isBlank() || csv.isBlank()) return false
+        return parseNumberList(csv).any { ArabicPhoneUtils.numbersMatch(it, callerNumber) }
+    }
 
     fun isHeadsetConnected(context: Context): Boolean = runCatching {
         val am = context.getSystemService(AudioManager::class.java) ?: return false
@@ -34,16 +44,25 @@ object CallerAnnouncementHelper {
         }
     }.getOrDefault(false)
 
-    fun shouldAnnounceNow(context: Context, settings: AppSettings): Boolean {
+    fun shouldAnnounceNow(
+        context: Context,
+        settings: AppSettings,
+        callerNumber: String = "",
+        isEmergencyAllowed: Boolean = false,
+    ): Boolean {
         if (!settings.announceCallerEnabled) return false
-        if (settings.announceRespectSilent) {
-            val ringer = runCatching {
-                context.getSystemService(AudioManager::class.java)?.ringerMode
-            }.getOrNull()
-            if (ringer != null && ringer != AudioManager.RINGER_MODE_NORMAL) return false
-        }
-        if (settings.announceHeadsetOnly && !isHeadsetConnected(context)) {
-            return false
+        if (isInList(settings.announceNeverListCsv, callerNumber)) return false
+        val isVip = isEmergencyAllowed || isInList(settings.announceAlwaysVipListCsv, callerNumber)
+        if (!isVip) {
+            if (settings.announceRespectSilent) {
+                val ringer = runCatching {
+                    context.getSystemService(AudioManager::class.java)?.ringerMode
+                }.getOrNull()
+                if (ringer != null && ringer != AudioManager.RINGER_MODE_NORMAL) return false
+            }
+            if (settings.announceHeadsetOnly && !isHeadsetConnected(context)) {
+                return false
+            }
         }
         return true
     }
@@ -53,8 +72,12 @@ object CallerAnnouncementHelper {
         callerName: String,
         simSlot: Int,
         isSavedContact: Boolean,
+        callerNumber: String = "",
+        contactTag: String = "",
     ): String? {
-        if (!settings.announceUnknownCallers && !isSavedContact) return null
+        if (isInList(settings.announceNeverListCsv, callerNumber)) return null
+        val isVip = isInList(settings.announceAlwaysVipListCsv, callerNumber)
+        if (!settings.announceUnknownCallers && !isSavedContact && !isVip) return null
         val simSuffix = if (settings.announceSpeakSimName && simSlot in 1..2) {
             val label = if (simSlot == 1) {
                 settings.sim1Label.ifBlank { "الشريحة 1" }
@@ -70,6 +93,10 @@ object CallerAnnouncementHelper {
         }
         val cleanName = callerName.trim()
         if (cleanName.isBlank()) return "مكالمة واردة$simSuffix"
+        val cleanTag = contactTag.split(",", "،").firstOrNull()?.trim().orEmpty()
+        if (settings.announceSpeakTagOrOrg && cleanTag.isNotBlank()) {
+            return "مكالمة $cleanTag من $cleanName$simSuffix"
+        }
         val prefix = settings.announcePrefix.trim()
         return if (prefix.isEmpty()) {
             "$cleanName$simSuffix"
@@ -85,6 +112,7 @@ object CallerAnnouncementHelper {
             callerName = sampleName,
             simSlot = 1,
             isSavedContact = true,
+            contactTag = if (settings.announceSpeakTagOrOrg) "عمل" else "",
         ) ?: "مكالمة واردة من $sampleName"
     }
 

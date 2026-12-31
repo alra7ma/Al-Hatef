@@ -265,6 +265,9 @@ data class AppSettings(
     val announceRespectSilent: Boolean = true,
     val announceHeadsetOnly: Boolean = false,
     val announceSpeakSimName: Boolean = false,
+    val announceSpeakTagOrOrg: Boolean = false,
+    val announceNeverListCsv: String = "",
+    val announceAlwaysVipListCsv: String = "",
     val flipToSilence: Boolean = true,
     val autoSpeakerOnMove: Boolean = false,
     val confirmBeforeCall: Boolean = false,
@@ -395,6 +398,7 @@ data class AppSettings(
     val recentsTapAction: String = "DETAILS",
     // Configurable storage folders & call recording / auto-backup settings
     val recordingsFolderUri: String = "",
+    val recordingsRetentionDays: Int = 0, // 0=keep forever, 7, 30, 90
     val backupsFolderUri: String = "",
     val callRecordingSource: String = "AUTO", // AUTO, VOICE_CALL, VOICE_COMMUNICATION, VOICE_RECOGNITION, MIC
     val autoSpeakerOnRecord: Boolean = true,

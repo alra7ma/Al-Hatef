@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Label
 import androidx.compose.material.icons.filled.Headset
 import androidx.compose.material.icons.filled.NotificationsOff
 import androidx.compose.material.icons.filled.PersonOff
@@ -52,10 +53,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.R
 import com.example.call.CallerAnnouncementHelper
 import com.example.data.model.AppSettings
+import com.example.data.model.ContactEntry
 import com.example.ui.components.AppCardShape
 import com.example.ui.components.AppIconBadgeShape
 import com.example.ui.components.appCardBorder
@@ -64,6 +68,7 @@ import com.example.ui.screens.ToolsSubScreenScaffold
 import com.example.ui.theme.CallBlockedAmber
 import com.example.ui.theme.CallIncomingGreen
 import com.example.ui.theme.CallOutgoingBlue
+import com.example.ui.theme.FavoriteGold
 import com.example.ui.theme.SimTwoColor
 import kotlin.math.roundToInt
 
@@ -71,6 +76,7 @@ import kotlin.math.roundToInt
 @Composable
 fun CallerAnnouncementScreen(
     settings: AppSettings,
+    allContacts: List<ContactEntry> = emptyList(),
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
     onTestSpeak: (phrase: String, speechRate: Float, pitch: Float) -> Unit,
     onStopSpeak: () -> Unit,
@@ -83,6 +89,7 @@ fun CallerAnnouncementScreen(
     val previewPhrase = remember(
         settings.announcePrefix,
         settings.announceSpeakSimName,
+        settings.announceSpeakTagOrOrg,
         settings.sim1Label,
         settings.hideCallerOnLockscreen,
     ) {
@@ -98,7 +105,7 @@ fun CallerAnnouncementScreen(
         "$tenths× • ${CallerAnnouncementHelper.pitchLabel(settings.announcePitch)}"
     }
 
-    ToolsSubScreenScaffold(title = "نطق اسم المتصل", onBack = onBack) {
+    ToolsSubScreenScaffold(title = stringResource(R.string.announce_screen_title), onBack = onBack) {
         LazyColumn(
             verticalArrangement = Arrangement.spacedBy(12.dp),
             contentPadding = PaddingValues(bottom = 28.dp),
@@ -136,7 +143,7 @@ fun CallerAnnouncementScreen(
                         }
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
-                                "تفعيل نطق اسم المتصل",
+                                stringResource(R.string.announce_master_title),
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold,
                             )
@@ -266,6 +273,14 @@ fun CallerAnnouncementScreen(
                                 subtitle = "مثال: على ${settings.sim1Label.ifBlank { "الشريحة 1" }}",
                                 checked = settings.announceSpeakSimName,
                             ) { v -> onUpdateSettings { it.copy(announceSpeakSimName = v) } }
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+                            AnnounceSwitchRow(
+                                icon = Icons.AutoMirrored.Filled.Label,
+                                tint = FavoriteGold,
+                                title = stringResource(R.string.announce_speak_tag_title),
+                                subtitle = stringResource(R.string.announce_speak_tag_subtitle),
+                                checked = settings.announceSpeakTagOrOrg,
+                            ) { v -> onUpdateSettings { it.copy(announceSpeakTagOrOrg = v) } }
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
                             Text(
                                 "عدد مرات النطق",
@@ -401,6 +416,12 @@ fun CallerAnnouncementScreen(
                                 checked = settings.announceHeadsetOnly,
                             ) { v -> onUpdateSettings { it.copy(announceHeadsetOnly = v) } }
                         }
+
+                        CallerAnnouncementExceptionsCard(
+                            settings = settings,
+                            allContacts = allContacts,
+                            onUpdateSettings = onUpdateSettings,
+                        )
                     }
                 }
             }
