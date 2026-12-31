@@ -295,29 +295,40 @@ fun AnalyticsScreen(
 
             // Donut Chart (Distribution)
             item {
-                Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(18.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(18.dp),
-                    ) {
-                        val total = stats.totalCalls.coerceAtLeast(1).toFloat()
-                        Canvas(modifier = Modifier.size(110.dp)) {
-                            val stroke = Stroke(width = 18.dp.toPx(), cap = StrokeCap.Butt)
-                            val incSweep = (stats.incomingCalls / total) * 360f
-                            val outSweep = (stats.outgoingCalls / total) * 360f
-                            val misSweep = (stats.missedCalls / total) * 360f
-                            val blkSweep = (stats.blockedCalls / total) * 360f
-                            drawArc(CallIncomingGreen, -90f, incSweep, false, style = stroke)
-                            drawArc(CallOutgoingBlue, -90f + incSweep, outSweep, false, style = stroke)
-                            drawArc(CallMissedRed, -90f + incSweep + outSweep, misSweep, false, style = stroke)
-                            drawArc(CallBlockedAmber, -90f + incSweep + outSweep + misSweep, blkSweep, false, style = stroke)
-                        }
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            LegendRow("واردة", stats.incomingCalls, CallIncomingGreen)
-                            LegendRow("صادرة", stats.outgoingCalls, CallOutgoingBlue)
-                            LegendRow("فائتة", stats.missedCalls, CallMissedRed)
-                            LegendRow("محظورة / مرفوضة", stats.blockedCalls, CallBlockedAmber)
+                if (stats.totalCalls == 0) {
+                    Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+                        Text(
+                            "لا توجد بيانات مكالمات كافية لعرض الرسوم البيانية بعد. ستظهر الإحصائيات تلقائياً مع وجود سجل مكالمات.",
+                            modifier = Modifier.padding(18.dp),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                } else {
+                    Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(18.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(18.dp),
+                        ) {
+                            val total = stats.totalCalls.coerceAtLeast(1).toFloat()
+                            Canvas(modifier = Modifier.size(110.dp)) {
+                                val stroke = Stroke(width = 18.dp.toPx(), cap = StrokeCap.Butt)
+                                val incSweep = (stats.incomingCalls / total) * 360f
+                                val outSweep = (stats.outgoingCalls / total) * 360f
+                                val misSweep = (stats.missedCalls / total) * 360f
+                                val blkSweep = (stats.blockedCalls / total) * 360f
+                                drawArc(CallIncomingGreen, -90f, incSweep, false, style = stroke)
+                                drawArc(CallOutgoingBlue, -90f + incSweep, outSweep, false, style = stroke)
+                                drawArc(CallMissedRed, -90f + incSweep + outSweep, misSweep, false, style = stroke)
+                                drawArc(CallBlockedAmber, -90f + incSweep + outSweep + misSweep, blkSweep, false, style = stroke)
+                            }
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                LegendRow("واردة", stats.incomingCalls, CallIncomingGreen)
+                                LegendRow("صادرة", stats.outgoingCalls, CallOutgoingBlue)
+                                LegendRow("فائتة", stats.missedCalls, CallMissedRed)
+                                LegendRow("محظورة / مرفوضة", stats.blockedCalls, CallBlockedAmber)
+                            }
                         }
                     }
                 }
@@ -392,22 +403,34 @@ fun AnalyticsScreen(
 
             // SIM Quota Trackers
             item {
+                val sim1Pct = ((sim1Min * 100f) / settings.sim1QuotaMin.coerceAtLeast(1)).toInt()
+                val sim2Pct = ((sim2Min * 100f) / settings.sim2QuotaMin.coerceAtLeast(1)).toInt()
+                val sim1Tint = when {
+                    sim1Pct >= 100 -> CallMissedRed
+                    sim1Pct >= 80 -> CallBlockedAmber
+                    else -> SimOneColor
+                }
+                val sim2Tint = when {
+                    sim2Pct >= 100 -> CallMissedRed
+                    sim2Pct >= 80 -> CallBlockedAmber
+                    else -> SimTwoColor
+                }
                 Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text("تتبع باقات الدقائق (تجديد يوم ${settings.simRenewDay})", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 Text(settings.sim1Label, style = MaterialTheme.typography.bodyMedium)
-                                Text("$sim1Min / ${settings.sim1QuotaMin} د", style = MaterialTheme.typography.labelMedium)
+                                Text("$sim1Min / ${settings.sim1QuotaMin} د ($sim1Pct%)", style = MaterialTheme.typography.labelMedium, color = sim1Tint)
                             }
-                            LinearProgressIndicator(progress = { sim1Progress }, color = SimOneColor, modifier = Modifier.fillMaxWidth().height(8.dp))
+                            LinearProgressIndicator(progress = { sim1Progress }, color = sim1Tint, modifier = Modifier.fillMaxWidth().height(8.dp))
                         }
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 Text(settings.sim2Label, style = MaterialTheme.typography.bodyMedium)
-                                Text("$sim2Min / ${settings.sim2QuotaMin} د", style = MaterialTheme.typography.labelMedium)
+                                Text("$sim2Min / ${settings.sim2QuotaMin} د ($sim2Pct%)", style = MaterialTheme.typography.labelMedium, color = sim2Tint)
                             }
-                            LinearProgressIndicator(progress = { sim2Progress }, color = SimTwoColor, modifier = Modifier.fillMaxWidth().height(8.dp))
+                            LinearProgressIndicator(progress = { sim2Progress }, color = sim2Tint, modifier = Modifier.fillMaxWidth().height(8.dp))
                         }
                     }
                 }
@@ -418,9 +441,15 @@ fun AnalyticsScreen(
                 item { SectionHeaderRow("الأكثر تواصلاً") }
                 items(stats.topContacts) { (label, pair) ->
                     Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
-                        Row(modifier = Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(label, style = MaterialTheme.typography.titleSmall)
-                            Text("${pair.first} مكالمة • ${ArabicPhoneUtils.formatDuration(pair.second)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Row(modifier = Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                label,
+                                style = MaterialTheme.typography.titleSmall,
+                                maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text("${pair.first} مكالمة • ${ArabicPhoneUtils.formatDuration(pair.second)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                         }
                     }
                 }

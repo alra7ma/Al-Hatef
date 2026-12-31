@@ -152,9 +152,9 @@ internal fun KeypadMatchRow(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            modifier = Modifier.fillMaxWidth().padding(start = 10.dp, end = 0.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             ContactAvatar(
                 contact.displayName,
@@ -203,16 +203,21 @@ internal fun KeypadMatchRow(
                     )
                 }
             }
-            IconButton(onClick = onWhatsApp) {
-                WhatsAppBrandIcon(size = 22.dp)
-            }
-            IconButton(onClick = onCall) {
-                Icon(
-                    Icons.Default.Call,
-                    contentDescription = "اتصال",
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(22.dp),
-                )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy((-14).dp),
+            ) {
+                IconButton(onClick = onWhatsApp) {
+                    WhatsAppBrandIcon(size = 21.dp)
+                }
+                IconButton(onClick = onCall) {
+                    Icon(
+                        Icons.Default.Call,
+                        contentDescription = "اتصال",
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(21.dp),
+                    )
+                }
             }
         }
     }

@@ -10,13 +10,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.AccessAlarm
 import androidx.compose.material.icons.outlined.Nightlight
@@ -27,11 +28,13 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -41,6 +44,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.local.CampaignItemEntity
 import com.example.data.local.ReminderEntity
@@ -51,6 +55,7 @@ import com.example.ui.components.CallReminderDialog
 import com.example.ui.components.LtrPhoneText
 import com.example.ui.components.SectionHeaderRow
 import com.example.ui.screens.ToolsSubScreenScaffold
+import com.example.ui.theme.CallBlockedAmber
 import com.example.ui.theme.CallIncomingGreen
 import com.example.ui.theme.CallMissedRed
 import com.example.util.ArabicPhoneUtils
@@ -74,15 +79,20 @@ fun CrmAndQueueScreen(
     var mode by remember { mutableIntStateOf(0) } // 0 = reminders, 1 = queue, 2 = pipeline
     var rName by remember { mutableStateOf("") }
     var rPhone by remember { mutableStateOf("") }
-    var rTitle by remember { mutableStateOf("") }
+    var crmQuery by remember { mutableStateOf("") }
     var showReminderPicker by remember { mutableStateOf(false) }
+    var showContactPicker by remember { mutableStateOf(false) }
+    var confirmClearCompleted by remember { mutableStateOf(false) }
 
-    ToolsSubScreenScaffold(title = "العملاء والتذكيرات والحملات", onBack = onBack) {
+    val pendingRemCount = remember(reminders) { reminders.count { !it.isDone } }
+    val completedQueueItems = remember(campaignItems) { campaignItems.filter { it.status == "DONE" || it.status == "ANSWERED" } }
+
+    ToolsSubScreenScaffold(title = "العملاء والتذكيرات", onBack = onBack) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(selected = mode == 0, onClick = { mode = 0 }, label = { Text("التذكيرات (${reminders.count { !it.isDone }})") })
-                FilterChip(selected = mode == 1, onClick = { mode = 1 }, label = { Text("قائمة الاتصال (${campaignItems.size})") })
-                FilterChip(selected = mode == 2, onClick = { mode = 2 }, label = { Text("العملاء CRM") })
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                item { FilterChip(selected = mode == 0, onClick = { mode = 0 }, label = { Text("التذكيرات ($pendingRemCount)") }) }
+                item { FilterChip(selected = mode == 1, onClick = { mode = 1 }, label = { Text("قائمة الاتصال (${campaignItems.size})") }) }
+                item { FilterChip(selected = mode == 2, onClick = { mode = 2 }, label = { Text("العملاء CRM") }) }
             }
 
             if (mode == 0) {
@@ -96,10 +106,7 @@ fun CrmAndQueueScreen(
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
-                                Button(
-                                    onClick = { showReminderPicker = true },
-                                    modifier = Modifier.fillMaxWidth(),
-                                ) {
+                                Button(onClick = { showReminderPicker = true }, modifier = Modifier.fillMaxWidth()) {
                                     Icon(Icons.Outlined.AccessAlarm, contentDescription = null, modifier = Modifier.size(18.dp))
                                     Spacer(Modifier.width(6.dp))
                                     Text("جدولة تذكير بتاريخ ووقت مخصص")
@@ -107,26 +114,44 @@ fun CrmAndQueueScreen(
                             }
                         }
                     }
-                    items(reminders, key = { it.id }) { rem ->
-                        Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
-                            Row(modifier = Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Checkbox(checked = rem.isDone, onCheckedChange = { onToggleReminder(rem) })
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(rem.contactName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                                    Text(rem.title, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    LtrPhoneText(rem.phoneNumber, style = MaterialTheme.typography.labelSmall)
-                                    Text(
-                                        ArabicPhoneUtils.formatDateTime(rem.dueAt),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = if (rem.isDone) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
-                                        fontWeight = FontWeight.Medium,
-                                    )
-                                }
-                                IconButton(onClick = { onCall(rem.phoneNumber) }) {
-                                    Icon(Icons.Default.Call, contentDescription = "اتصال", tint = CallIncomingGreen)
-                                }
-                                IconButton(onClick = { onDeleteReminder(rem.id) }) {
-                                    Icon(Icons.Default.Delete, contentDescription = "حذف")
+                    if (reminders.isEmpty()) {
+                        item {
+                            Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+                                Text(
+                                    "لا توجد تذكيرات معاودة اتصال حالياً. استخدم الزر بالأعلى لإضافة أول تذكير.",
+                                    modifier = Modifier.padding(18.dp),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    } else {
+                        items(reminders, key = { it.id }) { rem ->
+                            Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(start = 4.dp, end = 0.dp, top = 8.dp, bottom = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Checkbox(checked = rem.isDone, onCheckedChange = { onToggleReminder(rem) })
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(rem.contactName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(rem.title, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        LtrPhoneText(rem.phoneNumber, style = MaterialTheme.typography.labelSmall)
+                                        Text(
+                                            ArabicPhoneUtils.formatDateTime(rem.dueAt),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = if (rem.isDone) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
+                                            fontWeight = FontWeight.Medium,
+                                        )
+                                    }
+                                    Row(horizontalArrangement = Arrangement.spacedBy((-14).dp), verticalAlignment = Alignment.CenterVertically) {
+                                        IconButton(onClick = { onCall(rem.phoneNumber) }) {
+                                            Icon(Icons.Default.Call, contentDescription = "اتصال", tint = CallIncomingGreen, modifier = Modifier.size(20.dp))
+                                        }
+                                        IconButton(onClick = { onDeleteReminder(rem.id) }) {
+                                            Icon(Icons.Default.Delete, contentDescription = "حذف", modifier = Modifier.size(20.dp))
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -135,13 +160,11 @@ fun CrmAndQueueScreen(
                 if (showReminderPicker) {
                     CallReminderDialog(
                         onDismiss = { showReminderPicker = false },
-                        onConfirm = { name, phone, title, dueAt ->
-                            onAddReminder(name, phone, title, dueAt)
-                        },
+                        onConfirm = { name, phone, title, dueAt -> onAddReminder(name, phone, title, dueAt) },
                     )
                 }
             } else if (mode == 1) {
-                val doneCount = campaignItems.count { it.status == "DONE" || it.status == "ANSWERED" }
+                val doneCount = completedQueueItems.size
                 val totalCount = campaignItems.size
                 val nextLead = campaignItems.firstOrNull { it.status == "PENDING" || it.status == "NO_ANSWER" }
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 20.dp)) {
@@ -149,13 +172,15 @@ fun CrmAndQueueScreen(
                         item {
                             Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f))) {
                                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Text("تقدم حملة الاتصال: $doneCount / $totalCount", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                                    androidx.compose.material3.LinearProgressIndicator(
-                                        progress = { doneCount.toFloat() / totalCount.coerceAtLeast(1) },
-                                        modifier = Modifier.fillMaxWidth(),
-                                    )
+                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                        Text("تقدم حملة الاتصال: $doneCount / $totalCount", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                        if (doneCount > 0) {
+                                            TextButton(onClick = { confirmClearCompleted = true }) { Text("مسح المكتملة") }
+                                        }
+                                    }
+                                    LinearProgressIndicator(progress = { doneCount.toFloat() / totalCount.coerceAtLeast(1) }, modifier = Modifier.fillMaxWidth())
                                     if (nextLead != null) {
-                                        Text("العميل التالي: ${nextLead.contactName} — ${ArabicPhoneUtils.formatLtr(nextLead.phoneNumber)}", style = MaterialTheme.typography.bodySmall)
+                                        Text("العميل التالي: ${nextLead.contactName} — ${ArabicPhoneUtils.formatLtr(nextLead.phoneNumber)}", style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         Button(onClick = { onCall(nextLead.phoneNumber) }, modifier = Modifier.fillMaxWidth()) {
                                             Icon(Icons.Default.Call, contentDescription = null, modifier = Modifier.size(18.dp))
                                             Spacer(Modifier.width(6.dp))
@@ -169,43 +194,83 @@ fun CrmAndQueueScreen(
                     item {
                         Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
                             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("أضف رقماً لسلسلة الاتصال (Call Queue)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                    Text("أضف رقماً لقائمة الاتصال", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                    if (contacts.isNotEmpty()) {
+                                        TextButton(onClick = { showContactPicker = true }) {
+                                            Icon(Icons.Default.PersonAdd, contentDescription = null, modifier = Modifier.size(16.dp))
+                                            Spacer(Modifier.width(4.dp))
+                                            Text("من الأسماء")
+                                        }
+                                    }
+                                }
                                 OutlinedTextField(value = rName, onValueChange = { rName = it }, label = { Text("اسم العميل") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                                 OutlinedTextField(value = rPhone, onValueChange = { rPhone = it }, label = { Text("الرقم") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Button(onClick = { if (rPhone.isNotBlank()) { onAddCampaignItem(rName, rPhone); rName = ""; rPhone = "" } }, modifier = Modifier.weight(1f)) {
-                                        Text("إضافة للقائمة")
-                                    }
-                                    OutlinedButton(onClick = onImportCsv, modifier = Modifier.weight(1f)) {
-                                        Text("استيراد CSV")
-                                    }
+                                    Button(
+                                        enabled = rPhone.isNotBlank(),
+                                        onClick = { onAddCampaignItem(rName, rPhone); rName = ""; rPhone = "" },
+                                        modifier = Modifier.weight(1f),
+                                    ) { Text("إضافة للقائمة") }
+                                    OutlinedButton(onClick = onImportCsv, modifier = Modifier.weight(1f)) { Text("استيراد CSV") }
                                 }
                             }
                         }
                     }
-                    items(campaignItems, key = { it.id }) { item ->
-                        Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
-                            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(item.contactName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                                        LtrPhoneText(item.phoneNumber, style = MaterialTheme.typography.bodySmall)
-                                        Text("المحاولات: ${item.attempts} • الحالة: ${item.status}", style = MaterialTheme.typography.labelSmall)
+                    if (campaignItems.isEmpty()) {
+                        item {
+                            Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+                                Text(
+                                    "قائمة الاتصال فارغة حالياً. أضف أرقاماً يدوياً أو اختر من الأسماء أو استورد ملف CSV.",
+                                    modifier = Modifier.padding(18.dp),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    } else {
+                        items(campaignItems, key = { it.id }) { item ->
+                            val statusColor = when (item.status.uppercase()) {
+                                "ANSWERED", "DONE" -> CallIncomingGreen
+                                "NO_ANSWER" -> CallBlockedAmber
+                                else -> MaterialTheme.colorScheme.primary
+                            }
+                            Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+                                Column(modifier = Modifier.padding(start = 12.dp, end = 0.dp, top = 10.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                            Text(item.contactName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            LtrPhoneText(item.phoneNumber, style = MaterialTheme.typography.bodySmall)
+                                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                Surface(shape = RoundedCornerShape(8.dp), color = statusColor.copy(alpha = 0.14f)) {
+                                                    Text(
+                                                        campaignStatusLabelAr(item.status),
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        color = statusColor,
+                                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                                    )
+                                                }
+                                                Text("المحاولات: ${item.attempts}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            }
+                                        }
+                                        Row(horizontalArrangement = Arrangement.spacedBy((-14).dp), verticalAlignment = Alignment.CenterVertically) {
+                                            IconButton(onClick = { onCall(item.phoneNumber) }) {
+                                                Icon(Icons.Default.Call, contentDescription = "اتصال", tint = CallIncomingGreen, modifier = Modifier.size(20.dp))
+                                            }
+                                            IconButton(onClick = { onDeleteCampaignItem(item.id) }) {
+                                                Icon(Icons.Default.Delete, contentDescription = "حذف", modifier = Modifier.size(20.dp))
+                                            }
+                                        }
                                     }
-                                    IconButton(onClick = { onCall(item.phoneNumber) }) {
-                                        Icon(Icons.Default.Call, contentDescription = "اتصال", tint = CallIncomingGreen)
-                                    }
-                                    IconButton(onClick = { onDeleteCampaignItem(item.id) }) {
-                                        Icon(Icons.Default.Delete, contentDescription = "حذف")
-                                    }
-                                }
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    OutlinedButton(onClick = { onUpdateCampaignStatus(item, "ANSWERED") }, modifier = Modifier.weight(1f)) { Text("رد") }
-                                    OutlinedButton(onClick = { onUpdateCampaignStatus(item, "NO_ANSWER") }, modifier = Modifier.weight(1f)) { Text("لم يرد") }
-                                    OutlinedButton(onClick = { onUpdateCampaignStatus(item, "DONE") }, modifier = Modifier.weight(1f)) {
-                                        Icon(Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp))
-                                        Spacer(Modifier.width(2.dp))
-                                        Text("تم")
+                                    Row(modifier = Modifier.padding(end = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        OutlinedButton(onClick = { onUpdateCampaignStatus(item, "ANSWERED") }, contentPadding = PaddingValues(horizontal = 8.dp), modifier = Modifier.weight(1f)) { Text("رد", maxLines = 1) }
+                                        OutlinedButton(onClick = { onUpdateCampaignStatus(item, "NO_ANSWER") }, contentPadding = PaddingValues(horizontal = 8.dp), modifier = Modifier.weight(1f)) { Text("لم يرد", maxLines = 1) }
+                                        OutlinedButton(onClick = { onUpdateCampaignStatus(item, "DONE") }, contentPadding = PaddingValues(horizontal = 8.dp), modifier = Modifier.weight(1f)) {
+                                            Icon(Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp))
+                                            Spacer(Modifier.width(2.dp))
+                                            Text("تم", maxLines = 1)
+                                        }
                                     }
                                 }
                             }
@@ -213,10 +278,31 @@ fun CrmAndQueueScreen(
                     }
                 }
             } else {
-                val crmContacts = remember(contacts) { contacts.filter { it.crmStage != CrmStage.NONE } }
+                val crmContacts = remember(contacts, crmQuery) {
+                    val norm = ArabicPhoneUtils.normalizeArabicText(crmQuery)
+                    contacts.filter {
+                        it.crmStage != CrmStage.NONE && (
+                            norm.isBlank() ||
+                                ArabicPhoneUtils.normalizeArabicText(it.displayName).contains(norm) ||
+                                ArabicPhoneUtils.normalizeArabicText(it.crmStage.labelAr).contains(norm) ||
+                                it.primaryNumber.contains(crmQuery)
+                            )
+                    }
+                }
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 20.dp)) {
-                    item {
-                        SectionHeaderRow("ملخص مراحل العملاء (${crmContacts.size})")
+                    item { SectionHeaderRow("ملخص مراحل العملاء (${crmContacts.size})") }
+                    if (contacts.count { it.crmStage != CrmStage.NONE } > 3) {
+                        item {
+                            OutlinedTextField(
+                                value = crmQuery,
+                                onValueChange = { crmQuery = it },
+                                placeholder = { Text("ابحث بالاسم أو المرحلة...") },
+                                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                                singleLine = true,
+                                shape = RoundedCornerShape(18.dp),
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
                     }
                     if (crmContacts.isEmpty()) {
                         item {
@@ -231,13 +317,19 @@ fun CrmAndQueueScreen(
                     } else {
                         items(crmContacts, key = { it.id }) { c ->
                             Card(onClick = { onOpenContact(c) }, shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
-                                Row(modifier = Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Row(modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 0.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Column(modifier = Modifier.weight(1f)) {
-                                        Text(c.displayName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                                        Text(c.crmStage.labelAr + if (c.dealValue.isNotBlank()) " • ${c.dealValue}" else "", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                                        Text(c.displayName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(
+                                            c.crmStage.labelAr + if (c.dealValue.isNotBlank()) " • ${c.dealValue}" else "",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.primary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
                                     }
                                     IconButton(onClick = { onCall(c.primaryNumber) }) {
-                                        Icon(Icons.Default.Call, contentDescription = "اتصال", tint = CallIncomingGreen)
+                                        Icon(Icons.Default.Call, contentDescription = "اتصال", tint = CallIncomingGreen, modifier = Modifier.size(20.dp))
                                     }
                                 }
                             }
@@ -246,6 +338,28 @@ fun CrmAndQueueScreen(
                 }
             }
         }
+    }
+
+    if (showContactPicker) {
+        CrmContactPickerDialog(
+            contacts = contacts,
+            onPick = { c ->
+                onAddCampaignItem(c.displayName, c.primaryNumber)
+                showContactPicker = false
+            },
+            onDismiss = { showContactPicker = false },
+        )
+    }
+
+    if (confirmClearCompleted) {
+        CrmClearCompletedDialog(
+            count = completedQueueItems.size,
+            onConfirm = {
+                completedQueueItems.forEach { onDeleteCampaignItem(it.id) }
+                confirmClearCompleted = false
+            },
+            onDismiss = { confirmClearCompleted = false },
+        )
     }
 }
 

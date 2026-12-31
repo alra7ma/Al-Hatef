@@ -87,7 +87,7 @@ internal fun buildSettingsSearchIndex(): List<SettingsSearchEntry> = listOf(
     SettingsSearchEntry("الشريحة المفضلة للاتصال والرسائل", "الأدوات والشرائح", "اختيار الشريحة الافتراضية أو السؤال في كل مرة", "شريحة رئيسية مفضلة اتصال رسائل default sim", SettingsRoute.TOOLS_SIMS, Icons.Default.SimCard, SettingsBadgeColors.Blue),
     SettingsSearchEntry("تسميات وألوان وأيقونات الشرائح", "الأدوات والشرائح", "تخصيص اسم ولون وأيقونة الشريحة 1 والشريحة 2 والبريد الصوتي", "اسم شريحة لون أيقونة بريد صوتي voicemail", SettingsRoute.TOOLS_SIMS, Icons.Default.Palette, SettingsBadgeColors.Teal),
     SettingsSearchEntry("إعدادات وإشعارات الرسائل النصية", "الأدوات والشرائح", "اختيار الشريحة لكل رسالة، فقاعات الدردشة، وتعيين التطبيق الافتراضي", "رسائل sms إشعارات دردشة افتراضي notifications", SettingsRoute.TOOLS_SIMS, Icons.Default.Forum, SettingsBadgeColors.Indigo),
-    SettingsSearchEntry("التسجيل عبر مكبر الصوت", "الأدوات والشرائح", "تسجيل المكالمات وتشغيلها وحذفها محلياً", "تسجيل صوت مكبر مكالمات recordings", SettingsRoute.CALL_RECORDINGS, Icons.Default.Mic, SettingsBadgeColors.Red),
+    SettingsSearchEntry("التسجيل ومكان حفظ التسجيلات", "الأدوات والشرائح", "اختيار مجلد الحفظ ومصدر الصوت وتشغيل التسجيلات وحذفها", "تسجيل صوت مكبر مكالمات مجلد حفظ مصدر خط recordings folder source", SettingsRoute.CALL_RECORDINGS, Icons.Default.Mic, SettingsBadgeColors.Red),
     SettingsSearchEntry("مكالمة وهمية", "الأدوات والشرائح", "جدولة مكالمة واردة وهمية في الوقت المناسب", "مكالمة وهمية مزيفة جدولة fake call", SettingsRoute.FAKE_CALL, Icons.Default.FiberManualRecord, SettingsBadgeColors.Orange),
     SettingsSearchEntry("مسح سجل المكالمات", "الأدوات والشرائح", "حذف جميع سجلات المكالمات من الجهاز", "مسح حذف سجل مكالمات clear call log", SettingsRoute.TOOLS_SIMS, Icons.Default.History, SettingsBadgeColors.Red),
 
@@ -107,6 +107,7 @@ internal fun buildSettingsSearchIndex(): List<SettingsSearchEntry> = listOf(
     SettingsSearchEntry("قفل سجل المكالمات فقط", "النظام", "ترك لوحة الأرقام متاحة للطوارئ عند تفعيل رمز القفل", "قفل سجل رمز حماية pin طوارئ خزينة lock recents vault", SettingsRoute.SYSTEM, Icons.Default.Lock, SettingsBadgeColors.Purple),
     SettingsSearchEntry("القفل والخزينة السرية", "النظام", "إعداد رمز الحماية PIN والرمز الوهمي والأسماء المخفية", "خزينة سرية قفل رمز pin vault", SettingsRoute.SYSTEM, Icons.Default.Security, SettingsBadgeColors.Slate),
     SettingsSearchEntry("النسخ الاحتياطي واستعادة البيانات", "النظام", "تصدير واستعادة نسخة شاملة وتصدير جهات الاتصال VCF", "نسخ احتياطي استعادة تصدير vcf json backup restore", SettingsRoute.SYSTEM, Icons.Default.ContentCopy, SettingsBadgeColors.Blue),
+    SettingsSearchEntry("مكان حفظ النسخ الاحتياطية والنسخ التلقائي", "النظام", "تحديد مجلد النسخ وجدولة نسخ يومي أو أسبوعي أو شهري", "مجلد نسخ تلقائي يومي أسبوعي شهري backup folder auto schedule", SettingsRoute.SYSTEM, Icons.Default.Restore, SettingsBadgeColors.Emerald),
     SettingsSearchEntry("اكتشاف الأرقام في الحافظة تلقائياً", "النظام", "فحص الحافظة لإظهار الأرقام المنسوخة بسرعة", "حافظة اكتشاف تلقائي clipboard", SettingsRoute.SYSTEM, Icons.Default.ContentPaste, SettingsBadgeColors.Indigo),
     SettingsSearchEntry("إعادة ضبط الإعدادات", "النظام", "إرجاع جميع الإعدادات إلى الوضع الافتراضي دون حذف الأسماء", "إعادة ضبط افتراضي reset", SettingsRoute.SYSTEM, Icons.Default.Restore, SettingsBadgeColors.Red),
 )

@@ -266,30 +266,39 @@ fun DriverModePanel(
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
                     ) {
                         Row(
-                            modifier = Modifier.fillMaxWidth().padding(18.dp),
+                            modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 10.dp, top = 16.dp, bottom = 16.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
-                            ContactAvatar(c.displayName, c.photoUri, size = 60.dp, isStarred = true)
+                            ContactAvatar(c.displayName, c.photoUri, size = 56.dp, isStarred = true)
                             Text(
                                 c.displayName,
-                                fontSize = 22.sp,
+                                fontSize = 21.sp,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.weight(1f),
+                                maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                             )
-                            Button(
-                                onClick = { onWhatsApp(c.primaryNumber) },
-                                colors = ButtonDefaults.buttonColors(containerColor = WhatsAppGreen),
-                                modifier = Modifier.height(52.dp),
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Icon(Icons.AutoMirrored.Filled.Chat, contentDescription = "واتساب")
-                            }
-                            Button(
-                                onClick = { onCall(c.primaryNumber) },
-                                colors = ButtonDefaults.buttonColors(containerColor = CallIncomingGreen),
-                                modifier = Modifier.height(52.dp),
-                            ) {
-                                Icon(Icons.Default.Call, contentDescription = "اتصال")
+                                Button(
+                                    onClick = { onWhatsApp(c.primaryNumber) },
+                                    colors = ButtonDefaults.buttonColors(containerColor = WhatsAppGreen),
+                                    contentPadding = PaddingValues(horizontal = 14.dp),
+                                    modifier = Modifier.height(52.dp),
+                                ) {
+                                    Icon(Icons.AutoMirrored.Filled.Chat, contentDescription = "واتساب")
+                                }
+                                Button(
+                                    onClick = { onCall(c.primaryNumber) },
+                                    colors = ButtonDefaults.buttonColors(containerColor = CallIncomingGreen),
+                                    contentPadding = PaddingValues(horizontal = 14.dp),
+                                    modifier = Modifier.height(52.dp),
+                                ) {
+                                    Icon(Icons.Default.Call, contentDescription = "اتصال")
+                                }
                             }
                         }
                     }

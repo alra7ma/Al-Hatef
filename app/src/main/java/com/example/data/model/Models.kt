@@ -371,6 +371,13 @@ data class AppSettings(
     // Row tap actions (DETAILS or CALL)
     val contactsTapAction: String = "DETAILS",
     val recentsTapAction: String = "DETAILS",
+    // Configurable storage folders & call recording / auto-backup settings
+    val recordingsFolderUri: String = "",
+    val backupsFolderUri: String = "",
+    val callRecordingSource: String = "AUTO", // AUTO, VOICE_COMMUNICATION, VOICE_RECOGNITION, MIC
+    val autoSpeakerOnRecord: Boolean = true,
+    val autoBackupIntervalDays: Int = 0, // 0=off, 1=daily, 7=weekly, 30=monthly
+    val lastAutoBackupMs: Long = 0L,
 ) {
     fun orderedTabs(): List<AppTab> {
         val parsed = tabOrderCsv

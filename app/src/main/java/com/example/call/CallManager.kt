@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.lang.ref.WeakReference
+import java.util.concurrent.CopyOnWriteArrayList
 
 data class ActiveCallUiState(
     val hasCall: Boolean = false,
@@ -38,10 +39,11 @@ object CallManager {
 
     private var serviceRef: WeakReference<InCallService>? = null
     private val service: InCallService? get() = serviceRef?.get()
-    private val calls = mutableListOf<Call>()
+    private val calls = CopyOnWriteArrayList<Call>()
     private val mainHandler = Handler(Looper.getMainLooper())
     private var pendingStopDtmf: Runnable? = null
     private var dtmfCallRef: WeakReference<Call>? = null
+    @Volatile private var lastCallRejectedByUser = false
     @Volatile private var resolvedNumber: String = ""
     @Volatile private var resolvedName: String = ""
     @Volatile private var resolvedPhotoUri: String? = null
@@ -65,6 +67,7 @@ object CallManager {
             calls.add(call)
             runCatching { call.registerCallback(callback) }
         }
+        lastCallRejectedByUser = false
         syncState()
     }
 
@@ -123,6 +126,7 @@ object CallManager {
         val callState = stateOf(c)
         runCatching {
             if (callState == Call.STATE_RINGING) {
+                lastCallRejectedByUser = true
                 c.reject(false, null)
             } else {
                 c.disconnect()
@@ -132,7 +136,17 @@ object CallManager {
 
     fun rejectWithMessage(msg: String): Boolean {
         val c = primaryCall() ?: return false
-        return runCatching { c.reject(true, msg); true }.getOrDefault(false)
+        return runCatching {
+            lastCallRejectedByUser = true
+            c.reject(true, msg)
+            true
+        }.getOrDefault(false)
+    }
+
+    fun consumeRejectedFlag(): Boolean {
+        val rejected = lastCallRejectedByUser
+        lastCallRejectedByUser = false
+        return rejected
     }
 
     fun toggleMute() {

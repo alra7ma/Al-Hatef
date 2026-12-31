@@ -77,7 +77,7 @@ class AlHatefInCallService : InCallService() {
                 } else {
                     lastLookedUpNumber = ""
                     InCallBubbleOverlay.hide()
-                    SpeakerCallRecorder.stopRecording()
+                    SpeakerCallRecorder.stopRecording(applicationContext)
                     getSystemService(NotificationManager::class.java)?.cancel(NOTIFICATION_ID)
                 }
             }
@@ -200,7 +200,8 @@ class AlHatefInCallService : InCallService() {
                 helper.stopSpeaking()
                 helper.vibrateTap(enabled = disconnectVibrate, strong = true)
             }
-            if (wasIncomingBefore && after.endedDurationSec == 0L && callerNum.isNotBlank() && app != null) {
+            val wasRejected = CallManager.consumeRejectedFlag()
+            if (wasIncomingBefore && !wasRejected && after.endedDurationSec == 0L && callerNum.isNotBlank() && app != null) {
                 serviceScope.launch(Dispatchers.IO) {
                     val s = runCatching { app.preferences.current() }.getOrNull()
                     if (s?.missedCallReminder60Min == true) {
@@ -217,7 +218,7 @@ class AlHatefInCallService : InCallService() {
                 }
             }
             InCallBubbleOverlay.hide()
-            SpeakerCallRecorder.stopRecording()
+            SpeakerCallRecorder.stopRecording(applicationContext)
             val nm = getSystemService(NotificationManager::class.java)
             nm?.cancel(NOTIFICATION_ID)
         }
@@ -292,8 +293,13 @@ class AlHatefInCallService : InCallService() {
             .setSilent(true)
             .setContentIntent(contentPi)
 
+        val nm = getSystemService(NotificationManager::class.java)
         if (st.isIncoming) {
-            builder.setFullScreenIntent(contentPi, true)
+            val canFullScreen = Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE ||
+                (nm?.canUseFullScreenIntent() == true)
+            if (canFullScreen) {
+                builder.setFullScreenIntent(contentPi, true)
+            }
             builder.addAction(0, "رد", actionPi(ACTION_CALL_ANSWER, 1010))
             builder.addAction(0, "رفض", actionPi(ACTION_CALL_HANGUP, 1011))
         } else {

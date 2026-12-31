@@ -14,6 +14,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ScheduleSend
+import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.FilterChip
@@ -93,6 +95,8 @@ fun MessagesScreen(
     onSaveQuickSlot: (index: Int, name: String, phone: String, photoUri: String) -> Unit = { _, _, _, _ -> },
     onSwapQuickSlots: (fromIndex: Int, toIndex: Int) -> Unit = { _, _ -> },
     onClearQuickSlot: (index: Int) -> Unit = {},
+    onExportSmsBackup: () -> Unit = {},
+    onShowMessage: (String) -> Unit = {},
 ) {
     var userPickedMode by remember { mutableStateOf(false) }
     var mode by remember { mutableIntStateOf(if (smsThreads.isNotEmpty()) 3 else 0) } // 3=inbox, 0=quick, 1=compose, 2=templates
@@ -141,6 +145,7 @@ fun MessagesScreen(
     }
     var query by remember { mutableStateOf("") }
     var showAddTemplate by remember { mutableStateOf(false) }
+    var showScheduledDialog by remember { mutableStateOf(false) }
     val selectedNumbers = remember { mutableStateListOf<String>() }
 
     val cardCorner = settings.cardCornerRadiusDp.coerceIn(8, 28).dp
@@ -177,6 +182,20 @@ fun MessagesScreen(
             title = "الرسائل",
             subtitle = if (smsThreads.isNotEmpty()) "${smsThreads.size} محادثة" else "رسائل سريعة وقوالب جاهزة",
         ) {
+            IconButton(
+                onClick = { showScheduledDialog = true },
+                modifier = Modifier.testTag("messages_scheduled_btn"),
+            ) {
+                Icon(Icons.AutoMirrored.Filled.ScheduleSend, contentDescription = "الرسائل المجدولة", tint = MaterialTheme.colorScheme.primary)
+            }
+            if (isDefaultSmsApp || smsThreads.isNotEmpty()) {
+                IconButton(
+                    onClick = onExportSmsBackup,
+                    modifier = Modifier.testTag("messages_export_backup_btn"),
+                ) {
+                    Icon(Icons.Default.CloudDownload, contentDescription = "نسخ الرسائل احتياطياً", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
             val simColor = when (settings.defaultSmsSim) {
                 1 -> simColorFor(settings.sim1ColorHex, 1)
                 2 -> simColorFor(settings.sim2ColorHex, 2)
@@ -444,6 +463,17 @@ fun MessagesScreen(
                 onAddQuickReply(title, body, cat)
                 showAddTemplate = false
             },
+        )
+    }
+    if (showScheduledDialog) {
+        SmsScheduledDialog(
+            initialAddress = draftNumber,
+            initialBody = draftBody,
+            defaultSim = settings.defaultSmsSim,
+            sim1Label = settings.sim1Label,
+            sim2Label = settings.sim2Label,
+            onDismiss = { showScheduledDialog = false },
+            onShowMessage = onShowMessage,
         )
     }
 }

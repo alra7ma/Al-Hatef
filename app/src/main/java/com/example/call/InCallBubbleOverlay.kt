@@ -69,6 +69,8 @@ import androidx.savedstate.SavedStateRegistry
 import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import com.example.AlHatefApp
+import com.example.ui.theme.AlHatefTheme
 import com.example.ui.theme.CallIncomingGreen
 import com.example.ui.theme.CallMissedRed
 import com.example.util.ArabicPhoneUtils
@@ -152,31 +154,38 @@ object InCallBubbleOverlay {
             setViewTreeSavedStateRegistryOwner(safeOwner)
             setContent {
                 val state by CallManager.state.collectAsState()
+                val appSettings = (appCtx as? AlHatefApp)?.preferences?.settingsFlow?.collectAsState(initial = null)?.value
                 LaunchedEffect(state.hasCall) {
                     if (!state.hasCall) hide()
                 }
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                    FloatingCallBubbleContent(
-                        state = state,
-                        onDragBy = { dx, dy -> moveBy(appCtx, dx, dy) },
-                        onReturnToCall = {
-                            hide()
-                            val intent = Intent(appCtx, InCallActivity::class.java).apply {
-                                addFlags(
-                                    Intent.FLAG_ACTIVITY_NEW_TASK or
-                                        Intent.FLAG_ACTIVITY_SINGLE_TOP or
-                                        Intent.FLAG_ACTIVITY_REORDER_TO_FRONT
-                                )
-                            }
-                            runCatching { appCtx.startActivity(intent) }
-                        },
-                        onToggleSpeaker = { CallManager.toggleSpeaker() },
-                        onToggleMute = { CallManager.toggleMute() },
-                        onEndCall = {
-                            CallManager.rejectOrHangup()
-                            hide()
-                        },
-                    )
+                    AlHatefTheme(
+                        themeMode = appSettings?.themeMode ?: com.example.data.model.AppThemeMode.SALMON_LIGHT,
+                        highContrast = appSettings?.highContrast ?: false,
+                        elderlyMode = appSettings?.elderlyMode ?: false,
+                    ) {
+                        FloatingCallBubbleContent(
+                            state = state,
+                            onDragBy = { dx, dy -> moveBy(appCtx, dx, dy) },
+                            onReturnToCall = {
+                                hide()
+                                val intent = Intent(appCtx, InCallActivity::class.java).apply {
+                                    addFlags(
+                                        Intent.FLAG_ACTIVITY_NEW_TASK or
+                                            Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                                            Intent.FLAG_ACTIVITY_REORDER_TO_FRONT
+                                    )
+                                }
+                                runCatching { appCtx.startActivity(intent) }
+                            },
+                            onToggleSpeaker = { CallManager.toggleSpeaker() },
+                            onToggleMute = { CallManager.toggleMute() },
+                            onEndCall = {
+                                CallManager.rejectOrHangup()
+                                hide()
+                            },
+                        )
+                    }
                 }
             }
         }

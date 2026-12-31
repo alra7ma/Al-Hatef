@@ -309,7 +309,7 @@ class InCallActivity : ComponentActivity(), SensorEventListener {
         restoreRingMuteIfNeeded()
         if (!CallManager.state.value.hasCall) {
             InCallBubbleOverlay.hide()
-            SpeakerCallRecorder.stopRecording()
+            SpeakerCallRecorder.stopRecording(applicationContext)
         }
         super.onDestroy()
     }

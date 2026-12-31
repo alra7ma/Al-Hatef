@@ -132,19 +132,19 @@ fun NumberToolsScreen(
                             val country = ArabicPhoneUtils.detectCountry(num)
                             val carrier = ArabicPhoneUtils.detectCarrierHint(num)
                             Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
-                                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                        Column {
+                                Column(modifier = Modifier.padding(start = 12.dp, end = 2.dp, top = 10.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                        Column(modifier = Modifier.weight(1f)) {
                                             LtrPhoneText(num, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
                                             val meta = listOfNotNull(country?.let { "${it.flag} ${it.nameAr}" }, carrier.takeIf(String::isNotBlank)).joinToString(" • ")
                                             if (meta.isNotBlank()) {
                                                 Text(meta, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                             }
                                         }
-                                        Row {
-                                            IconButton(onClick = { onCall(num) }) { Icon(Icons.Default.Call, contentDescription = "اتصال", tint = CallIncomingGreen) }
-                                            IconButton(onClick = { onWhatsApp(num) }) { Icon(Icons.AutoMirrored.Filled.Chat, contentDescription = "واتساب", tint = WhatsAppGreen) }
-                                            IconButton(onClick = { onSms(num) }) { Icon(Icons.Outlined.Sms, contentDescription = "رسالة") }
+                                        Row(horizontalArrangement = Arrangement.spacedBy((-14).dp), verticalAlignment = Alignment.CenterVertically) {
+                                            IconButton(onClick = { onCall(num) }) { Icon(Icons.Default.Call, contentDescription = "اتصال", tint = CallIncomingGreen, modifier = Modifier.size(20.dp)) }
+                                            IconButton(onClick = { onWhatsApp(num) }) { Icon(Icons.AutoMirrored.Filled.Chat, contentDescription = "واتساب", tint = WhatsAppGreen, modifier = Modifier.size(20.dp)) }
+                                            IconButton(onClick = { onSms(num) }) { Icon(Icons.Outlined.Sms, contentDescription = "رسالة", modifier = Modifier.size(20.dp)) }
                                         }
                                     }
                                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

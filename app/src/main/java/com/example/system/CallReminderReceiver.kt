@@ -19,6 +19,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 class CallReminderReceiver : BroadcastReceiver() {
 
@@ -95,10 +96,12 @@ class CallReminderReceiver : BroadcastReceiver() {
         val pendingResult = goAsync()
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
-                val dao = AlHatefDatabase.getInstance(context).dao()
-                val now = System.currentTimeMillis()
-                dao.dumpReminders().filter { !it.isDone && it.dueAt > now }.forEach {
-                    CallReminderScheduler.schedule(context, it)
+                withTimeoutOrNull(8_500L) {
+                    val dao = AlHatefDatabase.getInstance(context).dao()
+                    val now = System.currentTimeMillis()
+                    dao.dumpReminders().filter { !it.isDone && it.dueAt > now }.forEach {
+                        CallReminderScheduler.schedule(context, it)
+                    }
                 }
             } finally {
                 pendingResult.finish()

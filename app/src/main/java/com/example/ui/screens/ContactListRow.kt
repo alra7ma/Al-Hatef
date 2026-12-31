@@ -65,9 +65,9 @@ internal fun ContactListRow(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
     ) {
         Row(
-            modifier = Modifier.padding(start = 12.dp, end = 2.dp, top = rowVert, bottom = rowVert),
+            modifier = Modifier.padding(start = 10.dp, end = 0.dp, top = rowVert, bottom = rowVert),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             if (settings.showAvatars) {
                 ContactAvatar(

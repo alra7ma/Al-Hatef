@@ -22,6 +22,7 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
@@ -193,6 +194,26 @@
             </intent-filter>
         </receiver>
 
+        <!-- Automatic Periodic Local Backup Receiver -->
+        <receiver
+            android:name=".system.AutoBackupReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="com.example.ACTION_AUTO_BACKUP" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Scheduled SMS Receiver -->
+        <receiver
+            android:name=".system.ScheduledSmsReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="com.example.ACTION_SEND_SCHEDULED_SMS" />
+            </intent-filter>
+        </receiver>
+
         <!-- In-Call Shade Notification Action Receiver -->
         <receiver
             android:name=".call.CallNotificationActionReceiver"
@@ -238,6 +259,22 @@
                 <data android:scheme="mmsto" />
             </intent-filter>
         </service>
+
+        <!-- Internal Call Recordings FileProvider (read-only temporary share grants) -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+
+        <!-- SMS Sent Result Callback Receiver -->
+        <receiver
+            android:name=".system.SmsSentStatusReceiver"
+            android:exported="false" />
 
     </application>
 

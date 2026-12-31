@@ -433,40 +433,42 @@ class AlHatefViewModel(application: Application) : AndroidViewModel(application)
     fun deleteCallScript(id: Long) = recordsHelper.deleteCallScript(id)
 
     // Security PIN
+    fun pinLockoutRemainingSec(): Int = com.example.util.PinSecurityHelper.remainingLockoutSec(app)
     fun verifyPin(pin: String): Boolean {
-        val hash = ArabicPhoneUtils.sha256(pin)
         val s = settings.value
         if (s.appPinHash.isBlank()) { _isLocked.value = false; _isRecentsUnlocked.value = true; return true }
-        return when {
-            hash == s.appPinHash -> { _isLocked.value = false; _isRecentsUnlocked.value = true; _isDecoyMode.value = false; true }
-            s.decoyPinHash.isNotBlank() && hash == s.decoyPinHash -> { _isLocked.value = false; _isRecentsUnlocked.value = true; _isDecoyMode.value = true; true }
-            else -> false
+        val lockRem = com.example.util.PinSecurityHelper.remainingLockoutSec(app)
+        if (lockRem > 0) { showMessage("محاولات خاطئة متكررة — انتظر $lockRem ثانية"); return false }
+        val isMain = com.example.util.PinSecurityHelper.verifyPinHash(pin, s.appPinHash)
+        val isDecoy = !isMain && s.decoyPinHash.isNotBlank() && com.example.util.PinSecurityHelper.verifyPinHash(pin, s.decoyPinHash)
+        if (isMain || isDecoy) {
+            com.example.util.PinSecurityHelper.resetGuard(app)
+            if (isMain && com.example.util.PinSecurityHelper.needsUpgrade(s.appPinHash)) updateSettings { it.copy(appPinHash = com.example.util.PinSecurityHelper.hashPin(pin)) }
+            if (isDecoy && com.example.util.PinSecurityHelper.needsUpgrade(s.decoyPinHash)) updateSettings { it.copy(decoyPinHash = com.example.util.PinSecurityHelper.hashPin(pin)) }
+            _isLocked.value = false; _isRecentsUnlocked.value = true; _isDecoyMode.value = isDecoy
+            return true
         }
+        val nextLock = com.example.util.PinSecurityHelper.recordFailure(app)
+        if (nextLock > 0) showMessage("محاولات خاطئة متكررة — انتظر $nextLock ثانية")
+        return false
     }
-
     fun lockNow() {
         val s = settings.value
-        if (s.pinEnabled && s.appPinHash.isNotBlank()) {
-            _isRecentsUnlocked.value = false; _isDecoyMode.value = false
-            if (!s.lockRecentsOnly) _isLocked.value = true
-        }
+        if (s.pinEnabled && s.appPinHash.isNotBlank()) { _isRecentsUnlocked.value = false; _isDecoyMode.value = false; if (!s.lockRecentsOnly) _isLocked.value = true }
     }
-
     fun setAppPin(pin: String, decoyPin: String = "") {
-        if (pin.length in 1..3 || decoyPin.length in 1..3) {
-            showMessage("رمز الحماية يجب أن يتكون من 4 أرقام على الأقل"); return
-        }
+        if (pin.length in 1..3 || decoyPin.length in 1..3) { showMessage("رمز الحماية يجب أن يتكون من 4 أرقام على الأقل"); return }
         val existingDecoy = settings.value.decoyPinHash
-        if (pin.length >= 4 && ((decoyPin.length >= 4 && pin == decoyPin) || (decoyPin.isBlank() && ArabicPhoneUtils.sha256(pin) == existingDecoy))) {
+        if (pin.length >= 4 && ((decoyPin.length >= 4 && pin == decoyPin) || (decoyPin.isBlank() && com.example.util.PinSecurityHelper.verifyPinHash(pin, existingDecoy)))) {
             showMessage("الرمز الوهمي يجب أن يختلف عن الرمز الحقيقي"); return
         }
         val enabled = pin.length >= 4
-        if (!enabled) _isDecoyMode.value = false
+        if (!enabled) { _isDecoyMode.value = false; com.example.util.PinSecurityHelper.resetGuard(app) }
         updateSettings {
             it.copy(
                 pinEnabled = enabled,
-                appPinHash = if (enabled) ArabicPhoneUtils.sha256(pin) else "",
-                decoyPinHash = when { !enabled -> ""; decoyPin.length >= 4 -> ArabicPhoneUtils.sha256(decoyPin); else -> it.decoyPinHash },
+                appPinHash = if (enabled) com.example.util.PinSecurityHelper.hashPin(pin) else "",
+                decoyPinHash = when { !enabled -> ""; decoyPin.length >= 4 -> com.example.util.PinSecurityHelper.hashPin(decoyPin); else -> it.decoyPinHash },
             )
         }
         showMessage(if (enabled) "تم تفعيل رمز الحماية" else "تم إلغاء قفل التطبيق")

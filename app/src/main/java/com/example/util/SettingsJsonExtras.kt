@@ -68,6 +68,12 @@ internal object SettingsJsonExtras {
         o.put("inCallOutgoingBgUri", s.inCallOutgoingBgUri)
         o.put("contactsTapAction", s.contactsTapAction)
         o.put("recentsTapAction", s.recentsTapAction)
+        o.put("recordingsFolderUri", s.recordingsFolderUri)
+        o.put("backupsFolderUri", s.backupsFolderUri)
+        o.put("callRecordingSource", s.callRecordingSource)
+        o.put("autoSpeakerOnRecord", s.autoSpeakerOnRecord)
+        o.put("autoBackupIntervalDays", s.autoBackupIntervalDays)
+        o.put("lastAutoBackupMs", s.lastAutoBackupMs)
     }
 
     fun decodeFrom(o: JSONObject, base: AppSettings): AppSettings = base.copy(
@@ -133,5 +139,13 @@ internal object SettingsJsonExtras {
         inCallOutgoingBgUri = o.optString("inCallOutgoingBgUri", base.inCallOutgoingBgUri),
         contactsTapAction = o.optString("contactsTapAction", base.contactsTapAction).takeIf { it in setOf("DETAILS", "CALL") } ?: "DETAILS",
         recentsTapAction = o.optString("recentsTapAction", base.recentsTapAction).takeIf { it in setOf("DETAILS", "CALL") } ?: "DETAILS",
+        recordingsFolderUri = o.optString("recordingsFolderUri", base.recordingsFolderUri),
+        backupsFolderUri = o.optString("backupsFolderUri", base.backupsFolderUri),
+        callRecordingSource = o.optString("callRecordingSource", base.callRecordingSource)
+            .takeIf { it in setOf("AUTO", "VOICE_COMMUNICATION", "VOICE_RECOGNITION", "MIC") } ?: "AUTO",
+        autoSpeakerOnRecord = o.optBoolean("autoSpeakerOnRecord", base.autoSpeakerOnRecord),
+        autoBackupIntervalDays = o.optInt("autoBackupIntervalDays", base.autoBackupIntervalDays)
+            .takeIf { it in setOf(0, 1, 7, 30) } ?: 0,
+        lastAutoBackupMs = o.optLong("lastAutoBackupMs", base.lastAutoBackupMs).coerceAtLeast(0L),
     )
 }

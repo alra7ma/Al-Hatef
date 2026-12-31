@@ -219,6 +219,8 @@ fun SettingsTabScreen(
                     onUpdateSettings = onUpdateSettings,
                 )
                 SettingsRoute.CALL_RECORDINGS -> CallRecordingsPage(
+                    settings = settings,
+                    onUpdateSettings = onUpdateSettings,
                     onBack = ::goBack,
                     onShowMessage = onShowMessage,
                 )

@@ -3,6 +3,7 @@ package com.example.call
 import android.os.Build
 import android.telecom.Call
 import android.telecom.CallScreeningService
+import android.util.Log
 import com.example.AlHatefApp
 import com.example.data.local.BlockedEventEntity
 import com.example.util.ArabicPhoneUtils
@@ -151,7 +152,7 @@ class AlHatefCallScreeningService : CallScreeningService() {
     }
 
     private fun isNumberInSystemContacts(number: String): Boolean {
-        return runCatching {
+        return try {
             val uri = android.net.Uri.withAppendedPath(
                 android.provider.ContactsContract.PhoneLookup.CONTENT_FILTER_URI,
                 android.net.Uri.encode(number),
@@ -159,7 +160,13 @@ class AlHatefCallScreeningService : CallScreeningService() {
             contentResolver.query(uri, arrayOf(android.provider.ContactsContract.PhoneLookup._ID), null, null, null)?.use { c ->
                 c.moveToFirst()
             } ?: false
-        }.getOrDefault(true)
+        } catch (e: SecurityException) {
+            Log.w("AlHatefCallScreening", "Contacts permission unavailable during screening lookup", e)
+            true
+        } catch (e: Exception) {
+            Log.w("AlHatefCallScreening", "Unexpected error during contacts lookup", e)
+            true
+        }
     }
 
     override fun onDestroy() {

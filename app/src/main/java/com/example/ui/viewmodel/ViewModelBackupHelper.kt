@@ -113,7 +113,13 @@ internal class ViewModelBackupHelper(
     ): String {
         if (deniedInDecoy()) return ""
         return withContext(Dispatchers.IO) {
-            val raw = JsonBackupFullExtras.exportCompleteBackup(dao, prefs, contacts, callLogs)
+            val raw = JsonBackupFullExtras.exportCompleteBackup(
+                dao = dao,
+                prefs = prefs,
+                contacts = contacts,
+                callLogs = callLogs,
+                includePinHashes = password.isNotBlank(),
+            )
             if (password.isNotBlank()) BackupCryptoUtils.encrypt(raw, password) else raw
         }
     }

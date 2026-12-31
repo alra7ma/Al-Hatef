@@ -54,9 +54,9 @@ object TruePhoneT9 {
 
     private val EMPTY_INT_ARRAY = IntArray(0)
     private const val MAX_T9_QUERY_LEN = 24
-    private const val MAX_WORDS = 64
-    private const val MAX_DFS_NODES = 4000
-    private const val MAX_SOLUTIONS = 16
+    private const val MAX_WORDS = 160
+    private const val MAX_DFS_NODES = 8000
+    private const val MAX_SOLUTIONS = 32
 
     private class WordToken(
         val id: Int,
@@ -100,7 +100,14 @@ object TruePhoneT9 {
     )
 
     private fun isTashkeelOrTatweel(ch: Char): Boolean =
-        ch in '\u064B'..'\u065F' || ch == '\u0670' || ch == '\u0640'
+        ch in '\u064B'..'\u065F' ||
+            ch == '\u0670' ||
+            ch == '\u0640' ||
+            ch == '\u061C' ||
+            ch in '\u200B'..'\u200F' ||
+            ch in '\u202A'..'\u202E' ||
+            ch in '\u2066'..'\u2069' ||
+            ch == '\uFEFF'
 
     private fun mapCharToDigitPair(ch: Char): Pair<Char, Char>? {
         val digit = when (ch) {
@@ -140,9 +147,9 @@ object TruePhoneT9 {
             val len = text.length
             var i = 0
             var orderInField = 0
-            val dBuf = CharArray(48)
-            val aBuf = CharArray(48)
-            val iBuf = IntArray(48)
+            val dBuf = CharArray(96)
+            val aBuf = CharArray(96)
+            val iBuf = IntArray(96)
             var rawFirst = '\u0000'
             var rawSecond = '\u0000'
 
@@ -172,7 +179,9 @@ object TruePhoneT9 {
                 }
                 if (wLen == 0) continue
 
-                val hasAl = wLen > 2 && (rawFirst == 'ا' || rawFirst == 'ٱ') && rawSecond == 'ل'
+                val hasAl = wLen > 2 &&
+                    (rawFirst == 'ا' || rawFirst == 'ٱ' || rawFirst == 'أ' || rawFirst == 'إ' || rawFirst == 'آ') &&
+                    rawSecond == 'ل'
                 // Keep word only if at least one of its valid start characters appears in the query
                 val start0Ok = (dBuf[0] - '0').let { it in 0..9 && qChars[it] } || (aBuf[0] == '7' && qChars[7])
                 val start2Ok = hasAl && ((dBuf[2] - '0').let { it in 0..9 && qChars[it] } || (aBuf[2] == '7' && qChars[7]))
@@ -296,14 +305,16 @@ object TruePhoneT9 {
             }
         }
 
-        fun dfs(pos: Int, usedMask: Long) {
+        val used = BooleanArray(tokens.size)
+
+        fun dfs(pos: Int) {
             if (nodesVisited >= MAX_DFS_NODES || solutionsFound >= MAX_SOLUTIONS) return
             nodesVisited++
 
             // Final segment: match a prefix (or exact word) reaching end of query
             for (cand in prefixAt[pos]) {
-                val bit = 1L shl cand.token.id
-                if ((usedMask and bit) != 0L) continue
+                val id = cand.token.id
+                if (used[id]) continue
                 currentPicks.add(cand)
                 evaluateAndRecord(currentPicks)
                 currentPicks.removeAt(currentPicks.lastIndex)
@@ -314,16 +325,18 @@ object TruePhoneT9 {
 
             // Non-final segment: MUST complete a whole word before advancing
             for (cand in fullAt[pos]) {
-                val bit = 1L shl cand.token.id
-                if ((usedMask and bit) != 0L) continue
+                val id = cand.token.id
+                if (used[id]) continue
+                used[id] = true
                 currentPicks.add(cand)
-                dfs(pos + cand.matchLen, usedMask or bit)
+                dfs(pos + cand.matchLen)
                 currentPicks.removeAt(currentPicks.lastIndex)
+                used[id] = false
                 if (nodesVisited >= MAX_DFS_NODES || solutionsFound >= MAX_SOLUTIONS) return
             }
         }
 
-        dfs(0, 0L)
+        dfs(0)
         val winner = best ?: return MultiFieldMatch(false)
         return buildMultiFieldResult(winner, secondaryFields)
     }

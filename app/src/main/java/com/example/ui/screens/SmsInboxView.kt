@@ -22,6 +22,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -40,13 +41,17 @@ import com.example.data.model.AppSettings
 import com.example.data.model.ContactEntry
 import com.example.data.prefs.SmsExtrasState
 import com.example.data.prefs.smsThreadKey
+import com.example.system.SmsArchiveHelper
 import com.example.system.SmsThreadSummary
+import com.example.ui.components.AppSearchPill
 import com.example.ui.components.ContactAvatar
 import com.example.ui.components.appFilterChipColors
 import com.example.ui.components.simColorFor
 import com.example.ui.components.simIconFor
 import com.example.ui.components.tapOrLongPress750
 import com.example.util.ArabicPhoneUtils
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
@@ -71,10 +76,23 @@ internal fun SmsInboxThreadsList(
     onClearQuickSlot: (index: Int) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     var showArchived by remember { mutableStateOf(false) }
+    var searchQuery by remember { mutableStateOf("") }
+    var bodyMatchedKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
     val selectedKeys = remember { mutableStateListOf<String>() }
     var showStarredDeleteDialog by remember { mutableStateOf(false) }
     val inSelection = selectedKeys.isNotEmpty()
+
+    LaunchedEffect(searchQuery) {
+        val q = searchQuery.trim()
+        if (q.length < 2) {
+            bodyMatchedKeys = emptySet()
+            return@LaunchedEffect
+        }
+        delay(220L)
+        bodyMatchedKeys = SmsArchiveHelper.searchThreadKeysByBody(context, q)
+    }
 
     BackHandler(enabled = inSelection) { selectedKeys.clear() }
 
@@ -84,9 +102,21 @@ internal fun SmsInboxThreadsList(
     val archivedCount = remember(threads, extras.archivedThreadKeys) {
         threads.count { smsThreadKey(it.address) in extras.archivedThreadKeys }
     }
-    val displayedThreads = remember(threads, extras.archivedThreadKeys, pinnedRank, showArchived) {
+    val displayedThreads = remember(threads, contacts, extras.archivedThreadKeys, pinnedRank, showArchived, searchQuery, bodyMatchedKeys) {
+        val q = searchQuery.trim()
         threads
             .filter { (smsThreadKey(it.address) in extras.archivedThreadKeys) == showArchived }
+            .filter { t ->
+                if (q.isBlank()) true
+                else {
+                    val key = smsThreadKey(t.address)
+                    val name = contacts.firstOrNull {
+                        ArabicPhoneUtils.numbersMatch(it.primaryNumber, t.address) ||
+                            it.numbers.any { n -> ArabicPhoneUtils.numbersMatch(n.number, t.address) }
+                    }?.displayName.orEmpty()
+                    ArabicPhoneUtils.matchesQuery(q, name, t.address, t.lastBody) || key in bodyMatchedKeys
+                }
+            }
             .sortedWith(
                 compareBy<SmsThreadSummary> { pinnedRank[smsThreadKey(it.address)] ?: Int.MAX_VALUE }
                     .thenByDescending { it.lastDate },
@@ -127,6 +157,12 @@ internal fun SmsInboxThreadsList(
                 onClose = { selectedKeys.clear() },
             )
         } else {
+            AppSearchPill(
+                query = searchQuery,
+                onQueryChange = { searchQuery = it },
+                placeholder = "ابحث بالاسم أو الرقم أو داخل نص الرسائل...",
+                modifier = Modifier.padding(bottom = 6.dp).testTag("sms_inbox_search"),
+            )
             SmsPinnedRecipientsRow(
                 slots = extras.quickSlots,
                 contacts = contacts,

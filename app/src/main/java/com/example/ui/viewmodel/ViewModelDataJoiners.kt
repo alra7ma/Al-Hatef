@@ -188,8 +188,8 @@ internal fun matchKeypadItems(
         val tier = when {
             numStartsWith -> 6
             isNameContiguous && t9Score >= 1000 -> 5
-            numMatched -> 4
-            isNameContiguous -> 3
+            isNameContiguous -> 4
+            numMatched -> 3
             t9Match?.matched == true && secIdx.isEmpty() -> 2
             t9Match?.matched == true -> 1
             else -> 0
@@ -211,7 +211,7 @@ internal fun matchKeypadItems(
             .thenByDescending { it.starred }
             .thenByDescending { it.score }
     )
-    return if (scored.size <= 100) scored.map { it.item } else scored.subList(0, 100).map { it.item }
+    return if (scored.size <= 300) scored.map { it.item } else scored.subList(0, 300).map { it.item }
 }
 
 private data class ScoredKeypadItem(

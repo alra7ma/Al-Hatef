@@ -83,6 +83,8 @@ internal fun ToolsDestinationRouter(
             activeRulesCount = automationRules.count { it.isEnabled },
             groupsCount = customGroups.size,
             notesCount = callNotes.size,
+            quickRepliesCount = quickReplies.size,
+            ussdCount = ussdCodes.size,
             onOpen = { viewModel.openTools(it) },
         )
         ToolsDestination.BLOCKLIST -> {
@@ -137,6 +139,10 @@ internal fun ToolsDestinationRouter(
             onDeleteUssd = { viewModel.deleteUssdCode(it) },
             onDialUssd = { viewModel.requestCall(it) },
             onShareTemplate = { viewModel.telecom.shareText("قالب رسالة", it) },
+            onCopyTemplate = {
+                viewModel.telecom.copyToClipboard("template", it)
+                viewModel.showMessage("تم نسخ القالب")
+            },
             onBack = { viewModel.goBackFromTools() },
         )
         ToolsDestination.CRM_QUEUE -> CrmAndQueueScreen(

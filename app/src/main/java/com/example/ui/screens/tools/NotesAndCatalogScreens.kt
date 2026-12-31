@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -32,6 +33,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -66,12 +68,16 @@ fun NotesHubScreen(
     var newNumber by remember { mutableStateOf("") }
     var newNote by remember { mutableStateOf("") }
     var newOutcome by remember { mutableStateOf("متابعة") }
+    var confirmClearAll by remember { mutableStateOf(false) }
 
     val outcomes = listOf("الكل", "ناجحة", "متابعة", "مشغول", "مهمة")
     val filtered = remember(notes, query, outcomeFilter) {
+        val normQuery = ArabicPhoneUtils.normalizeArabicText(query)
         notes.filter { n ->
             (outcomeFilter == "الكل" || n.outcome == outcomeFilter) &&
-                (query.isBlank() || n.note.contains(query, true) || n.normalizedNumber.contains(query))
+                (normQuery.isBlank() ||
+                    ArabicPhoneUtils.normalizeArabicText(n.note).contains(normQuery) ||
+                    n.normalizedNumber.contains(query))
         }
     }
 
@@ -104,12 +110,11 @@ fun NotesHubScreen(
                             }
                         }
                         Button(
+                            enabled = newNumber.isNotBlank() && newNote.isNotBlank(),
                             onClick = {
-                                if (newNumber.isNotBlank() && newNote.isNotBlank()) {
-                                    onAddNote(newNumber, newNote, newOutcome)
-                                    newNumber = ""
-                                    newNote = ""
-                                }
+                                onAddNote(newNumber, newNote, newOutcome)
+                                newNumber = ""
+                                newNote = ""
                             },
                             modifier = Modifier.fillMaxWidth(),
                         ) {
@@ -146,13 +151,13 @@ fun NotesHubScreen(
                     SectionHeaderRow(
                         "الملاحظات (${filtered.size})",
                         trailing = "مسح الكل",
-                        onTrailingClick = onClearAll,
+                        onTrailingClick = { confirmClearAll = true },
                     )
                 }
                 items(filtered, key = { it.id }) { n ->
                     Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
-                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                        Column(modifier = Modifier.padding(start = 12.dp, end = 0.dp, top = 10.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                         LtrPhoneText(n.normalizedNumber, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
@@ -162,14 +167,16 @@ fun NotesHubScreen(
                                     }
                                     Text(ArabicPhoneUtils.formatRelativeTime(n.createdAt), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
-                                IconButton(onClick = { onCall(n.normalizedNumber) }) {
-                                    Icon(Icons.Default.Call, contentDescription = "اتصال", tint = CallIncomingGreen)
-                                }
-                                IconButton(onClick = { onDeleteNote(n.id) }) {
-                                    Icon(Icons.Default.Delete, contentDescription = "حذف")
+                                Row(horizontalArrangement = Arrangement.spacedBy((-14).dp), verticalAlignment = Alignment.CenterVertically) {
+                                    IconButton(onClick = { onCall(n.normalizedNumber) }) {
+                                        Icon(Icons.Default.Call, contentDescription = "اتصال", tint = CallIncomingGreen, modifier = Modifier.size(20.dp))
+                                    }
+                                    IconButton(onClick = { onDeleteNote(n.id) }) {
+                                        Icon(Icons.Default.Delete, contentDescription = "حذف", modifier = Modifier.size(20.dp))
+                                    }
                                 }
                             }
-                            Text(n.note, style = MaterialTheme.typography.bodyMedium)
+                            Text(n.note, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(end = 12.dp))
                         }
                     }
                 }
@@ -181,6 +188,20 @@ fun NotesHubScreen(
                 }
             }
         }
+    }
+
+    if (confirmClearAll) {
+        AlertDialog(
+            onDismissRequest = { confirmClearAll = false },
+            title = { Text("مسح جميع الملاحظات؟") },
+            text = { Text("سيتم حذف ${notes.size} ملاحظة محفوظة بشكل نهائي من الجهاز.") },
+            confirmButton = {
+                Button(onClick = { onClearAll(); confirmClearAll = false }) { Text("مسح الكل") }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmClearAll = false }) { Text("إلغاء") }
+            },
+        )
     }
 }
 
@@ -320,18 +341,21 @@ fun FeatureCatalogScreen(
     }
 
     val filtered = remember(search, filterMode, catalog) {
+        val norm = ArabicPhoneUtils.normalizeArabicText(search)
         catalog.filter { grp ->
             val modeOk = when (filterMode) {
                 1 -> grp.isOfflineReady
                 2 -> !grp.isOfflineReady
                 else -> true
             }
-            val textOk = search.isBlank() || grp.title.contains(search, true) || grp.items.any { it.contains(search, true) }
+            val textOk = norm.isBlank() ||
+                ArabicPhoneUtils.normalizeArabicText(grp.title).contains(norm) ||
+                grp.items.any { ArabicPhoneUtils.normalizeArabicText(it).contains(norm) }
             modeOk && textOk
         }
     }
 
-    ToolsSubScreenScaffold(title = "دليل مزايا الهاتف التفاعلي", onBack = onBack) {
+    ToolsSubScreenScaffold(title = "دليل مزايا الهاتف", onBack = onBack) {
         LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 20.dp)) {
             item {
                 OutlinedTextField(
@@ -345,21 +369,25 @@ fun FeatureCatalogScreen(
                 )
             }
             item {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = filterMode == 0, onClick = { filterMode = 0 }, label = { Text("الكل") })
-                    FilterChip(selected = filterMode == 1, onClick = { filterMode = 1 }, label = { Text("منفذة محلياً") })
-                    FilterChip(selected = filterMode == 2, onClick = { filterMode = 2 }, label = { Text("قيود سحابية/نظام") })
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    item { FilterChip(selected = filterMode == 0, onClick = { filterMode = 0 }, label = { Text("الكل (${catalog.size})") }) }
+                    item { FilterChip(selected = filterMode == 1, onClick = { filterMode = 1 }, label = { Text("منفذة محلياً") }) }
+                    item { FilterChip(selected = filterMode == 2, onClick = { filterMode = 2 }, label = { Text("قيود سحابية/نظام") }) }
+                }
+            }
+            if (filtered.isEmpty()) {
+                item {
+                    Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+                        Text("لا توجد مزايا مطابقة للبحث حالياً.", modifier = Modifier.padding(18.dp), style = MaterialTheme.typography.bodyMedium)
+                    }
                 }
             }
             itemsIndexed(filtered, key = { idx, grp -> "cat_${idx}_${grp.title}" }) { _, grp ->
-                Card(
-                    onClick = { grp.dest?.let(onOpenDestination) },
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = if (grp.isOfflineReady) MaterialTheme.colorScheme.surfaceContainerLow
-                        else MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.25f)
-                    ),
-                ) {
+                val cardColors = CardDefaults.cardColors(
+                    containerColor = if (grp.isOfflineReady) MaterialTheme.colorScheme.surfaceContainerLow
+                    else MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.25f)
+                )
+                val cardBody: @Composable () -> Unit = {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                             Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -379,6 +407,12 @@ fun FeatureCatalogScreen(
                             Text("• $item", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
+                }
+                val dest = grp.dest
+                if (dest != null) {
+                    Card(onClick = { onOpenDestination(dest) }, shape = RoundedCornerShape(20.dp), colors = cardColors) { cardBody() }
+                } else {
+                    Card(shape = RoundedCornerShape(20.dp), colors = cardColors) { cardBody() }
                 }
             }
         }

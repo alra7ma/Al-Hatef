@@ -414,6 +414,13 @@ internal fun SystemAndAboutPage(
             )
         }
         item {
+            StorageAndAutoBackupCard(
+                settings = settings,
+                onUpdateSettings = onUpdateSettings,
+                onShowMessage = { msg -> android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_SHORT).show() },
+            )
+        }
+        item {
             SettingsSectionHeader("سلوك القفل")
             SettingsGroupedCard {
                 SettingsToggleItem(

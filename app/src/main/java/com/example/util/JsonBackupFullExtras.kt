@@ -19,10 +19,11 @@ internal object JsonBackupFullExtras {
         prefs: PreferencesManager,
         contacts: List<ContactEntry>,
         callLogs: List<CallLogEntry>,
+        includePinHashes: Boolean = true,
     ): String {
         val root = JsonBackupCodec.exportJsonObject(dao)
         root.put("version", 3)
-        root.put("settings", SettingsJsonCodec.encode(prefs.current()))
+        root.put("settings", SettingsJsonCodec.encode(prefs.current(), includePinHashes = includePinHashes))
 
         val flagsArr = JSONArray()
         dao.dumpCallLogFlags().forEach { f ->

@@ -4,6 +4,7 @@ import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.example.data.model.AnswerStyle
 import com.example.data.model.AppSettings
@@ -79,6 +80,13 @@ internal object PreferencesExtraKeys {
     val INCALL_OUTGOING_BG_URI = stringPreferencesKey("incall_outgoing_bg_uri")
     val CONTACTS_TAP_ACTION = stringPreferencesKey("contacts_tap_action")
     val RECENTS_TAP_ACTION = stringPreferencesKey("recents_tap_action")
+
+    val RECORDINGS_FOLDER_URI = stringPreferencesKey("recordings_folder_uri")
+    val BACKUPS_FOLDER_URI = stringPreferencesKey("backups_folder_uri")
+    val CALL_RECORDING_SOURCE = stringPreferencesKey("call_recording_source")
+    val AUTO_SPEAKER_ON_RECORD = booleanPreferencesKey("auto_speaker_on_record")
+    val AUTO_BACKUP_INTERVAL_DAYS = intPreferencesKey("auto_backup_interval_days")
+    val LAST_AUTO_BACKUP_MS = longPreferencesKey("last_auto_backup_ms")
 }
 
 internal fun MutablePreferences.writeSettingsExtras(updated: AppSettings) {
@@ -145,6 +153,12 @@ internal fun MutablePreferences.writeSettingsExtras(updated: AppSettings) {
     this[k.INCALL_OUTGOING_BG_URI] = updated.inCallOutgoingBgUri
     this[k.CONTACTS_TAP_ACTION] = updated.contactsTapAction
     this[k.RECENTS_TAP_ACTION] = updated.recentsTapAction
+    this[k.RECORDINGS_FOLDER_URI] = updated.recordingsFolderUri
+    this[k.BACKUPS_FOLDER_URI] = updated.backupsFolderUri
+    this[k.CALL_RECORDING_SOURCE] = updated.callRecordingSource
+    this[k.AUTO_SPEAKER_ON_RECORD] = updated.autoSpeakerOnRecord
+    this[k.AUTO_BACKUP_INTERVAL_DAYS] = updated.autoBackupIntervalDays
+    this[k.LAST_AUTO_BACKUP_MS] = updated.lastAutoBackupMs
 }
 
 internal fun Preferences.applySettingsExtras(base: AppSettings): AppSettings {
@@ -212,5 +226,11 @@ internal fun Preferences.applySettingsExtras(base: AppSettings): AppSettings {
         inCallOutgoingBgUri = this[k.INCALL_OUTGOING_BG_URI] ?: "",
         contactsTapAction = this[k.CONTACTS_TAP_ACTION] ?: "DETAILS",
         recentsTapAction = this[k.RECENTS_TAP_ACTION] ?: "DETAILS",
+        recordingsFolderUri = this[k.RECORDINGS_FOLDER_URI] ?: "",
+        backupsFolderUri = this[k.BACKUPS_FOLDER_URI] ?: "",
+        callRecordingSource = this[k.CALL_RECORDING_SOURCE] ?: "AUTO",
+        autoSpeakerOnRecord = this[k.AUTO_SPEAKER_ON_RECORD] ?: true,
+        autoBackupIntervalDays = this[k.AUTO_BACKUP_INTERVAL_DAYS] ?: 0,
+        lastAutoBackupMs = this[k.LAST_AUTO_BACKUP_MS] ?: 0L,
     )
 }

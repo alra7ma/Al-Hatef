@@ -27,9 +27,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Message
+import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.CallEnd
-import androidx.compose.material.icons.filled.VolumeOff
 import androidx.compose.material.icons.outlined.AccessAlarm
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
@@ -117,7 +117,7 @@ fun InCallIncomingControls(
             }
             if (settings.answerShowSilenceBtn) {
                 OutlinedButton(onClick = onSilenceRing) {
-                    Icon(Icons.Default.VolumeOff, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                    Icon(Icons.AutoMirrored.Filled.VolumeOff, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
                     Text("إسكات", color = Color.White)
                 }

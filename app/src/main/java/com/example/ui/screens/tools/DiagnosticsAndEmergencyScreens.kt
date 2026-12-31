@@ -213,9 +213,9 @@ fun DuplicatesCleanerScreen(
 
     ToolsSubScreenScaffold(title = "تنظيف ودمج الأسماء", onBack = onBack) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(selected = mode == 0, onClick = { mode = 0 }, label = { Text("المكررات (${groups.size})") })
-                FilterChip(selected = mode == 1, onClick = { mode = 1 }, label = { Text("بحاجة لمراجعة (${weirdContacts.size})") })
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                item { FilterChip(selected = mode == 0, onClick = { mode = 0 }, label = { Text("المكررات (${groups.size})") }) }
+                item { FilterChip(selected = mode == 1, onClick = { mode = 1 }, label = { Text("بحاجة لمراجعة (${weirdContacts.size})") }) }
             }
             if (mode == 0) {
                 if (groups.isEmpty()) {
@@ -224,16 +224,32 @@ fun DuplicatesCleanerScreen(
                     }
                 } else {
                     LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 20.dp)) {
-                        items(groups) { grp ->
+                        item {
+                            Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f))) {
+                                Text(
+                                    "يدمج الزر الملاحظات والوسوم ويزيل النسخ المحلية المكررة بأمان، دون حذف جهات الاتصال المسجلة في النظام تلقائياً.",
+                                    modifier = Modifier.padding(12.dp),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                )
+                            }
+                        }
+                        items(groups, key = { grp -> grp.joinToString("_") { it.id.toString() } }) { grp ->
                             Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
                                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                        Text("رقم متكرر (${grp.size} مرات)", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                                        Text("رقم متكرر (${grp.size} مرات)", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
                                         Button(onClick = { onMergeGroup(grp) }) { Text("دمج") }
                                     }
                                     grp.forEach { c ->
-                                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                            Text("${c.displayName} — ${ArabicPhoneUtils.formatLtr(c.primaryNumber)}", style = MaterialTheme.typography.bodySmall)
+                                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                            Text(
+                                                "${c.displayName} — ${ArabicPhoneUtils.formatLtr(c.primaryNumber)}",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                maxLines = 1,
+                                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                                modifier = Modifier.weight(1f),
+                                            )
                                             OutlinedButton(onClick = { onOpenContact(c) }) { Text("فتح") }
                                         }
                                     }
@@ -251,9 +267,9 @@ fun DuplicatesCleanerScreen(
                     LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 20.dp)) {
                         items(weirdContacts, key = { it.id }) { c ->
                             Card(onClick = { onOpenContact(c) }, shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
-                                Row(modifier = Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                    Column {
-                                        Text(c.displayName, style = MaterialTheme.typography.titleSmall)
+                                Row(modifier = Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(c.displayName, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                                         LtrPhoneText(c.primaryNumber, style = MaterialTheme.typography.bodySmall)
                                     }
                                     OutlinedButton(onClick = { onOpenContact(c) }) { Text("تعديل") }

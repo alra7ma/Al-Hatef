@@ -258,12 +258,14 @@ fun PermissionRequestBanner(
 @Composable
 fun PinLockOverlay(
     title: String = "التطبيق محمي برمز سري",
+    initialLockoutSec: Int = 0,
+    remainingLockoutSecProvider: () -> Int = { 0 },
     onVerify: (String) -> Boolean,
 ) {
     var pin by remember { mutableStateOf("") }
     var error by remember { mutableStateOf(false) }
     var failedAttempts by remember { mutableIntStateOf(0) }
-    var lockoutSec by remember { mutableIntStateOf(0) }
+    var lockoutSec by remember { mutableIntStateOf(initialLockoutSec.coerceAtLeast(0)) }
 
     LaunchedEffect(lockoutSec) {
         if (lockoutSec > 0) {
@@ -354,7 +356,9 @@ fun PinLockOverlay(
                                                 failedAttempts += 1
                                                 error = true
                                                 pin = ""
-                                                if (failedAttempts >= 5) lockoutSec = 30
+                                                val persisted = remainingLockoutSecProvider()
+                                                if (persisted > 0) lockoutSec = persisted
+                                                else if (failedAttempts >= 5) lockoutSec = 30
                                             }
                                         }
                                     }

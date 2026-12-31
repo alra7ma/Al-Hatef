@@ -9,7 +9,7 @@ import com.example.data.model.SwipeAction
 import org.json.JSONObject
 
 internal object SettingsJsonCodec {
-    fun encode(s: AppSettings): JSONObject = JSONObject().apply {
+    fun encode(s: AppSettings, includePinHashes: Boolean = true): JSONObject = JSONObject().apply {
         put("onboardingDone", s.onboardingDone)
         put("themeMode", s.themeMode.name)
         put("fontScale", s.fontScale.toDouble())
@@ -90,9 +90,11 @@ internal object SettingsJsonCodec {
         put("homeCountryCode", s.homeCountryCode)
         put("hideCallerOnLockscreen", s.hideCallerOnLockscreen)
         put("lockScreenPrivacyBlur", s.lockScreenPrivacyBlur)
-        put("pinEnabled", s.pinEnabled)
-        put("appPinHash", s.appPinHash)
-        put("decoyPinHash", s.decoyPinHash)
+        put("pinEnabled", if (includePinHashes) s.pinEnabled else false)
+        if (includePinHashes) {
+            put("appPinHash", s.appPinHash)
+            put("decoyPinHash", s.decoyPinHash)
+        }
         put("lockRecentsOnly", s.lockRecentsOnly)
         put("businessHoursEnabled", s.businessHoursEnabled)
         put("businessStartHour", s.businessStartHour)
@@ -209,9 +211,11 @@ internal object SettingsJsonCodec {
         homeCountryCode = o.optString("homeCountryCode", base.homeCountryCode),
         hideCallerOnLockscreen = o.optBoolean("hideCallerOnLockscreen", base.hideCallerOnLockscreen),
         lockScreenPrivacyBlur = o.optBoolean("lockScreenPrivacyBlur", base.lockScreenPrivacyBlur),
-        pinEnabled = o.optBoolean("pinEnabled", base.pinEnabled) && o.optString("appPinHash", base.appPinHash).isNotBlank(),
-        appPinHash = o.optString("appPinHash", base.appPinHash),
-        decoyPinHash = if (o.optString("appPinHash", base.appPinHash).isNotBlank()) o.optString("decoyPinHash", base.decoyPinHash) else "",
+        pinEnabled = if (o.has("appPinHash")) o.optBoolean("pinEnabled", base.pinEnabled) && o.optString("appPinHash", "").isNotBlank() else base.pinEnabled,
+        appPinHash = if (o.has("appPinHash")) o.optString("appPinHash", base.appPinHash) else base.appPinHash,
+        decoyPinHash = if (o.has("appPinHash")) {
+            if (o.optString("appPinHash", "").isNotBlank()) o.optString("decoyPinHash", base.decoyPinHash) else ""
+        } else base.decoyPinHash,
         lockRecentsOnly = o.optBoolean("lockRecentsOnly", base.lockRecentsOnly),
         businessHoursEnabled = o.optBoolean("businessHoursEnabled", base.businessHoursEnabled),
         businessStartHour = o.optInt("businessStartHour", base.businessStartHour).coerceIn(0, 23),

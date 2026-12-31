@@ -256,7 +256,11 @@ internal fun AlHatefRoot(
         return
     }
     if (isLocked) {
-        PinLockOverlay(onVerify = { pin -> viewModel.verifyPin(pin) })
+        PinLockOverlay(
+            initialLockoutSec = viewModel.pinLockoutRemainingSec(),
+            remainingLockoutSecProvider = { viewModel.pinLockoutRemainingSec() },
+            onVerify = { pin -> viewModel.verifyPin(pin) },
+        )
         return
     }
     if (selectedTab == AppTab.TOOLS && toolsDest == ToolsDestination.CALL_PREVIEW) {
@@ -383,7 +387,11 @@ internal fun AlHatefRoot(
                                     onOpenSettings = { viewModel.setTab(AppTab.SETTINGS) },
                                 )
                                 AppTab.RECENTS -> if (settings.pinEnabled && settings.appPinHash.isNotBlank() && settings.lockRecentsOnly && !isRecentsUnlocked) {
-                                    PinLockOverlay(onVerify = { pin -> viewModel.verifyPin(pin) })
+                                    PinLockOverlay(
+                                        initialLockoutSec = viewModel.pinLockoutRemainingSec(),
+                                        remainingLockoutSecProvider = { viewModel.pinLockoutRemainingSec() },
+                                        onVerify = { pin -> viewModel.verifyPin(pin) },
+                                    )
                                 } else RecentsScreen(
                                     logs = allCallLogs, hasPermission = hasCallLogPerm,
                                     isDefaultDialer = isDefaultDialer, onRequestDialerRole = requestDialerRole,
@@ -486,6 +494,28 @@ internal fun AlHatefRoot(
                                     onSaveQuickSlot = { i, n, p, u -> viewModel.smsActions.saveQuickSlot(i, n, p, u) },
                                     onSwapQuickSlots = { f, t -> viewModel.smsActions.swapQuickSlots(f, t) },
                                     onClearQuickSlot = { i -> viewModel.smsActions.clearQuickSlot(i) },
+                                    onExportSmsBackup = {
+                                        scope.launch {
+                                            val json = com.example.system.SmsArchiveHelper.exportAllSmsJson(app)
+                                            if (json.isBlank()) {
+                                                viewModel.showMessage("لا توجد رسائل متاحة للتصدير أو تنقص صلاحية القراءة")
+                                            } else {
+                                                val fileName = "alhatef_sms_backup.json"
+                                                val savedUri = if (settings.backupsFolderUri.isNotBlank()) {
+                                                    withContext(Dispatchers.IO) {
+                                                        com.example.util.SafFolderHelper.saveTextToFolder(app, settings.backupsFolderUri, fileName, "application/json", json)
+                                                    }
+                                                } else null
+                                                if (savedUri != null) {
+                                                    viewModel.showMessage("تم حفظ نسخة الرسائل في المجلد المختار")
+                                                } else {
+                                                    pendingExportContent = json
+                                                    runCatching { createDocLauncher.launch(fileName) }.onFailure { pendingExportContent = ""; viewModel.showMessage("لا يوجد تطبيق لحفظ الملفات") }
+                                                }
+                                            }
+                                        }
+                                    },
+                                    onShowMessage = { viewModel.showMessage(it) },
                                 )
                                 AppTab.SETTINGS -> {
                                     val hasCallPhonePerm = remember(resumeTick, hasContactsPerm, hasCallLogPerm, isDefaultDialer) { viewModel.telecom.hasCallPhonePermission() }
@@ -507,7 +537,24 @@ internal fun AlHatefRoot(
                                         onRequestPerms = { safeLaunchPerms() }, onRequestDialerRole = requestDialerRole, onRequestSmsRole = requestSmsRole,
                                         onRequestScreeningRole = { safeLaunchRole(viewModel.telecom.createRequestCallScreeningIntent(), "تعذر فتح طلب خدمة الحظر") },
                                         onTestFlash = { scope.launch(Dispatchers.IO) { viewModel.telecom.blinkFlash(3) } }, onTestTts = { viewModel.telecom.speakArabic("تجربة نطق اسم المتصل من تطبيق الهاتف") },
-                                        onExportBackup = { scope.launch { val out = viewModel.buildJsonBackup(""); if (out.isNotBlank()) { pendingExportContent = out; runCatching { createDocLauncher.launch("alhatef_backup.json") }.onFailure { pendingExportContent = ""; viewModel.showMessage("لا يوجد تطبيق لحفظ الملفات") } } } },
+                                        onExportBackup = {
+                                            scope.launch {
+                                                val out = viewModel.buildJsonBackup("")
+                                                if (out.isNotBlank()) {
+                                                    val savedUri = if (settings.backupsFolderUri.isNotBlank()) {
+                                                        withContext(Dispatchers.IO) {
+                                                            com.example.util.SafFolderHelper.saveTextToFolder(app, settings.backupsFolderUri, "alhatef_backup.json", "application/json", out)
+                                                        }
+                                                    } else null
+                                                    if (savedUri != null) {
+                                                        viewModel.showMessage("تم حفظ النسخة الاحتياطية في المجلد المختار")
+                                                    } else {
+                                                        pendingExportContent = out
+                                                        runCatching { createDocLauncher.launch("alhatef_backup.json") }.onFailure { pendingExportContent = ""; viewModel.showMessage("لا يوجد تطبيق لحفظ الملفات") }
+                                                    }
+                                                }
+                                            }
+                                        },
                                         onImportBackup = { importMode = "json"; pendingBackupPassword = ""; runCatching { openDocLauncher.launch(arrayOf("application/json", "*/*")) }.onFailure { viewModel.showMessage("لا يوجد تطبيق لاختيار الملفات") } },
                                         onExportVcf = { scope.launch { val out = withContext(Dispatchers.IO) { viewModel.buildVcfExport() }; if (out.isNotBlank()) { pendingExportContent = out; runCatching { createDocLauncher.launch("alhatef_contacts.vcf") }.onFailure { pendingExportContent = ""; viewModel.showMessage("لا يوجد تطبيق لحفظ الملفات") } } } },
                                         onResetSettings = { viewModel.resetSettingsOnly() },
