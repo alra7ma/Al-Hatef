@@ -96,6 +96,9 @@ internal object PreferencesExtraKeys {
     val BACKUPS_FOLDER_URI = stringPreferencesKey("backups_folder_uri")
     val CALL_RECORDING_SOURCE = stringPreferencesKey("call_recording_source")
     val AUTO_SPEAKER_ON_RECORD = booleanPreferencesKey("auto_speaker_on_record")
+    val AUTO_CALL_RECORD_MODE = stringPreferencesKey("auto_call_record_mode")
+    val AUTO_RECORD_INCLUDE_CSV = stringPreferencesKey("auto_record_include_csv")
+    val AUTO_RECORD_EXCLUDE_CSV = stringPreferencesKey("auto_record_exclude_csv")
     val AUTO_BACKUP_INTERVAL_DAYS = intPreferencesKey("auto_backup_interval_days")
     val LAST_AUTO_BACKUP_MS = longPreferencesKey("last_auto_backup_ms")
 }
@@ -179,6 +182,9 @@ internal fun MutablePreferences.writeSettingsExtras(updated: AppSettings) {
     this[k.BACKUPS_FOLDER_URI] = updated.backupsFolderUri
     this[k.CALL_RECORDING_SOURCE] = updated.callRecordingSource
     this[k.AUTO_SPEAKER_ON_RECORD] = updated.autoSpeakerOnRecord
+    this[k.AUTO_CALL_RECORD_MODE] = updated.autoCallRecordMode
+    this[k.AUTO_RECORD_INCLUDE_CSV] = updated.autoRecordIncludeCsv
+    this[k.AUTO_RECORD_EXCLUDE_CSV] = updated.autoRecordExcludeCsv
     this[k.AUTO_BACKUP_INTERVAL_DAYS] = updated.autoBackupIntervalDays
     this[k.LAST_AUTO_BACKUP_MS] = updated.lastAutoBackupMs
 }
@@ -263,6 +269,9 @@ internal fun Preferences.applySettingsExtras(base: AppSettings): AppSettings {
         backupsFolderUri = this[k.BACKUPS_FOLDER_URI] ?: "",
         callRecordingSource = this[k.CALL_RECORDING_SOURCE] ?: "AUTO",
         autoSpeakerOnRecord = this[k.AUTO_SPEAKER_ON_RECORD] ?: true,
+        autoCallRecordMode = this[k.AUTO_CALL_RECORD_MODE] ?: "OFF",
+        autoRecordIncludeCsv = this[k.AUTO_RECORD_INCLUDE_CSV] ?: "",
+        autoRecordExcludeCsv = this[k.AUTO_RECORD_EXCLUDE_CSV] ?: "",
         autoBackupIntervalDays = this[k.AUTO_BACKUP_INTERVAL_DAYS] ?: 0,
         lastAutoBackupMs = this[k.LAST_AUTO_BACKUP_MS] ?: 0L,
     )

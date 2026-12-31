@@ -34,6 +34,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -98,10 +100,12 @@ fun MessagesScreen(
     onExportSmsBackup: () -> Unit = {},
     onShowMessage: (String) -> Unit = {},
 ) {
-    var userPickedMode by remember { mutableStateOf(false) }
-    var mode by remember { mutableIntStateOf(if (smsThreads.isNotEmpty()) 3 else 0) } // 3=inbox, 0=quick, 1=compose, 2=templates
-    var draftNumber by remember { mutableStateOf("") }
-    var draftBody by remember { mutableStateOf("") }
+    val messagesStateHolder = rememberSaveableStateHolder()
+    var userPickedMode by rememberSaveable { mutableStateOf(false) }
+    var mode by rememberSaveable { mutableIntStateOf(if (smsThreads.isNotEmpty()) 3 else 0) } // 3=inbox, 0=quick, 1=compose, 2=templates
+    var draftNumber by rememberSaveable { mutableStateOf("") }
+    var draftBody by rememberSaveable { mutableStateOf("") }
+    var query by rememberSaveable { mutableStateOf("") }
     if (activeThreadAddress != null) {
         val matched = remember(activeThreadAddress, contacts) {
             contacts.firstOrNull { c ->
@@ -143,7 +147,6 @@ fun MessagesScreen(
         if (smsThreads.isNotEmpty() && !userPickedMode) mode = 3
         else if (mode == 3 && !isDefaultSmsApp && smsThreads.isEmpty()) mode = 0
     }
-    var query by remember { mutableStateOf("") }
     var showAddTemplate by remember { mutableStateOf(false) }
     var showScheduledDialog by remember { mutableStateOf(false) }
     val selectedNumbers = remember { mutableStateListOf<String>() }
@@ -292,6 +295,7 @@ fun MessagesScreen(
             }
         }
 
+        messagesStateHolder.SaveableStateProvider(key = "sms_mode_$mode") {
         when (mode) {
             3 -> {
                 if (smsThreads.isEmpty()) {
@@ -453,6 +457,7 @@ fun MessagesScreen(
                 onCopy = onCopy,
                 onDeleteQuickReply = onDeleteQuickReply,
             )
+        }
         }
     }
 

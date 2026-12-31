@@ -56,38 +56,60 @@ object SpeakerCallRecorder {
     private val _activeSourceLabel = MutableStateFlow("")
     val activeSourceLabel: StateFlow<String> = _activeSourceLabel.asStateFlow()
 
+    private val _lastError = MutableStateFlow("")
+    val lastError: StateFlow<String> = _lastError.asStateFlow()
+
+    internal fun setLastError(msg: String) {
+        _lastError.value = msg
+    }
+
     fun hasRecordPermission(context: Context): Boolean =
         ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
 
     /**
      * Ordered list of legitimate Android [MediaRecorder.AudioSource] candidates.
-     * In AUTO mode, VOICE_CALL is attempted only via the standard public MediaRecorder API
-     * (succeeds only on devices/ROMs where the system permits it), then cleanly falls back
-     * to VOICE_COMMUNICATION -> VOICE_RECOGNITION -> MIC.
+     * In AUTO mode, VOICE_CALL is attempted via the standard public MediaRecorder API
+     * (succeeds on devices/ROMs where the system permits it), then cleanly falls back
+     * to VOICE_COMMUNICATION -> VOICE_RECOGNITION -> CAMCORDER -> MIC.
      */
     internal fun recordingSourceCandidates(preferred: String): List<Int> = when (preferred) {
+        "VOICE_CALL" -> listOf(
+            MediaRecorder.AudioSource.VOICE_CALL,
+            MediaRecorder.AudioSource.VOICE_COMMUNICATION,
+            MediaRecorder.AudioSource.VOICE_RECOGNITION,
+            MediaRecorder.AudioSource.CAMCORDER,
+            MediaRecorder.AudioSource.MIC,
+        )
         "VOICE_COMMUNICATION" -> listOf(
             MediaRecorder.AudioSource.VOICE_COMMUNICATION,
             MediaRecorder.AudioSource.VOICE_RECOGNITION,
+            MediaRecorder.AudioSource.CAMCORDER,
             MediaRecorder.AudioSource.MIC,
         )
         "VOICE_RECOGNITION" -> listOf(
             MediaRecorder.AudioSource.VOICE_RECOGNITION,
+            MediaRecorder.AudioSource.CAMCORDER,
             MediaRecorder.AudioSource.MIC,
         )
-        "MIC" -> listOf(MediaRecorder.AudioSource.MIC)
+        "MIC" -> listOf(
+            MediaRecorder.AudioSource.MIC,
+            MediaRecorder.AudioSource.CAMCORDER,
+            MediaRecorder.AudioSource.VOICE_RECOGNITION,
+        )
         else -> listOf(
             MediaRecorder.AudioSource.VOICE_CALL,
             MediaRecorder.AudioSource.VOICE_COMMUNICATION,
             MediaRecorder.AudioSource.VOICE_RECOGNITION,
+            MediaRecorder.AudioSource.CAMCORDER,
             MediaRecorder.AudioSource.MIC,
         )
     }
 
     internal fun sourceDisplayNameAr(source: Int): String = when (source) {
         MediaRecorder.AudioSource.VOICE_CALL -> "خط المكالمة (النظام)"
-        MediaRecorder.AudioSource.VOICE_COMMUNICATION -> "اتصال صوتي (VoIP/مكبر)"
+        MediaRecorder.AudioSource.VOICE_COMMUNICATION -> "اتصال صوتي (مكبر/خط)"
         MediaRecorder.AudioSource.VOICE_RECOGNITION -> "تعرف صوتي (ميكروفون)"
+        MediaRecorder.AudioSource.CAMCORDER -> "ميكروفون الكاميرا"
         else -> "الميكروفون"
     }
 
@@ -102,35 +124,64 @@ object SpeakerCallRecorder {
         targetFolderUri: String = "",
     ): Boolean {
         if (_isRecording.value) return true
-        if (!hasRecordPermission(context)) return false
+        if (!hasRecordPermission(context)) {
+            _lastError.value = "يلزم منح صلاحية الميكروفون للتسجيل"
+            return false
+        }
         val appCtx = context.applicationContext
+        val dir = recordingsDir(appCtx)
         val safeLabel = label.replace(Regex("[^\\p{L}\\p{N}_-]"), "_").take(24).ifBlank { "call" }
         val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
-        val outFile = File(recordingsDir(appCtx), "${safeLabel}_$stamp.m4a")
 
         var startedRecorder: MediaRecorder? = null
+        var startedFile: File? = null
         var usedSource = MediaRecorder.AudioSource.MIC
-        for (source in recordingSourceCandidates(preferredSource)) {
-            val attempt = tryStartWithSource(appCtx, outFile, source)
-            if (attempt != null) {
-                startedRecorder = attempt
-                usedSource = source
-                break
+        var usedExt = "m4a"
+        var lastExceptionMsg = ""
+
+        outer@ for (source in recordingSourceCandidates(preferredSource)) {
+            for (profile in CallRecordingPolicy.profilesForSource(source)) {
+                val outFile = File(dir, "${safeLabel}_$stamp.${profile.extension}")
+                val attempt = tryStartWithProfile(appCtx, outFile, source, profile)
+                if (attempt.first != null) {
+                    startedRecorder = attempt.first
+                    startedFile = outFile
+                    usedSource = source
+                    usedExt = profile.extension
+                    break@outer
+                }
+                lastExceptionMsg = attempt.second
+                if (outFile.exists()) runCatching { outFile.delete() }
             }
-            if (outFile.exists()) runCatching { outFile.delete() }
         }
 
-        val created = startedRecorder ?: return false
+        val created = startedRecorder
+        val createdFile = startedFile
+        if (created == null || createdFile == null) {
+            _lastError.value = if (lastExceptionMsg.contains("Security", ignoreCase = true)) {
+                "النظام منع الوصول لمصدر صوت المكالمة"
+            } else {
+                "تعذر تشغيل مسجّل الصوت على هذا الجهاز — جرّب تفعيل مكبر الصوت أو تغيير المصدر"
+            }
+            return false
+        }
+
         recorder = created
-        activeFile = outFile
+        activeFile = createdFile
         activeTargetFolderUri = targetFolderUri
-        _activeSourceLabel.value = sourceDisplayNameAr(usedSource)
+        _lastError.value = ""
+        _activeSourceLabel.value = "${sourceDisplayNameAr(usedSource)} (${usedExt.uppercase(Locale.US)})"
         _recordingStartedAtMs.value = System.currentTimeMillis()
         _isRecording.value = true
         return true
     }
 
-    private fun tryStartWithSource(appCtx: Context, outFile: File, audioSource: Int): MediaRecorder? {
+    private fun tryStartWithProfile(
+        appCtx: Context,
+        outFile: File,
+        audioSource: Int,
+        profile: RecordingProfile,
+    ): Pair<MediaRecorder?, String> {
         var r: MediaRecorder? = null
         return runCatching {
             val instance = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -142,19 +193,20 @@ object SpeakerCallRecorder {
             r = instance
             instance.apply {
                 setAudioSource(audioSource)
-                setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
-                setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
-                setAudioEncodingBitRate(96_000)
-                setAudioSamplingRate(44_100)
+                setOutputFormat(profile.outputFormat)
+                setAudioEncoder(profile.encoder)
+                runCatching { setAudioChannels(1) }
+                runCatching { setAudioEncodingBitRate(profile.bitRate) }
+                runCatching { setAudioSamplingRate(profile.sampleRate) }
                 setOutputFile(outFile.absolutePath)
                 prepare()
                 start()
             }
-            r
-        }.getOrElse {
+            Pair<MediaRecorder?, String>(r, "")
+        }.getOrElse { ex ->
             runCatching { r?.reset() }
             runCatching { r?.release() }
-            null
+            Pair(null, ex.javaClass.simpleName + ": " + ex.message.orEmpty())
         }
     }
 
@@ -175,8 +227,9 @@ object SpeakerCallRecorder {
         }.getOrDefault(false)
         runCatching { r.reset() }
         runCatching { r.release() }
-        if (!ok || file == null || !file.exists() || file.length() < 128L) {
+        if (!ok || file == null || !file.exists() || file.length() < 64L) {
             if (file != null && file.exists()) runCatching { file.delete() }
+            _lastError.value = "التسجيل قصير جداً أو لم يلتقط صوتاً"
             return null
         }
 
@@ -186,15 +239,17 @@ object SpeakerCallRecorder {
                 context = appCtx,
                 treeUriString = targetFolder,
                 fileName = file.name,
-                mimeType = "audio/mp4",
+                mimeType = CallRecordingPolicy.mimeTypeForFileName(file.name),
                 sourceFile = file,
             )
             if (copiedUri != null) {
                 val displayName = file.nameWithoutExtension.replace('_', ' ')
                 runCatching { file.delete() }
+                _lastError.value = ""
                 return SavedRecordingResult(displayName = displayName, savedToExternalFolder = true)
             }
         }
+        _lastError.value = ""
         return SavedRecordingResult(
             displayName = file.nameWithoutExtension.replace('_', ' '),
             savedToExternalFolder = false,
@@ -203,7 +258,7 @@ object SpeakerCallRecorder {
 
     fun listRecordings(context: Context, externalFolderUri: String = ""): List<CallRecordingItem> {
         val internalItems = recordingsDir(context)
-            .listFiles { f -> f.isFile && f.extension.equals("m4a", ignoreCase = true) }
+            .listFiles { f -> f.isFile && f.extension.lowercase(Locale.US) in CallRecordingPolicy.SUPPORTED_EXTENSIONS }
             .orEmpty()
             .map { f ->
                 CallRecordingItem(
@@ -250,10 +305,10 @@ object SpeakerCallRecorder {
     }.getOrDefault(0L)
 
     @Synchronized
-    fun togglePlayback(context: Context, item: CallRecordingItem) {
+    fun togglePlayback(context: Context, item: CallRecordingItem): Boolean {
         if (_playingId.value == item.id) {
             stopPlayback()
-            return
+            return true
         }
         stopPlayback()
         val mp = runCatching {
@@ -267,7 +322,7 @@ object SpeakerCallRecorder {
                 when {
                     item.file != null -> setDataSource(item.file.absolutePath)
                     item.contentUri != null -> setDataSource(context, item.contentUri)
-                    else -> return
+                    else -> return false
                 }
                 setOnCompletionListener { stopPlayback() }
                 setOnErrorListener { _, _, _ ->
@@ -277,9 +332,10 @@ object SpeakerCallRecorder {
                 prepare()
                 start()
             }
-        }.getOrNull() ?: return
+        }.getOrNull() ?: return false
         player = mp
         _playingId.value = item.id
+        return true
     }
 
     @Synchronized
@@ -307,9 +363,11 @@ object SpeakerCallRecorder {
                 FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
             }.getOrNull()
         } ?: return false
+        val mime = item.file?.name?.let { CallRecordingPolicy.mimeTypeForFileName(it) }
+            ?: CallRecordingPolicy.mimeTypeForFileName(item.contentUri?.toString().orEmpty())
         return runCatching {
             val intent = Intent(Intent.ACTION_SEND).apply {
-                type = "audio/mp4"
+                type = mime
                 putExtra(Intent.EXTRA_STREAM, uri)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }

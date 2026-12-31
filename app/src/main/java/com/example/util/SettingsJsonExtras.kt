@@ -81,6 +81,9 @@ internal object SettingsJsonExtras {
         o.put("backupsFolderUri", s.backupsFolderUri)
         o.put("callRecordingSource", s.callRecordingSource)
         o.put("autoSpeakerOnRecord", s.autoSpeakerOnRecord)
+        o.put("autoCallRecordMode", s.autoCallRecordMode)
+        o.put("autoRecordIncludeCsv", s.autoRecordIncludeCsv)
+        o.put("autoRecordExcludeCsv", s.autoRecordExcludeCsv)
         o.put("autoBackupIntervalDays", s.autoBackupIntervalDays)
         o.put("lastAutoBackupMs", s.lastAutoBackupMs)
     }
@@ -160,8 +163,12 @@ internal object SettingsJsonExtras {
         recordingsFolderUri = o.optString("recordingsFolderUri", base.recordingsFolderUri),
         backupsFolderUri = o.optString("backupsFolderUri", base.backupsFolderUri),
         callRecordingSource = o.optString("callRecordingSource", base.callRecordingSource)
-            .takeIf { it in setOf("AUTO", "VOICE_COMMUNICATION", "VOICE_RECOGNITION", "MIC") } ?: "AUTO",
+            .takeIf { it in setOf("AUTO", "VOICE_CALL", "VOICE_COMMUNICATION", "VOICE_RECOGNITION", "MIC") } ?: "AUTO",
         autoSpeakerOnRecord = o.optBoolean("autoSpeakerOnRecord", base.autoSpeakerOnRecord),
+        autoCallRecordMode = o.optString("autoCallRecordMode", base.autoCallRecordMode)
+            .takeIf { it in setOf("OFF", "ALL", "ONLY_LISTED", "ALL_EXCEPT") } ?: "OFF",
+        autoRecordIncludeCsv = o.optString("autoRecordIncludeCsv", base.autoRecordIncludeCsv),
+        autoRecordExcludeCsv = o.optString("autoRecordExcludeCsv", base.autoRecordExcludeCsv),
         autoBackupIntervalDays = o.optInt("autoBackupIntervalDays", base.autoBackupIntervalDays)
             .takeIf { it in setOf(0, 1, 7, 30) } ?: 0,
         lastAutoBackupMs = o.optLong("lastAutoBackupMs", base.lastAutoBackupMs).coerceAtLeast(0L),

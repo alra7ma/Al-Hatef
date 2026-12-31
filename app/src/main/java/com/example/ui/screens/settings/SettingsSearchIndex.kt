@@ -98,11 +98,12 @@ internal fun buildSettingsSearchIndex(): List<SettingsSearchEntry> = listOf(
     SettingsSearchEntry("مسح سجل المكالمات", "الأدوات والشرائح", "حذف جميع سجلات المكالمات من الجهاز", "مسح حذف سجل مكالمات clear call log", SettingsRoute.TOOLS_SIMS, Icons.Default.History, SettingsBadgeColors.Red),
 
     // Appearance, Tabs, Tags & Contacts behavior
+    SettingsSearchEntry("جهات الاتصال ومظهرها", "المكالمات", "العرض الشبكي أو القائمة، بطاقتي، الوسوم والأحجام مع معاينة حية", "جهات اتصال أسماء عرض شبكي قائمة أعمدة بطاقتي وسوم معاينة vivo v25e contacts", SettingsRoute.CONTACTS_SETTINGS, Icons.Default.People, SettingsBadgeColors.Coral),
     SettingsSearchEntry("المظهر والسمة والألوان", "المظهر والتنظيم", "اختيار السمة الفاتحة أو الداكنة أو AMOLED ومقياس الخط", "مظهر سمة ألوان داكن فاتح أسود خط حجم بطاقة theme font dark light amoled", SettingsRoute.APPEARANCE, Icons.Default.Palette, SettingsBadgeColors.Purple),
-    SettingsSearchEntry("إظهار بطاقتي أعلى جهات الاتصال", "المظهر والتنظيم", "عرض بطاقة معلوماتك الشخصية أعلى تبويب الأسماء", "بطاقتي شخصية أسماء my card", SettingsRoute.APPEARANCE, Icons.Default.Badge, SettingsBadgeColors.Blue),
-    SettingsSearchEntry("عند الضغط على جهة اتصال في الأسماء", "المظهر والتنظيم", "فتح بطاقة جهة الاتصال أو الاتصال المباشر فوراً", "ضغط أسماء جهات اتصال تفاصيل اتصال مباشر contacts tap", SettingsRoute.APPEARANCE, Icons.Default.People, SettingsBadgeColors.Indigo),
+    SettingsSearchEntry("إظهار بطاقتي أعلى جهات الاتصال", "المظهر والتنظيم", "عرض بطاقة معلوماتك الشخصية أعلى تبويب الأسماء", "بطاقتي شخصية أسماء my card", SettingsRoute.CONTACTS_SETTINGS, Icons.Default.Badge, SettingsBadgeColors.Blue),
+    SettingsSearchEntry("عند الضغط على جهة اتصال في الأسماء", "المظهر والتنظيم", "فتح بطاقة جهة الاتصال أو الاتصال المباشر فوراً", "ضغط أسماء جهات اتصال تفاصيل اتصال مباشر contacts tap", SettingsRoute.CONTACTS_SETTINGS, Icons.Default.People, SettingsBadgeColors.Indigo),
     SettingsSearchEntry("ترتيب التبويبات وتبويب البداية", "المظهر والتنظيم", "تخصيص التبويب الافتراضي عند فتح الهاتف وترتيب وإخفاء التبويبات", "تبويب بداية فتح التطبيق ترتيب إخفاء شريط سفلي start tab order", SettingsRoute.APPEARANCE, Icons.Default.ViewCarousel, SettingsBadgeColors.Teal),
-    SettingsSearchEntry("إدارة الوسوم والتصنيفات", "المظهر والتنظيم", "إضافة وتعديل وحذف وسوم جهات الاتصال", "وسوم تصنيفات مجموعات tags labels", SettingsRoute.APPEARANCE, Icons.AutoMirrored.Filled.Label, SettingsBadgeColors.Orange),
+    SettingsSearchEntry("إدارة الوسوم والتصنيفات", "المظهر والتنظيم", "إضافة وتعديل وحذف وسوم جهات الاتصال", "وسوم تصنيفات مجموعات tags labels", SettingsRoute.CONTACTS_SETTINGS, Icons.AutoMirrored.Filled.Label, SettingsBadgeColors.Orange),
 
     // Blocking & Other Apps
     SettingsSearchEntry("حظر المكالمات", "الحماية", "قائمة الحظر، المخفية، غير المسجلة، الدولية والمتصل المتكرر", "حظر إزعاج مخفي دولي غير مسجل متكرر قائمة spam block", SettingsRoute.CALL_BLOCKING, Icons.Default.Block, SettingsBadgeColors.Red),

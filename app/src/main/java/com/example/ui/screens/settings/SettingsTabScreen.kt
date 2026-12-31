@@ -20,6 +20,7 @@ import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.PhoneInTalk
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SimCard
@@ -35,7 +36,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -43,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.model.AppSettings
 import com.example.data.model.AppTab
+import com.example.data.model.ContactEntry
 import com.example.system.FakeCallReceiver
 import com.example.system.FloatingPreviewMode
 import com.example.system.FloatingPreviewOverlay
@@ -58,6 +64,7 @@ fun SettingsTabScreen(
     isScreeningHolder: Boolean,
     hasOverlayPerm: Boolean = false,
     quickReplies: List<String> = emptyList(),
+    allContacts: List<ContactEntry> = emptyList(),
     onRequestOverlayPerm: () -> Unit = {},
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
     onPinTab: (AppTab) -> Unit,
@@ -85,9 +92,19 @@ fun SettingsTabScreen(
     onResetSettings: () -> Unit,
 ) {
     val context = LocalContext.current
-    val backStack = remember { mutableStateListOf(SettingsRoute.MAIN) }
+    val backStack = rememberSaveable(
+        saver = listSaver(
+            save = { list -> list.map { it.name } },
+            restore = { saved ->
+                saved.mapNotNull { name -> runCatching { SettingsRoute.valueOf(name) }.getOrNull() }
+                    .ifEmpty { listOf(SettingsRoute.MAIN) }
+                    .toMutableStateList()
+            },
+        ),
+    ) { mutableStateListOf(SettingsRoute.MAIN) }
+    val routeStateHolder = rememberSaveableStateHolder()
     val currentRoute = backStack.lastOrNull() ?: SettingsRoute.MAIN
-    var searchQuery by remember { mutableStateOf("") }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
     var openPreviewSection by remember { mutableStateOf<FloatingPreviewMode?>(null) }
     val isFloatingShowing by FloatingPreviewOverlay.isShowing.collectAsStateWithLifecycle()
     val cardCorner = settings.cardCornerRadiusDp.coerceIn(12, 28).dp
@@ -97,10 +114,15 @@ fun SettingsTabScreen(
     }
 
     fun goBack() {
-        if (backStack.size > 1) backStack.removeAt(backStack.lastIndex)
+        if (backStack.size > 1) {
+            val popped = backStack.removeAt(backStack.lastIndex)
+            routeStateHolder.removeState(popped.name)
+        }
     }
 
-    BackHandler(enabled = backStack.size > 1) { goBack() }
+    BackHandler(enabled = backStack.size > 1 || searchQuery.isNotBlank()) {
+        if (backStack.size > 1) goBack() else searchQuery = ""
+    }
 
     fun openFloatingFor(section: FloatingPreviewMode) {
         openPreviewSection = section
@@ -155,7 +177,8 @@ fun SettingsTabScreen(
             transitionSpec = { fadeIn(tween(120)) togetherWith fadeOut(tween(90)) },
             label = "settings_nav",
         ) { route ->
-            when (route) {
+            routeStateHolder.SaveableStateProvider(key = route.name) {
+                when (route) {
                 SettingsRoute.MAIN -> SettingsMainHomePage(
                     settings = settings,
                     isDefaultDialer = isDefaultDialer,
@@ -233,6 +256,15 @@ fun SettingsTabScreen(
                     onBack = ::goBack,
                     onUpdateSettings = onUpdateSettings,
                 )
+                SettingsRoute.CONTACTS_SETTINGS -> ContactsSettingsPage(
+                    settings = settings,
+                    cornerDp = cardCorner,
+                    onAddTag = onAddTag,
+                    onRenameTag = onRenameTag,
+                    onDeleteTag = onDeleteTag,
+                    onBack = ::goBack,
+                    onUpdateSettings = onUpdateSettings,
+                )
                 SettingsRoute.KEYPAD -> KeypadSettingsPage(
                     settings = settings,
                     cornerDp = cardCorner,
@@ -262,6 +294,7 @@ fun SettingsTabScreen(
                 )
                 SettingsRoute.CALL_RECORDINGS -> CallRecordingsPage(
                     settings = settings,
+                    allContacts = allContacts,
                     onUpdateSettings = onUpdateSettings,
                     onBack = ::goBack,
                     onShowMessage = onShowMessage,
@@ -336,6 +369,7 @@ fun SettingsTabScreen(
                     onExportVcf = onExportVcf,
                     onResetSettings = onResetSettings,
                 )
+            }
             }
         }
     }
@@ -444,6 +478,7 @@ private fun SettingsMainHomePage(
                     SettingsNavRow("النغمة والاهتزاز والفلاش", "نغمة الرنين، الاهتزاز، وميض الفلاش، نطق الاسم", icon = Icons.Default.NotificationsActive, iconColor = SettingsBadgeColors.Amber, showDividerAfter = true) { onNavigate(SettingsRoute.RINGTONE_VIBRATION) }
                     SettingsNavRow("شاشة المكالمة والخلفيات", "الواردة، الجارية، والصادرة مع معاينة خاصة لكل حالة", icon = Icons.Default.PhoneInTalk, iconColor = SettingsBadgeColors.Indigo, showDividerAfter = true) { onNavigate(SettingsRoute.CALL_SCREEN) }
                     SettingsNavRow("سجل المكالمات ومظهره", "التجميع، التفاصيل، السحب، والزر العائم مع معاينة حية", icon = Icons.Default.History, iconColor = SettingsBadgeColors.Blue, showDividerAfter = true) { onNavigate(SettingsRoute.RECENTS_CALLING) }
+                    SettingsNavRow("جهات الاتصال ومظهرها", "العرض الشبكي أو القائمة، بطاقتي، الوسوم والأحجام مع معاينة حية", icon = Icons.Default.People, iconColor = SettingsBadgeColors.Coral, showDividerAfter = true) { onNavigate(SettingsRoute.CONTACTS_SETTINGS) }
                     SettingsNavRow("لوحة الأرقام ومظهرها", "رمز زر الاتصال، أزرار الشريحتين، الأحرف T9 مع معاينة حية", icon = Icons.Default.Dialpad, iconColor = SettingsBadgeColors.Teal, showDividerAfter = false) { onNavigate(SettingsRoute.KEYPAD) }
                 }
             }

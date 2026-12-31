@@ -65,6 +65,7 @@ import com.example.system.CallReminderScheduler
 import com.example.ui.theme.SalmonDeep
 import com.example.ui.theme.SalmonPrimary
 import com.example.util.ArabicPhoneUtils
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -126,10 +127,18 @@ fun InCallScreen(
     val context = LocalContext.current
     val recordPermLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted && !isPreview) {
-            if (settings.autoSpeakerOnRecord && !state.isSpeaker && !state.isBluetooth) CallManager.setSpeaker(true)
+            val needSpeaker = settings.autoSpeakerOnRecord && !state.isSpeaker && !state.isBluetooth
+            if (needSpeaker) CallManager.setSpeaker(true)
             val label = state.callerName.ifBlank { state.number }.ifBlank { "مكالمة" }
-            val ok = SpeakerCallRecorder.startRecording(context, label, settings.callRecordingSource, settings.recordingsFolderUri)
-            Toast.makeText(context, if (ok) "بدأ التسجيل (${SpeakerCallRecorder.activeSourceLabel.value})" else "تعذر بدء التسجيل", Toast.LENGTH_SHORT).show()
+            scope.launch {
+                if (needSpeaker) delay(280L)
+                val ok = withContext(Dispatchers.IO) {
+                    SpeakerCallRecorder.startRecording(context, label, settings.callRecordingSource, settings.recordingsFolderUri)
+                }
+                val msg = if (ok) "بدأ التسجيل (${SpeakerCallRecorder.activeSourceLabel.value})"
+                else SpeakerCallRecorder.lastError.value.ifBlank { "تعذر بدء التسجيل" }
+                Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+            }
         } else if (!granted) {
             Toast.makeText(context, "يلزم منح صلاحية الميكروفون للتسجيل", Toast.LENGTH_SHORT).show()
         }
@@ -463,12 +472,30 @@ fun InCallScreen(
                     onToggleRecord = {
                         if (isPreview) return@InCallActiveControls
                         if (isRecording) {
-                            val saved = SpeakerCallRecorder.stopRecording(context)
-                            Toast.makeText(context, when { saved == null -> "تم إيقاف التسجيل"; saved.savedToExternalFolder -> "تم الحفظ في المجلد المختار"; else -> "تم حفظ التسجيل" }, Toast.LENGTH_SHORT).show()
+                            scope.launch {
+                                val saved = withContext(Dispatchers.IO) { SpeakerCallRecorder.stopRecording(context) }
+                                Toast.makeText(
+                                    context,
+                                    when {
+                                        saved == null -> SpeakerCallRecorder.lastError.value.ifBlank { "تم إيقاف التسجيل" }
+                                        saved.savedToExternalFolder -> "تم الحفظ في المجلد المختار"
+                                        else -> "تم حفظ التسجيل"
+                                    },
+                                    Toast.LENGTH_SHORT,
+                                ).show()
+                            }
                         } else if (SpeakerCallRecorder.hasRecordPermission(context)) {
-                            if (settings.autoSpeakerOnRecord && !state.isSpeaker && !state.isBluetooth) CallManager.setSpeaker(true)
-                            val ok = SpeakerCallRecorder.startRecording(context, displayTitle, settings.callRecordingSource, settings.recordingsFolderUri)
-                            Toast.makeText(context, if (ok) "بدأ التسجيل (${SpeakerCallRecorder.activeSourceLabel.value})" else "تعذر بدء التسجيل", Toast.LENGTH_SHORT).show()
+                            val needSpeaker = settings.autoSpeakerOnRecord && !state.isSpeaker && !state.isBluetooth
+                            if (needSpeaker) CallManager.setSpeaker(true)
+                            scope.launch {
+                                if (needSpeaker) delay(280L)
+                                val ok = withContext(Dispatchers.IO) {
+                                    SpeakerCallRecorder.startRecording(context, displayTitle, settings.callRecordingSource, settings.recordingsFolderUri)
+                                }
+                                val msg = if (ok) "بدأ التسجيل (${SpeakerCallRecorder.activeSourceLabel.value})"
+                                else SpeakerCallRecorder.lastError.value.ifBlank { "تعذر بدء التسجيل" }
+                                Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                            }
                         } else {
                             runCatching { recordPermLauncher.launch(Manifest.permission.RECORD_AUDIO) }
                                 .onFailure { Toast.makeText(context, "تعذر طلب صلاحية الميكروفون", Toast.LENGTH_SHORT).show() }

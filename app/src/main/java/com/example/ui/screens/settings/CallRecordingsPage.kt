@@ -58,6 +58,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.call.CallRecordingItem
 import com.example.call.SpeakerCallRecorder
 import com.example.data.model.AppSettings
+import com.example.data.model.ContactEntry
 import com.example.ui.components.appFilterChipColors
 import com.example.util.ArabicPhoneUtils
 import com.example.util.SafFolderHelper
@@ -70,6 +71,7 @@ import kotlinx.coroutines.withContext
 @Composable
 internal fun CallRecordingsPage(
     settings: AppSettings,
+    allContacts: List<ContactEntry> = emptyList(),
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
     onBack: () -> Unit,
     onShowMessage: (String) -> Unit,
@@ -79,7 +81,9 @@ internal fun CallRecordingsPage(
     val startedAt by SpeakerCallRecorder.recordingStartedAtMs.collectAsStateWithLifecycle()
     val playingId by SpeakerCallRecorder.playingId.collectAsStateWithLifecycle()
     val activeSource by SpeakerCallRecorder.activeSourceLabel.collectAsStateWithLifecycle()
+    val lastError by SpeakerCallRecorder.lastError.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
+    var hasMicPerm by remember { mutableStateOf(SpeakerCallRecorder.hasRecordPermission(context)) }
     var recordings by remember { mutableStateOf<List<CallRecordingItem>>(emptyList()) }
     var elapsedSec by remember { mutableLongStateOf(0L) }
 
@@ -115,17 +119,28 @@ internal fun CallRecordingsPage(
         }
     }
 
+    var startAfterPerm by remember { mutableStateOf(false) }
     val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) {
-            val started = SpeakerCallRecorder.startRecording(
-                context = context,
-                label = "تسجيل",
-                preferredSource = settings.callRecordingSource,
-                targetFolderUri = settings.recordingsFolderUri,
-            )
-            if (!started) onShowMessage("تعذر بدء التسجيل الصوتي")
+        hasMicPerm = granted
+        if (granted && startAfterPerm) {
+            startAfterPerm = false
+            scope.launch {
+                val started = withContext(Dispatchers.IO) {
+                    SpeakerCallRecorder.startRecording(
+                        context = context,
+                        label = "تسجيل",
+                        preferredSource = settings.callRecordingSource,
+                        targetFolderUri = settings.recordingsFolderUri,
+                    )
+                }
+                if (!started) {
+                    onShowMessage(SpeakerCallRecorder.lastError.value.ifBlank { "تعذر بدء التسجيل الصوتي" })
+                }
+            }
         } else {
-            onShowMessage("يلزم منح صلاحية الميكروفون للتسجيل")
+            startAfterPerm = false
+            if (!granted) onShowMessage("يلزم منح صلاحية الميكروفون للتسجيل")
+            else onShowMessage("تم منح صلاحية الميكروفون بنجاح")
         }
     }
 
@@ -138,6 +153,7 @@ internal fun CallRecordingsPage(
     val sourceOptions = remember {
         listOf(
             "AUTO" to "تلقائي (الأفضل)",
+            "VOICE_CALL" to "خط المكالمة",
             "VOICE_COMMUNICATION" to "اتصال صوتي",
             "VOICE_RECOGNITION" to "تعرف صوتي",
             "MIC" to "الميكروفون",
@@ -189,6 +205,32 @@ internal fun CallRecordingsPage(
                             )
                         }
                     }
+                    if (lastError.isNotBlank() && !isRecording) {
+                        Surface(shape = RoundedCornerShape(14.dp), color = SettingsBadgeColors.Red.copy(alpha = 0.1f)) {
+                            Text(
+                                text = lastError,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = SettingsBadgeColors.Red,
+                                fontWeight = FontWeight.Medium,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            )
+                        }
+                    }
+                    if (!hasMicPerm) {
+                        OutlinedButton(
+                            onClick = {
+                                startAfterPerm = false
+                                runCatching { permLauncher.launch(Manifest.permission.RECORD_AUDIO) }
+                                    .onFailure { onShowMessage("تعذر طلب صلاحية الميكروفون") }
+                            },
+                            shape = RoundedCornerShape(50),
+                            modifier = Modifier.testTag("grant_mic_permission_btn"),
+                        ) {
+                            Icon(Icons.Default.Mic, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("منح صلاحية الميكروفون للتسجيل", fontWeight = FontWeight.Bold)
+                        }
+                    }
                     Text(
                         text = "أثناء المكالمة يستخدم التطبيق المصادر الرسمية المتاحة فقط. إذا قيّد النظام خط المكالمة، يمكنك استخدام مكبر الصوت لالتقاط الطرفين بوضوح بعد إبلاغ الطرف الآخر.",
                         style = MaterialTheme.typography.bodySmall,
@@ -197,23 +239,33 @@ internal fun CallRecordingsPage(
                     Button(
                         onClick = {
                             if (isRecording) {
-                                val saved = SpeakerCallRecorder.stopRecording(context)
-                                refreshList()
-                                val msg = when {
-                                    saved == null -> "تم إيقاف التسجيل"
-                                    saved.savedToExternalFolder -> "تم حفظ التسجيل في المجلد المختار"
-                                    else -> "تم حفظ التسجيل في مجلد التطبيق الداخلي"
+                                scope.launch {
+                                    val saved = withContext(Dispatchers.IO) { SpeakerCallRecorder.stopRecording(context) }
+                                    refreshList()
+                                    val msg = when {
+                                        saved == null -> SpeakerCallRecorder.lastError.value.ifBlank { "تم إيقاف التسجيل" }
+                                        saved.savedToExternalFolder -> "تم حفظ التسجيل في المجلد المختار"
+                                        else -> "تم حفظ التسجيل في مجلد التطبيق الداخلي"
+                                    }
+                                    onShowMessage(msg)
                                 }
-                                onShowMessage(msg)
                             } else if (SpeakerCallRecorder.hasRecordPermission(context)) {
-                                val ok = SpeakerCallRecorder.startRecording(
-                                    context = context,
-                                    label = "تسجيل",
-                                    preferredSource = settings.callRecordingSource,
-                                    targetFolderUri = settings.recordingsFolderUri,
-                                )
-                                if (!ok) onShowMessage("تعذر بدء التسجيل الصوتي")
+                                hasMicPerm = true
+                                scope.launch {
+                                    val ok = withContext(Dispatchers.IO) {
+                                        SpeakerCallRecorder.startRecording(
+                                            context = context,
+                                            label = "تسجيل",
+                                            preferredSource = settings.callRecordingSource,
+                                            targetFolderUri = settings.recordingsFolderUri,
+                                        )
+                                    }
+                                    if (!ok) {
+                                        onShowMessage(SpeakerCallRecorder.lastError.value.ifBlank { "تعذر بدء التسجيل الصوتي" })
+                                    }
+                                }
                             } else {
+                                startAfterPerm = true
                                 runCatching { permLauncher.launch(Manifest.permission.RECORD_AUDIO) }
                                     .onFailure { onShowMessage("تعذر طلب صلاحية الميكروفون") }
                             }
@@ -231,6 +283,15 @@ internal fun CallRecordingsPage(
                     }
                 }
             }
+        }
+        item {
+            SettingsSectionHeader("التسجيل التلقائي للمكالمات")
+            AutoCallRecordRulesCard(
+                settings = settings,
+                allContacts = allContacts,
+                onUpdateSettings = onUpdateSettings,
+                onShowMessage = onShowMessage,
+            )
         }
         item {
             SettingsSectionHeader("مكان حفظ التسجيلات")
@@ -341,7 +402,11 @@ internal fun CallRecordingsPage(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
-                            IconButton(onClick = { SpeakerCallRecorder.togglePlayback(context, rec) }) {
+                            IconButton(onClick = {
+                                if (!SpeakerCallRecorder.togglePlayback(context, rec)) {
+                                    onShowMessage("تعذر تشغيل هذا التسجيل")
+                                }
+                            }) {
                                 Icon(
                                     if (isPlaying) Icons.Default.Stop else Icons.Default.PlayArrow,
                                     contentDescription = if (isPlaying) "إيقاف" else "تشغيل",
@@ -360,14 +425,12 @@ internal fun CallRecordingsPage(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy((-14).dp),
                             ) {
-                                if (rec.contentUri != null) {
-                                    IconButton(onClick = {
-                                        if (!SpeakerCallRecorder.shareRecording(context, rec)) {
-                                            onShowMessage("تعذر مشاركة التسجيل")
-                                        }
-                                    }) {
-                                        Icon(Icons.Default.Share, contentDescription = "مشاركة التسجيل", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+                                IconButton(onClick = {
+                                    if (!SpeakerCallRecorder.shareRecording(context, rec)) {
+                                        onShowMessage("تعذر مشاركة التسجيل")
                                     }
+                                }) {
+                                    Icon(Icons.Default.Share, contentDescription = "مشاركة التسجيل", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
                                 }
                                 IconButton(onClick = {
                                     SpeakerCallRecorder.deleteRecording(context, rec)

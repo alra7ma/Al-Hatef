@@ -55,6 +55,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -247,7 +248,7 @@ private fun VivoRecentsViewportContent(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Icon(Icons.Default.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
-                        Text("ابحث في السجل بالاسم أو الرقم...", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("ابحث في السجل", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
 
@@ -516,6 +517,8 @@ internal fun VivoV25eRecentsFloatingPreviewHost(
     visible: Boolean,
     onDismiss: () -> Unit,
     onRestore: () -> Unit,
+    initialScale: Float = VIVO_DEFAULT_IN_APP_SCALE,
+    initialOffsetYDp: Dp = 0.dp,
     modifier: Modifier = Modifier,
 ) {
     VivoV25eDraggablePreviewHost(
@@ -525,6 +528,8 @@ internal fun VivoV25eRecentsFloatingPreviewHost(
         modifier = modifier,
         restoreLabel = "معاينة السجل",
         onToggleSystemFloating = null,
+        initialScale = initialScale,
+        initialOffsetYDp = initialOffsetYDp,
     ) { scale ->
         VivoV25eRecentsPreview(
             settings = settings,

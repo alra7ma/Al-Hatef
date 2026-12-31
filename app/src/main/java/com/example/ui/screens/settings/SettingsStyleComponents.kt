@@ -72,6 +72,7 @@ internal enum class SettingsRoute {
     CALL_SCREEN_OUTGOING,
     CALL_BUTTON_ORDER,
     RECENTS_CALLING,
+    CONTACTS_SETTINGS,
     KEYPAD,
     TOOLS_SIMS,
     CALL_RECORDINGS,

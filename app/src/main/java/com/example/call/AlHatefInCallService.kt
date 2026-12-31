@@ -11,6 +11,7 @@ import android.telecom.InCallService
 import androidx.core.app.NotificationCompat
 import com.example.AlHatefApp
 import com.example.R
+import com.example.data.model.AppSettings
 import com.example.util.ArabicPhoneUtils
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -29,6 +30,8 @@ class AlHatefInCallService : InCallService() {
     @Volatile private var disconnectVibrate = true
     @Volatile private var connectVibrate = false
     @Volatile private var privacyLoaded = false
+    @Volatile private var latestSettings = AppSettings()
+    @Volatile private var autoRecordAttemptedForActiveCall = false
     private var prevCallState = Call.STATE_NEW
 
     private var lastLookedUpNumber: String = ""
@@ -41,6 +44,7 @@ class AlHatefInCallService : InCallService() {
         if (app != null) {
             serviceScope.launch {
                 app.preferences.settingsFlow.collectLatest { s ->
+                    latestSettings = s
                     hideOnLockscreen = s.hideCallerOnLockscreen
                     disconnectVibrate = s.disconnectVibrate
                     connectVibrate = s.connectVibrate
@@ -55,8 +59,11 @@ class AlHatefInCallService : InCallService() {
             CallManager.state.collectLatest { st ->
                 val becameActive = prevCallState != Call.STATE_ACTIVE && st.callState == Call.STATE_ACTIVE
                 prevCallState = st.callState
-                if (becameActive && connectVibrate) {
-                    (application as? AlHatefApp)?.telecomHelper?.vibrateTap(enabled = true, strong = false)
+                if (becameActive) {
+                    if (connectVibrate) {
+                        (application as? AlHatefApp)?.telecomHelper?.vibrateTap(enabled = true, strong = false)
+                    }
+                    maybeStartAutoRecording(st)
                 }
                 if (st.hasCall && st.number.isNotBlank() && st.number != "رقم مخفي" && st.callerName.isBlank() && st.number != lastLookedUpNumber) {
                     lastLookedUpNumber = st.number
@@ -77,11 +84,48 @@ class AlHatefInCallService : InCallService() {
                     if (privacyLoaded) postCallNotification(st)
                 } else {
                     lastLookedUpNumber = ""
+                    autoRecordAttemptedForActiveCall = false
                     InCallBubbleOverlay.hide()
-                    SpeakerCallRecorder.stopRecording(applicationContext)
+                    if (SpeakerCallRecorder.isRecording.value) {
+                        serviceScope.launch(Dispatchers.IO) {
+                            SpeakerCallRecorder.stopRecording(applicationContext)
+                        }
+                    }
                     getSystemService(NotificationManager::class.java)?.cancel(NOTIFICATION_ID)
                 }
             }
+        }
+    }
+
+    private fun maybeStartAutoRecording(st: ActiveCallUiState) {
+        if (!st.hasCall || autoRecordAttemptedForActiveCall || SpeakerCallRecorder.isRecording.value) return
+        val s = latestSettings
+        val shouldRecord = CallRecordingPolicy.shouldAutoRecord(
+            number = st.number,
+            modeKey = s.autoCallRecordMode,
+            includeRaw = s.autoRecordIncludeCsv,
+            excludeRaw = s.autoRecordExcludeCsv,
+        )
+        if (!shouldRecord) return
+        autoRecordAttemptedForActiveCall = true
+        if (!SpeakerCallRecorder.hasRecordPermission(applicationContext)) {
+            SpeakerCallRecorder.setLastError("يلزم منح صلاحية الميكروفون للتسجيل التلقائي")
+            return
+        }
+        val label = st.callerName.ifBlank { st.number }.ifBlank { "مكالمة" }
+        val shouldEnableSpeaker = s.autoSpeakerOnRecord && !st.isSpeaker && !st.isBluetooth
+        serviceScope.launch(Dispatchers.IO) {
+            if (shouldEnableSpeaker) {
+                withContext(Dispatchers.Main.immediate) { CallManager.setSpeaker(true) }
+                delay(320L)
+            }
+            if (!CallManager.state.value.hasCall || SpeakerCallRecorder.isRecording.value) return@launch
+            SpeakerCallRecorder.startRecording(
+                context = applicationContext,
+                label = label,
+                preferredSource = s.callRecordingSource,
+                targetFolderUri = s.recordingsFolderUri,
+            )
         }
     }
 
@@ -231,8 +275,13 @@ class AlHatefInCallService : InCallService() {
                     }
                 }
             }
+            autoRecordAttemptedForActiveCall = false
             InCallBubbleOverlay.hide()
-            SpeakerCallRecorder.stopRecording(applicationContext)
+            if (SpeakerCallRecorder.isRecording.value) {
+                serviceScope.launch(Dispatchers.IO) {
+                    SpeakerCallRecorder.stopRecording(applicationContext)
+                }
+            }
             val nm = getSystemService(NotificationManager::class.java)
             nm?.cancel(NOTIFICATION_ID)
         }

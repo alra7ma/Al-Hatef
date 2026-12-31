@@ -1,13 +1,15 @@
 package com.example.ui.screens.settings
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -20,14 +22,10 @@ import androidx.compose.material.icons.filled.Dialpad
 import androidx.compose.material.icons.filled.FormatColorText
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Keyboard
-import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Numbers
 import androidx.compose.material.icons.filled.Palette
-import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.PhoneInTalk
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.SimCard
@@ -36,27 +34,25 @@ import androidx.compose.material.icons.filled.Swipe
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.data.model.AppSettings
-import com.example.data.model.AppTab
-import com.example.data.model.AppThemeMode
 import com.example.data.model.SwipeAction
+import com.example.ui.components.appFilterChipColors
 
 /**
  * Unified hub consolidating every Recents / Call Log setting in one place.
@@ -72,13 +68,18 @@ internal fun RecentsAndCallingPage(
 ) {
     // Auto-open the Vivo V25e Recents preview when entering this page; it closes automatically on exit.
     var previewVisible by remember { mutableStateOf(true) }
+    val density = LocalDensity.current
+    var headerHeightPx by remember { mutableIntStateOf(0) }
+    val previewScale = 0.68f
+    val previewSlotHeightDp = remember {
+        ((VIVO_VIEWPORT_H_DP.value * (VIVO_BASE_SCREEN_W_DP.value / VIVO_VIEWPORT_W_DP.value) +
+            VIVO_FRAME_TOP_DP.value + VIVO_FRAME_CHIN_DP.value) * previewScale + 20f).dp
+    }
+    val initialOffsetYDp = remember(headerHeightPx, density) {
+        if (headerHeightPx > 0) with(density) { headerHeightPx.toDp() } + 8.dp else 88.dp
+    }
 
-    val chipColors = FilterChipDefaults.filterChipColors(
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        selectedContainerColor = settingsAccent(),
-        selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-        selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary,
-    )
+    val chipColors = appFilterChipColors()
 
     Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
@@ -87,38 +88,25 @@ internal fun RecentsAndCallingPage(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             item {
-                SettingsPageHeader(
-                    title = "سجل المكالمات ومظهره",
-                    subtitle = "كل إعدادات التجميع والتفاصيل والسحب والأحجام في مكان واحد",
-                    showBack = true,
-                    onBack = onBack,
-                    trailingAction = {
-                        Surface(
-                            onClick = { previewVisible = !previewVisible },
-                            shape = RoundedCornerShape(50),
-                            color = if (previewVisible) settingsAccent() else MaterialTheme.colorScheme.surfaceContainerHigh,
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                Icon(
-                                    Icons.Default.PhoneAndroid,
-                                    contentDescription = if (previewVisible) "إخفاء معاينة Vivo V25e" else "إظهار معاينة Vivo V25e",
-                                    tint = if (previewVisible) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.size(18.dp),
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Box(modifier = Modifier.onSizeChanged { headerHeightPx = it.height }) {
+                        SettingsPageHeader(
+                            title = "سجل المكالمات ومظهره",
+                            subtitle = "تحكم كامل في التجميع والتفاصيل والسحب والأحجام مع معاينة حية",
+                            showBack = true,
+                            onBack = onBack,
+                            trailingAction = {
+                                VivoSingleCallPreviewToggle(
+                                    previewVisible = previewVisible,
+                                    onToggle = { previewVisible = !previewVisible },
                                 )
-                                Text(
-                                    text = if (previewVisible) "إخفاء" else "معاينة",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (previewVisible) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-                                )
-                            }
-                        }
-                    },
-                )
+                            },
+                        )
+                    }
+                    AnimatedVisibility(visible = previewVisible) {
+                        Spacer(modifier = Modifier.fillMaxWidth().height(previewSlotHeightDp))
+                    }
+                }
             }
 
             // 1. Tap behavior, start tab, safety & privacy lock
@@ -308,12 +296,24 @@ internal fun RecentsAndCallingPage(
                     ) { v -> onUpdateSettings { it.copy(recentsKeepKeypadOpen = v) } }
                 }
             }
+
+            // 6. Theme, Font & Contrast inside Recents
+            item {
+                SettingsSectionHeader("السمة والخط والتباين")
+                SettingsQuickThemeCard(
+                    settings = settings,
+                    cornerDp = cornerDp,
+                    onUpdateSettings = onUpdateSettings,
+                )
+            }
         }
 
         // Auto-opened, draggable, pinch-to-zoom Vivo V25e Recents live preview
         VivoV25eRecentsFloatingPreviewHost(
             settings = settings,
             visible = previewVisible,
+            initialScale = previewScale,
+            initialOffsetYDp = initialOffsetYDp,
             onDismiss = { previewVisible = false },
             onRestore = { previewVisible = true },
         )

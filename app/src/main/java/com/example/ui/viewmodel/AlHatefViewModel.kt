@@ -266,22 +266,60 @@ class AlHatefViewModel(application: Application) : AndroidViewModel(application)
         _clipboardPhones.value = emptyList()
     }
 
+    private data class NavEntry(val tab: AppTab, val toolsDest: ToolsDestination = ToolsDestination.HUB)
+
+    private val navBackStack = ArrayDeque<NavEntry>()
+
+    private fun pushCurrentNavIfDifferent(targetTab: AppTab, targetDest: ToolsDestination) {
+        val current = NavEntry(_selectedTab.value, _toolsDest.value)
+        val target = NavEntry(targetTab, targetDest)
+        if (current != target && navBackStack.lastOrNull() != current) {
+            navBackStack.addLast(current)
+            if (navBackStack.size > 32) navBackStack.removeFirst()
+        }
+    }
+
     fun setTab(tab: AppTab) {
         appliedInitialStartTab = true
+        pushCurrentNavIfDifferent(tab, ToolsDestination.HUB)
         _selectedTab.value = tab
-        if (tab != AppTab.TOOLS) _toolsDest.value = ToolsDestination.HUB
+        _toolsDest.value = ToolsDestination.HUB
     }
 
     fun openTools(dest: ToolsDestination) {
         appliedInitialStartTab = true
+        pushCurrentNavIfDifferent(AppTab.TOOLS, dest)
         _selectedTab.value = AppTab.TOOLS
         _toolsDest.value = dest
     }
 
-    fun goBackFromTools(): Boolean =
+    fun goBack(): Boolean {
+        val prev = navBackStack.removeLastOrNull() ?: return false
+        _selectedTab.value = prev.tab
+        _toolsDest.value = prev.toolsDest
+        return true
+    }
+
+    fun resetToTab(tab: AppTab) {
+        appliedInitialStartTab = true
+        navBackStack.clear()
+        _selectedTab.value = tab
+        _toolsDest.value = ToolsDestination.HUB
+    }
+
+    fun goBackFromTools(): Boolean {
         if (_selectedTab.value == AppTab.TOOLS && _toolsDest.value != ToolsDestination.HUB) {
-            _toolsDest.value = ToolsDestination.HUB; true
-        } else false
+            val prev = navBackStack.removeLastOrNull()
+            if (prev != null) {
+                _selectedTab.value = prev.tab
+                _toolsDest.value = prev.toolsDest
+            } else {
+                _toolsDest.value = ToolsDestination.HUB
+            }
+            return true
+        }
+        return goBack()
+    }
 
     fun updateDialInput(value: String) {
         _dialInput.value = ArabicPhoneUtils.cleanDialInput(value, settings.value.convertEasternDigits)

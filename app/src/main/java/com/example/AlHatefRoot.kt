@@ -152,13 +152,12 @@ internal fun AlHatefRoot(
         val visible = settings.visibleTabs().filter { it != AppTab.SETTINGS && it != AppTab.KEYPAD }
         if (AppTab.RECENTS in visible) AppTab.RECENTS else visible.firstOrNull() ?: AppTab.RECENTS
     }
-    var lastTabBeforeKeypad by rememberSaveable { mutableStateOf(AppTab.RECENTS.name) }
     BackHandler {
         when {
             selectedTab == AppTab.TOOLS && toolsDest != ToolsDestination.HUB -> viewModel.goBackFromTools()
             selectedTab == AppTab.MESSAGES && activeThreadAddress != null -> viewModel.openSmsThread(null)
-            selectedTab == AppTab.KEYPAD -> viewModel.setTab(runCatching { AppTab.valueOf(lastTabBeforeKeypad) }.getOrDefault(homeTab))
-            selectedTab != homeTab -> viewModel.setTab(homeTab)
+            viewModel.goBack() -> Unit
+            selectedTab != homeTab -> viewModel.resetToTab(homeTab)
             else -> onExitApp()
         }
     }
@@ -170,6 +169,7 @@ internal fun AlHatefRoot(
             Manifest.permission.CALL_PHONE, Manifest.permission.READ_PHONE_STATE,
             Manifest.permission.READ_SMS, Manifest.permission.SEND_SMS,
             Manifest.permission.RECEIVE_SMS, Manifest.permission.CAMERA,
+            Manifest.permission.RECORD_AUDIO,
         )
         (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) base + Manifest.permission.POST_NOTIFICATIONS else base).toTypedArray()
     }
@@ -318,7 +318,7 @@ internal fun AlHatefRoot(
             floatingActionButton = {
                 if (showKeypadFab) {
                     FloatingActionButton(
-                        onClick = { lastTabBeforeKeypad = selectedTab.name; viewModel.setTab(AppTab.KEYPAD) },
+                        onClick = { viewModel.setTab(AppTab.KEYPAD) },
                         shape = CircleShape,
                         containerColor = MaterialTheme.colorScheme.primary,
                         contentColor = MaterialTheme.colorScheme.onPrimary,
@@ -525,6 +525,7 @@ internal fun AlHatefRoot(
                                         hasCallPhonePerm = hasCallPhonePerm, isDefaultDialer = isDefaultDialer, isDefaultSms = isDefaultSms,
                                         isScreeningHolder = isScreeningHolder, hasOverlayPerm = overlayPerm.hasPermission, onRequestOverlayPerm = overlayPerm.request,
                                         quickReplies = quickReplies.filter { it.category == "رفض" }.map { it.body },
+                                        allContacts = allContacts,
                                         onSaveQuickRejectReplies = { viewModel.saveQuickRejectReplies(it) },
                                         onOpenBlocklist = { viewModel.openTools(ToolsDestination.BLOCKLIST) },
                                         onOpenSpeedDial = { viewModel.setTab(AppTab.FAVORITES) },

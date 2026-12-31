@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -32,7 +33,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -174,14 +174,8 @@ internal fun SmsConversationThreadScreen(
                 ContactAvatar(contactName ?: address, photoUri, size = 38.dp)
                 Column(modifier = Modifier.weight(1f)) {
                     CopyableText(contactName ?: address, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1)
-                    when {
-                        contactName != null -> LtrPhoneText(address, style = MaterialTheme.typography.labelSmall)
-                        !canCall -> Text(
-                            text = "معرّف مرسل نصي — للعرض فقط",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                        )
+                    if (contactName != null) {
+                        LtrPhoneText(address, style = MaterialTheme.typography.labelSmall)
                     }
                 }
                 if (canCall) {
@@ -242,76 +236,96 @@ internal fun SmsConversationThreadScreen(
                             }
                         }
                     }
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalAlignment = if (msg.isOutgoing) Alignment.Start else Alignment.End,
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
-                    ) {
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = when {
-                                isSelected -> MaterialTheme.colorScheme.secondaryContainer
-                                msg.isOutgoing -> MaterialTheme.colorScheme.primaryContainer
-                                else -> MaterialTheme.colorScheme.surfaceContainerHigh
-                            },
-                            border = if (isSelected) BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary) else null,
+                    val bubbleAndMeta: @Composable (Modifier) -> Unit = { colMod ->
+                        Column(
+                            modifier = colMod,
+                            horizontalAlignment = if (msg.isOutgoing) Alignment.Start else Alignment.End,
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = when {
+                                    isSelected -> MaterialTheme.colorScheme.secondaryContainer
+                                    msg.isOutgoing -> MaterialTheme.colorScheme.primaryContainer
+                                    else -> MaterialTheme.colorScheme.surfaceContainerHigh
+                                },
+                                border = if (isSelected) BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary) else null,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .tapOrLongPress750(
+                                        onClick = { if (inSelection) toggleSelect(msg.id) },
+                                        onLongPress = { toggleSelect(msg.id) },
+                                    ),
+                            ) {
+                                Text(
+                                    text = msg.body,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                )
+                            }
+                            // Compact SIM badge/icon + exact time hugging the bottom of the bubble
+                            val simTint = when (msg.simSlot) {
+                                1 -> simColorFor(settings.sim1ColorHex, 1)
+                                2 -> simColorFor(settings.sim2ColorHex, 2)
+                                else -> MaterialTheme.colorScheme.onSurfaceVariant
+                            }
+                            val simIcon = when (msg.simSlot) {
+                                1 -> simIconFor(settings.sim1IconName)
+                                2 -> simIconFor(settings.sim2IconName)
+                                else -> simIconFor("SIM")
+                            }
+                            val simText = when (msg.simSlot) {
+                                1 -> "1"
+                                2 -> "2"
+                                else -> "—"
+                            }
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                modifier = Modifier.padding(horizontal = 6.dp),
+                            ) {
+                                Icon(simIcon, contentDescription = "شريحة $simText", tint = simTint, modifier = Modifier.size(13.dp))
+                                Text(
+                                    text = if (msg.simSlot in 1..2) "SIM $simText" else "SIM",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = simTint,
+                                )
+                                Text(
+                                    text = ArabicPhoneUtils.formatExactTime(msg.date),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                    val starButton: @Composable () -> Unit = {
+                        Box(
+                            contentAlignment = Alignment.Center,
                             modifier = Modifier
-                                .clip(RoundedCornerShape(16.dp))
-                                .tapOrLongPress750(
-                                    onClick = { if (inSelection) toggleSelect(msg.id) },
-                                    onLongPress = { toggleSelect(msg.id) },
-                                ),
+                                .size(48.dp)
+                                .clip(RoundedCornerShape(50))
+                                .clickable { onToggleStarMessage(msg.id) },
                         ) {
-                            Text(
-                                text = msg.body,
-                                style = MaterialTheme.typography.bodyMedium,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                            )
-                        }
-                        // Always show SIM badge/icon + exact time + star toggle under every message bubble
-                        val simTint = when (msg.simSlot) {
-                            1 -> simColorFor(settings.sim1ColorHex, 1)
-                            2 -> simColorFor(settings.sim2ColorHex, 2)
-                            else -> MaterialTheme.colorScheme.onSurfaceVariant
-                        }
-                        val simIcon = when (msg.simSlot) {
-                            1 -> simIconFor(settings.sim1IconName)
-                            2 -> simIconFor(settings.sim2IconName)
-                            else -> simIconFor("SIM")
-                        }
-                        val simText = when (msg.simSlot) {
-                            1 -> "1"
-                            2 -> "2"
-                            else -> "—"
-                        }
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            modifier = Modifier.padding(horizontal = 6.dp),
-                        ) {
-                            Icon(simIcon, contentDescription = "شريحة $simText", tint = simTint, modifier = Modifier.size(13.dp))
-                            Text(
-                                text = if (msg.simSlot in 1..2) "SIM $simText" else "SIM",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = simTint,
-                            )
-                            Text(
-                                text = ArabicPhoneUtils.formatExactTime(msg.date),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
                             Icon(
                                 imageVector = if (isStarred) Icons.Default.Star else Icons.Outlined.StarOutline,
                                 contentDescription = if (isStarred) "إزالة النجمة" else "تمييز بنجمة",
                                 tint = if (isStarred) FavoriteGold else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
-                                modifier = Modifier
-                                    .minimumInteractiveComponentSize()
-                                    .clip(RoundedCornerShape(50))
-                                    .clickable { onToggleStarMessage(msg.id) }
-                                    .padding(horizontal = 8.dp, vertical = 4.dp)
-                                    .size(18.dp),
+                                modifier = Modifier.size(18.dp),
                             )
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = if (msg.isOutgoing) Arrangement.Start else Arrangement.End,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (msg.isOutgoing) {
+                            bubbleAndMeta(Modifier.weight(1f, fill = false))
+                            starButton()
+                        } else {
+                            starButton()
+                            bubbleAndMeta(Modifier.weight(1f, fill = false))
                         }
                     }
                 }
@@ -368,7 +382,7 @@ internal fun SmsConversationThreadScreen(
                         modifier = Modifier.size(20.dp),
                     )
                     Text(
-                        text = "لا يمكن الرد على هذا المرسل أو الاتصال به لأنه معرّف نصي للإشعارات فقط.",
+                        text = "لا يمكن الرد على هذا المرسل أو الاتصال به",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
