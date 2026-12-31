@@ -186,6 +186,7 @@ internal fun KeypadGridSection(
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         row.forEach { key ->
                             val sdSlot = if (key.digit in '1'..'9') speedPage1[key.digit - '0'] else null
+                            val showSpeedLabel = settings.keypadShowSpeedDialLabels && sdSlot != null
                             DialKeyButton(
                                 key = key,
                                 style = settings.keypadStyle,
@@ -193,8 +194,8 @@ internal fun KeypadGridSection(
                                 digitSizeSp = if (settings.elderlyMode) settings.keypadDigitSizeSp + 4 else settings.keypadDigitSizeSp,
                                 letterSizeSp = settings.keypadLetterSizeSp,
                                 cornerRadiusDp = settings.keypadCornerRadiusDp,
-                                hasSpeedDial = sdSlot != null,
-                                speedLabel = sdSlot?.label.orEmpty(),
+                                hasSpeedDial = showSpeedLabel,
+                                speedLabel = if (showSpeedLabel) sdSlot.label else "",
                                 modifier = Modifier.weight(1f).height(keyHeight),
                                 onClick = {
                                     if (settings.keypadForceVibrate || settings.keypadVibrate) {

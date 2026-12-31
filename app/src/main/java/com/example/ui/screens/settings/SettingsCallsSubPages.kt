@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Message
+import androidx.compose.material.icons.filled.AccessAlarm
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Dialpad
@@ -24,29 +25,36 @@ import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.NotificationsOff
-import androidx.compose.material.icons.filled.Palette
-import androidx.compose.material.icons.filled.RadioButtonChecked
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.RecordVoiceOver
-import androidx.compose.material.icons.filled.ScreenRotation
-import androidx.compose.material.icons.filled.Sensors
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.SimCard
 import androidx.compose.material.icons.filled.Smartphone
-import androidx.compose.material.icons.filled.SwapVert
-import androidx.compose.material.icons.filled.Swipe
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.Vibration
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
+import com.example.call.SimRingtonePlayer
 import com.example.data.model.AppSettings
+import com.example.ui.components.simColorFor
 import com.example.util.SystemSettingsHelper
 
 @Composable
@@ -63,7 +71,7 @@ internal fun CallsHubPage(
         item {
             SettingsSectionHeader("الرد وشاشة المكالمة")
             SettingsGroupedCard {
-                SettingsNavRow("الرد", subtitle = "نمط الرد، الشريط، الإسكات، والقلب للكتم", icon = Icons.Default.TouchApp, iconColor = SettingsBadgeColors.Green, showDividerAfter = true) {
+                SettingsNavRow("الرد", subtitle = "نمط الرد، الرد برسالة، التذكير، والإسكات", icon = Icons.Default.TouchApp, iconColor = SettingsBadgeColors.Green, showDividerAfter = true) {
                     onNavigate(SettingsRoute.ANSWERING)
                 }
                 SettingsNavRow("النغمة والاهتزاز", subtitle = "نغمة الرنين، الاهتزاز، الوميض ونطق الاسم", icon = Icons.Default.NotificationsActive, iconColor = SettingsBadgeColors.Amber, showDividerAfter = true) {
@@ -128,57 +136,31 @@ internal fun AnsweringPage(
                         valueText = settings.answerStyle.labelAr,
                         icon = Icons.Default.TouchApp,
                         iconColor = SettingsBadgeColors.Green,
-                        showDividerAfter = true,
-                        onClick = onOpenAnswerStyle,
-                    )
-                    SettingsDropdownItem(
-                        title = "حجم شريط الرد",
-                        icon = Icons.Default.Swipe,
-                        iconColor = SettingsBadgeColors.Indigo,
-                        selectedValue = settings.answerBarSize,
-                        options = listOf("NORMAL" to "عادي", "LARGE" to "كبير"),
                         showDividerAfter = false,
-                        onSelect = { v -> onUpdateSettings { it.copy(answerBarSize = v) } },
+                        onClick = onOpenAnswerStyle,
                     )
                 }
             }
             item {
-                SettingsSectionHeader("تخصيص المقبض والسحب")
-                SettingsGroupedCard {
-                    SettingsToggleItem("مقبض الرد الأخضر", icon = Icons.Default.Swipe, iconColor = SettingsBadgeColors.Green, checked = settings.answerGreenHandle, showDividerAfter = true) { v ->
-                        onUpdateSettings { it.copy(answerGreenHandle = v) }
-                    }
-                    SettingsToggleItem("مقبض الرد الذهبي", icon = Icons.Default.Palette, iconColor = SettingsBadgeColors.Amber, checked = settings.answerGoldHandle, showDividerAfter = true) { v ->
-                        onUpdateSettings { it.copy(answerGoldHandle = v) }
-                    }
-                    SettingsToggleItem("نمط هواوي: أزرار سماعة", icon = Icons.Default.Smartphone, iconColor = SettingsBadgeColors.Red, checked = settings.answerHuaweiStyle, showDividerAfter = true) { v ->
-                        onUpdateSettings { it.copy(answerHuaweiStyle = v) }
-                    }
-                    SettingsToggleItem("مسار منقط للحلقة", icon = Icons.Default.RadioButtonChecked, iconColor = SettingsBadgeColors.Coral, checked = settings.answerDottedRingTrack, showDividerAfter = true) { v ->
-                        onUpdateSettings { it.copy(answerDottedRingTrack = v) }
-                    }
-                    SettingsToggleItem("يجب أن تصل الدائرة إلى الزر", "لا يتم الرد أو الرفض إلا عند الوصول للزر الأخضر أو الأحمر", icon = Icons.Default.TouchApp, iconColor = SettingsBadgeColors.Teal, checked = settings.answerCircleMustReachBtn, showDividerAfter = true) { v ->
-                        onUpdateSettings { it.copy(answerCircleMustReachBtn = v) }
-                    }
-                    SettingsToggleItem("سحب أطول للدائرة", "مسافة سحب إضافية لمنع الرد العرضي", icon = Icons.Default.SwapVert, iconColor = SettingsBadgeColors.Blue, checked = settings.answerLongerCircleDrag, showDividerAfter = false) { v ->
-                        onUpdateSettings { it.copy(answerLongerCircleDrag = v) }
-                    }
-                }
+                AnswerStyleSpecificSettingsSection(
+                    settings = settings,
+                    onUpdateSettings = onUpdateSettings,
+                )
             }
             item {
                 SettingsSectionHeader("أثناء الرنين والراحة")
                 SettingsGroupedCard {
-                    SettingsToggleItem("زر الإسكات", icon = Icons.Default.NotificationsOff, iconColor = SettingsBadgeColors.Indigo, checked = settings.answerShowSilenceBtn, showDividerAfter = true) { v ->
+                    SettingsToggleItem("إظهار زر الرد برسالة", icon = Icons.AutoMirrored.Filled.Message, iconColor = SettingsBadgeColors.Slate, checked = !settings.answerHideMsgBtn, showDividerAfter = true) { v ->
+                        onUpdateSettings { it.copy(answerHideMsgBtn = !v) }
+                    }
+                    SettingsToggleItem("إظهار زر تذكير", icon = Icons.Default.AccessAlarm, iconColor = SettingsBadgeColors.Amber, checked = settings.answerShowRemindBtn, showDividerAfter = true) { v ->
+                        onUpdateSettings { it.copy(answerShowRemindBtn = v) }
+                    }
+                    SettingsToggleItem("إظهار زر إسكات", icon = Icons.Default.NotificationsOff, iconColor = SettingsBadgeColors.Indigo, checked = settings.answerShowSilenceBtn, showDividerAfter = true) { v ->
                         onUpdateSettings { it.copy(answerShowSilenceBtn = v) }
                     }
-                    SettingsToggleItem("إخفاء زر الرسالة في المكالمات", icon = Icons.AutoMirrored.Filled.Message, iconColor = SettingsBadgeColors.Slate, checked = settings.answerHideMsgBtn, showDividerAfter = true) { v ->
-                        onUpdateSettings { it.copy(answerHideMsgBtn = v) }
-                    }
-                    SettingsToggleItem("اقلب للكتم", "قلب الهاتف على وجهه يكتم صوت الرنين فوراً", icon = Icons.Default.ScreenRotation, iconColor = SettingsBadgeColors.Purple, checked = settings.flipToSilence, showDividerAfter = true) { v ->
-                        onUpdateSettings { it.copy(flipToSilence = v) }
-                    }
-                    SettingsToggleItem("وضع الجيب", "تجاهل اللمسات غير المقصودة حين يكون الهاتف في جيبك", icon = Icons.Default.Sensors, iconColor = SettingsBadgeColors.Orange, checked = settings.pocketModeEnabled, showDividerAfter = false) { v ->
-                        onUpdateSettings { it.copy(pocketModeEnabled = v) }
+                    SettingsToggleItem("إظهار اسم الدولة والعلم", icon = Icons.Default.Public, iconColor = SettingsBadgeColors.Teal, checked = settings.inCallShowCountryBadge, showDividerAfter = false) { v ->
+                        onUpdateSettings { it.copy(inCallShowCountryBadge = v) }
                     }
                 }
             }
@@ -189,6 +171,7 @@ internal fun AnsweringPage(
             visible = previewVisible,
             onDismiss = { previewVisible = false },
             onRestore = { previewVisible = true },
+            onSelectAnswerStyle = { style -> onUpdateSettings { it.copy(answerStyle = style) } },
         )
     }
 }
@@ -204,8 +187,25 @@ internal fun RingtoneVibrationPage(
 ) {
     val context = LocalContext.current
     var showWriteSettingsDialog by remember { mutableStateOf(false) }
+    var pendingTarget by remember { mutableIntStateOf(0) } // 0 = default, 1 = SIM 1, 2 = SIM 2
+    var playingPreviewKey by remember { mutableStateOf("") }
+
+    DisposableEffect(Unit) {
+        onDispose { SimRingtonePlayer.stop(context) }
+    }
+
     val currentTitle = remember(settings.customRingtoneUri) {
         SystemSettingsHelper.getRingtoneTitle(context, settings.customRingtoneUri)
+    }
+    val sim1Name = settings.sim1Label.ifBlank { "الشريحة 1" }
+    val sim2Name = settings.sim2Label.ifBlank { "الشريحة 2" }
+    val sim1Title = remember(settings.sim1RingtoneUri) {
+        if (settings.sim1RingtoneUri.isBlank()) "تتبع النغمة الافتراضية"
+        else SystemSettingsHelper.getRingtoneTitle(context, settings.sim1RingtoneUri)
+    }
+    val sim2Title = remember(settings.sim2RingtoneUri) {
+        if (settings.sim2RingtoneUri.isBlank()) "تتبع النغمة الافتراضية"
+        else SystemSettingsHelper.getRingtoneTitle(context, settings.sim2RingtoneUri)
     }
 
     val ringtonePicker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
@@ -217,20 +217,45 @@ internal fun RingtoneVibrationPage(
                 res.data?.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
             }
             if (uri != null) {
-                onUpdateSettings { it.copy(customRingtoneUri = uri.toString()) }
-                val applied = SystemSettingsHelper.setSystemRingtone(context, uri)
-                onShowMessage(if (applied) "تم تحديث نغمة الرنين بنجاح" else "تم حفظ النغمة داخل التطبيق")
+                when (pendingTarget) {
+                    1 -> {
+                        onUpdateSettings { it.copy(sim1RingtoneUri = uri.toString()) }
+                        val applied = SystemSettingsHelper.setSimSystemRingtone(context, 1, uri)
+                        onShowMessage(if (applied) "تم تعيين نغمة $sim1Name" else "تم حفظ نغمة $sim1Name داخل التطبيق")
+                    }
+                    2 -> {
+                        onUpdateSettings { it.copy(sim2RingtoneUri = uri.toString()) }
+                        val applied = SystemSettingsHelper.setSimSystemRingtone(context, 2, uri)
+                        onShowMessage(if (applied) "تم تعيين نغمة $sim2Name" else "تم حفظ نغمة $sim2Name داخل التطبيق")
+                    }
+                    else -> {
+                        onUpdateSettings { it.copy(customRingtoneUri = uri.toString()) }
+                        val applied = SystemSettingsHelper.setSystemRingtone(context, uri)
+                        onShowMessage(if (applied) "تم تحديث نغمة الرنين بنجاح" else "تم حفظ النغمة داخل التطبيق")
+                    }
+                }
             }
         }
     }
 
-    fun openRingtonePicker() {
+    fun openRingtonePicker(target: Int) {
+        pendingTarget = target
+        val currentUriStr = when (target) {
+            1 -> settings.sim1RingtoneUri.ifBlank { settings.customRingtoneUri }
+            2 -> settings.sim2RingtoneUri.ifBlank { settings.customRingtoneUri }
+            else -> settings.customRingtoneUri
+        }
+        val pickerTitle = when (target) {
+            1 -> "اختر نغمة $sim1Name"
+            2 -> "اختر نغمة $sim2Name"
+            else -> "اختر نغمة الرنين"
+        }
         val intent = Intent(RingtoneManager.ACTION_RINGTONE_PICKER).apply {
             putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_RINGTONE)
             putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
             putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
-            putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, "اختر نغمة الرنين")
-            val existing = settings.customRingtoneUri.takeIf { it.isNotBlank() }?.let { runCatching { it.toUri() }.getOrNull() }
+            putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, pickerTitle)
+            val existing = currentUriStr.takeIf { it.isNotBlank() }?.let { runCatching { it.toUri() }.getOrNull() }
                 ?: runCatching { RingtoneManager.getActualDefaultRingtoneUri(context, RingtoneManager.TYPE_RINGTONE) }.getOrNull()
             if (existing != null) putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, existing)
         }
@@ -254,7 +279,7 @@ internal fun RingtoneVibrationPage(
                     TextButton(onClick = { showWriteSettingsDialog = false }) { Text("إلغاء") }
                     TextButton(onClick = {
                         showWriteSettingsDialog = false
-                        openRingtonePicker()
+                        openRingtonePicker(pendingTarget)
                     }) { Text("للتطبيق فقط") }
                 }
             },
@@ -266,7 +291,65 @@ internal fun RingtoneVibrationPage(
         contentPadding = PaddingValues(bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        item { SettingsPageHeader(title = "النغمة والاهتزاز", subtitle = "التحكم في الصوت والاهتزاز وتنبيهات الرنين", showBack = true, onBack = onBack) }
+        item { SettingsPageHeader(title = "النغمة والاهتزاز", subtitle = "التحكم في الصوت والاهتزاز ونغمة كل شريحة", showBack = true, onBack = onBack) }
+        item {
+            SettingsSectionHeader("نغمة لكل شريحة")
+            SettingsGroupedCard {
+                SettingsNavRow(
+                    title = "نغمة $sim1Name",
+                    subtitle = sim1Title,
+                    icon = Icons.Default.SimCard,
+                    iconColor = simColorFor(settings.sim1ColorHex, 1),
+                    showDividerAfter = true,
+                    onClick = { openRingtonePicker(1) },
+                )
+                SimRingtoneQuickActions(
+                    previewKey = "sim1",
+                    hasCustom = settings.sim1RingtoneUri.isNotBlank(),
+                    isPlaying = playingPreviewKey == "sim1" && SimRingtonePlayer.isPreviewing("sim1"),
+                    onTogglePreview = {
+                        val wasPlaying = playingPreviewKey == "sim1" && SimRingtonePlayer.isPreviewing("sim1")
+                        SimRingtonePlayer.togglePreview(context, "sim1", settings.sim1RingtoneUri.ifBlank { settings.customRingtoneUri })
+                        playingPreviewKey = if (wasPlaying) "" else "sim1"
+                    },
+                    onReset = {
+                        if (playingPreviewKey == "sim1") {
+                            SimRingtonePlayer.stop(context)
+                            playingPreviewKey = ""
+                        }
+                        onUpdateSettings { it.copy(sim1RingtoneUri = "") }
+                        onShowMessage("تم إعادة نغمة $sim1Name للافتراضية")
+                    },
+                )
+                SettingsRowDivider()
+                SettingsNavRow(
+                    title = "نغمة $sim2Name",
+                    subtitle = sim2Title,
+                    icon = Icons.Default.SimCard,
+                    iconColor = simColorFor(settings.sim2ColorHex, 2),
+                    showDividerAfter = false,
+                    onClick = { openRingtonePicker(2) },
+                )
+                SimRingtoneQuickActions(
+                    previewKey = "sim2",
+                    hasCustom = settings.sim2RingtoneUri.isNotBlank(),
+                    isPlaying = playingPreviewKey == "sim2" && SimRingtonePlayer.isPreviewing("sim2"),
+                    onTogglePreview = {
+                        val wasPlaying = playingPreviewKey == "sim2" && SimRingtonePlayer.isPreviewing("sim2")
+                        SimRingtonePlayer.togglePreview(context, "sim2", settings.sim2RingtoneUri.ifBlank { settings.customRingtoneUri })
+                        playingPreviewKey = if (wasPlaying) "" else "sim2"
+                    },
+                    onReset = {
+                        if (playingPreviewKey == "sim2") {
+                            SimRingtonePlayer.stop(context)
+                            playingPreviewKey = ""
+                        }
+                        onUpdateSettings { it.copy(sim2RingtoneUri = "") }
+                        onShowMessage("تم إعادة نغمة $sim2Name للافتراضية")
+                    },
+                )
+            }
+        }
         item {
             SettingsSectionHeader("الصوت والاهتزاز")
             SettingsGroupedCard {
@@ -278,15 +361,16 @@ internal fun RingtoneVibrationPage(
                     )
                 }
                 SettingsNavRow(
-                    title = "نغمة الرنين",
-                    subtitle = "يمكن لكل جهة اتصال نغمتها الخاصة، من بطاقتها.",
+                    title = "نغمة الرنين الافتراضية",
+                    subtitle = "تُستخدم تلقائياً عند عدم تعيين نغمة خاصة للشريحة أو جهة الاتصال.",
                     valueText = currentTitle,
                     icon = Icons.Default.MusicNote,
                     iconColor = SettingsBadgeColors.Red,
                     showDividerAfter = true,
                     onClick = {
+                        pendingTarget = 0
                         if (!SystemSettingsHelper.canWriteSystemSettings(context)) showWriteSettingsDialog = true
-                        else openRingtonePicker()
+                        else openRingtonePicker(0)
                     },
                 )
                 SettingsToggleItem("اهتزاز قوي", icon = Icons.Default.Vibration, iconColor = SettingsBadgeColors.Amber, checked = settings.strongRingVibration, showDividerAfter = true) { v ->
@@ -317,6 +401,44 @@ internal fun RingtoneVibrationPage(
             SettingsGroupedCard {
                 SettingsNavRow("تجربة وميض الفلاش", icon = Icons.Default.FlashOn, iconColor = SettingsBadgeColors.Orange, showDividerAfter = true, onClick = onTestFlash)
                 SettingsNavRow("تجربة نطق اسم المتصل", icon = Icons.Default.RecordVoiceOver, iconColor = SettingsBadgeColors.Emerald, showDividerAfter = false, onClick = onTestTts)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SimRingtoneQuickActions(
+    previewKey: String,
+    hasCustom: Boolean,
+    isPlaying: Boolean,
+    onTogglePreview: () -> Unit,
+    onReset: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        IconButton(onClick = onTogglePreview) {
+            Icon(
+                imageVector = if (isPlaying) Icons.Default.Stop else Icons.Default.PlayArrow,
+                contentDescription = if (isPlaying) "إيقاف المعاينة $previewKey" else "تشغيل المعاينة $previewKey",
+                tint = MaterialTheme.colorScheme.primary,
+            )
+        }
+        TextButton(onClick = onTogglePreview) {
+            Text(if (isPlaying) "إيقاف التجربة" else "تجربة النغمة")
+        }
+        if (hasCustom) {
+            IconButton(onClick = onReset) {
+                Icon(
+                    imageVector = Icons.Default.Refresh,
+                    contentDescription = "إعادة النغمة للافتراضية $previewKey",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            TextButton(onClick = onReset) {
+                Text("إعادة للافتراضية")
             }
         }
     }

@@ -8,6 +8,7 @@ import com.example.system.SmsEvents
 import com.example.system.SmsMessageItem
 import com.example.system.SmsRepository
 import com.example.system.SmsThreadSummary
+import com.example.util.ArabicPhoneUtils
 import com.example.util.TelecomHelper
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -88,6 +89,10 @@ class ViewModelSmsAndRolesHelper(
     fun sendSms(address: String, body: String, simSlot: Int) {
         if (address.isBlank() || body.isBlank()) {
             onMessage("أدخل رقم المستلم ونص الرسالة")
+            return
+        }
+        if (!ArabicPhoneUtils.isSmsReplyableAddress(address)) {
+            onMessage("لا يمكن الرد برسالة نصية على هذا المرسل (معرّف نصي فقط)")
             return
         }
         if (SmsRepository.hasSendSms(app) && telecom.isDefaultSmsApp()) {

@@ -308,6 +308,9 @@ internal fun KeypadSettingsPage(
                     SettingsToggleItem("زر اللصق من الحافظة", "يُظهر «لصق» عند نسخ رقم جديد", icon = Icons.Default.ContentPaste, iconColor = SettingsBadgeColors.Indigo, checked = settings.keypadShowPasteButton, showDividerAfter = true) { v ->
                         onUpdateSettings { it.copy(keypadShowPasteButton = v) }
                     }
+                    SettingsToggleItem("إظهار أسماء الطلب السريع على الأزرار", "عند الإيقاف تبقى الحروف فقط ويبقى الاتصال بالضغط المطول", icon = Icons.Default.Call, iconColor = SettingsBadgeColors.Coral, checked = settings.keypadShowSpeedDialLabels, showDividerAfter = true) { v ->
+                        onUpdateSettings { it.copy(keypadShowSpeedDialLabels = v) }
+                    }
                     SettingsToggleItem("شارة الدولة والشبكة والتوقيت", icon = Icons.Outlined.Badge, iconColor = SettingsBadgeColors.Teal, checked = settings.keypadShowCarrierBadge, showDividerAfter = true) { v ->
                         onUpdateSettings { it.copy(keypadShowCarrierBadge = v) }
                     }

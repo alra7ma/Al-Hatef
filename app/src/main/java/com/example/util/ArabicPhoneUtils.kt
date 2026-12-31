@@ -104,6 +104,28 @@ object ArabicPhoneUtils {
         return minSuffix >= 7 && na.regionMatches(na.length - minSuffix, nb, nb.length - minSuffix, minSuffix)
     }
 
+    /**
+     * Returns true only when [raw] represents a dialable phone number, short code, or USSD code.
+     * Alphanumeric SMS sender IDs (such as "VF-Cash" or "Vodafone") return false.
+     */
+    fun isDialableAddress(raw: String): Boolean {
+        val trimmed = raw.trim()
+        if (trimmed.isEmpty()) return false
+        if (trimmed.any { it.isLetter() }) return false
+        return digitsOnly(trimmed).isNotEmpty() && cleanDialInput(trimmed).isNotEmpty()
+    }
+
+    /**
+     * Returns true when [raw] can receive an SMS reply (numeric phone numbers and short codes).
+     * Rejects alphanumeric sender IDs (e.g. "VF-Cash") and USSD codes (e.g. "*365*90#").
+     */
+    fun isSmsReplyableAddress(raw: String): Boolean {
+        val trimmed = raw.trim()
+        if (trimmed.isEmpty()) return false
+        if (trimmed.any { it.isLetter() || it == '*' || it == '#' || it == ',' || it == ';' }) return false
+        return digitsOnly(trimmed).length >= 3
+    }
+
     fun formatLtr(text: String): String = "\u2066$text\u2069"
 
     private fun normalizeArabicChar(ch: Char): Char = when (ch) {

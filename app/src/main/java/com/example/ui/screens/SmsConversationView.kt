@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -22,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material3.Icon
@@ -88,6 +90,8 @@ internal fun SmsConversationThreadScreen(
     val selectedIds = remember(address) { mutableStateListOf<Long>() }
     var showStarredDeleteDialog by remember { mutableStateOf(false) }
     val inSelection = selectedIds.isNotEmpty()
+    val canCall = remember(address) { ArabicPhoneUtils.isDialableAddress(address) }
+    val canReply = remember(address) { ArabicPhoneUtils.isSmsReplyableAddress(address) }
 
     BackHandler(enabled = inSelection) { selectedIds.clear() }
 
@@ -169,10 +173,20 @@ internal fun SmsConversationThreadScreen(
                 ContactAvatar(contactName ?: address, photoUri, size = 38.dp)
                 Column(modifier = Modifier.weight(1f)) {
                     CopyableText(contactName ?: address, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1)
-                    if (contactName != null) LtrPhoneText(address, style = MaterialTheme.typography.labelSmall)
+                    when {
+                        contactName != null -> LtrPhoneText(address, style = MaterialTheme.typography.labelSmall)
+                        !canCall -> Text(
+                            text = "معرّف مرسل نصي — للعرض فقط",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                        )
+                    }
                 }
-                IconButton(onClick = { onCall(address) }) {
-                    Icon(Icons.Default.Call, contentDescription = "اتصال", tint = MaterialTheme.colorScheme.primary)
+                if (canCall) {
+                    IconButton(onClick = { onCall(address) }) {
+                        Icon(Icons.Default.Call, contentDescription = "اتصال", tint = MaterialTheme.colorScheme.primary)
+                    }
                 }
             }
         }
@@ -335,6 +349,30 @@ internal fun SmsConversationThreadScreen(
                     selectedIds.clear()
                 },
             )
+        } else if (!canReply) {
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                modifier = Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 2.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Info,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Text(
+                        text = "لا يمكن الرد على هذا المرسل أو الاتصال به لأنه معرّف نصي للإشعارات فقط.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
         } else {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
@@ -350,19 +388,27 @@ internal fun SmsConversationThreadScreen(
                     modifier = Modifier.weight(1f),
                 )
                 if (showSimPickerPerMsg) {
+                    val pickerTint = when (threadSim) {
+                        1 -> simColorFor(settings.sim1ColorHex, 1)
+                        2 -> simColorFor(settings.sim2ColorHex, 2)
+                        else -> MaterialTheme.colorScheme.onSecondaryContainer
+                    }
                     Surface(
                         shape = RoundedCornerShape(50),
-                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        color = if (threadSim in 1..2) pickerTint.copy(alpha = 0.16f) else MaterialTheme.colorScheme.secondaryContainer,
+                        border = if (threadSim in 1..2) BorderStroke(1.dp, pickerTint.copy(alpha = 0.45f)) else null,
                         onClick = {
                             val next = when (threadSim) { 1 -> 2; 2 -> 0; else -> 1 }
                             threadSim = next
                             simPrefs.edit().putInt(address, next).apply()
                         },
+                        modifier = Modifier.heightIn(min = 48.dp),
                     ) {
                         Text(
                             text = when (threadSim) { 1 -> sim1Label.take(4); 2 -> sim2Label.take(4); else -> "SIM" },
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
+                            color = pickerTint,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 14.dp),
                         )
                     }

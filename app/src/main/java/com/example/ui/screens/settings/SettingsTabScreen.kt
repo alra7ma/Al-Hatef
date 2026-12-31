@@ -105,7 +105,17 @@ fun SettingsTabScreen(
     fun openFloatingFor(section: FloatingPreviewMode) {
         openPreviewSection = section
         if (hasOverlayPerm) {
-            FloatingPreviewOverlay.show(context = context, mode = section, settings = settings, onClose = { openPreviewSection = null })
+            FloatingPreviewOverlay.show(
+                context = context,
+                mode = section,
+                settings = settings,
+                onClose = { openPreviewSection = null },
+                onAnswerStyleChanged = if (section == FloatingPreviewMode.INCALL) {
+                    { style -> onUpdateSettings { it.copy(answerStyle = style) } }
+                } else {
+                    null
+                },
+            )
         }
     }
 
@@ -113,11 +123,26 @@ fun SettingsTabScreen(
     LaunchedEffect(hasOverlayPerm, openPreviewSection) {
         val target = openPreviewSection
         if (hasOverlayPerm && target != null && !isFloatingShowing) {
-            FloatingPreviewOverlay.show(context = context, mode = target, settings = settings, onClose = { openPreviewSection = null })
+            FloatingPreviewOverlay.show(
+                context = context,
+                mode = target,
+                settings = settings,
+                onClose = { openPreviewSection = null },
+                onAnswerStyleChanged = if (target == FloatingPreviewMode.INCALL) {
+                    { style -> onUpdateSettings { it.copy(answerStyle = style) } }
+                } else {
+                    null
+                },
+            )
         }
     }
     LaunchedEffect(currentRoute) {
-        if (currentRoute != SettingsRoute.KEYPAD && currentRoute != SettingsRoute.CALL_SCREEN && currentRoute != SettingsRoute.APPEARANCE) {
+        if (
+            currentRoute != SettingsRoute.KEYPAD &&
+            currentRoute != SettingsRoute.CALL_SCREEN &&
+            currentRoute != SettingsRoute.ANSWER_STYLE &&
+            currentRoute != SettingsRoute.APPEARANCE
+        ) {
             openPreviewSection = null
             FloatingPreviewOverlay.hide()
         }
@@ -398,7 +423,7 @@ private fun SettingsMainHomePage(
             item {
                 SettingsSectionHeader("المكالمات وشاشة الاتصال")
                 SettingsGroupedCard {
-                    SettingsNavRow("الرد على المكالمات", "نمط الرد، اقلب للكتم، وضع الجيب، المقبض", icon = Icons.Default.Call, iconColor = SettingsBadgeColors.Green, showDividerAfter = true) { onNavigate(SettingsRoute.ANSWERING) }
+                    SettingsNavRow("الرد على المكالمات", "نمط الرد، الرد برسالة، تذكير، إسكات", icon = Icons.Default.Call, iconColor = SettingsBadgeColors.Green, showDividerAfter = true) { onNavigate(SettingsRoute.ANSWERING) }
                     SettingsNavRow("النغمة والاهتزاز والفلاش", "نغمة الرنين، الاهتزاز، وميض الفلاش، نطق الاسم", icon = Icons.Default.NotificationsActive, iconColor = SettingsBadgeColors.Amber, showDividerAfter = true) { onNavigate(SettingsRoute.RINGTONE_VIBRATION) }
                     SettingsNavRow("شاشة المكالمة والخلفيات", "خلفية الواردة والصادرة، ترتيب الأزرار، وردود الرفض", icon = Icons.Default.PhoneInTalk, iconColor = SettingsBadgeColors.Indigo, showDividerAfter = true) { onNavigate(SettingsRoute.CALL_SCREEN) }
                     SettingsNavRow("سجل المكالمات ومظهره", "التجميع، التفاصيل، السحب، والزر العائم مع معاينة حية", icon = Icons.Default.History, iconColor = SettingsBadgeColors.Blue, showDividerAfter = true) { onNavigate(SettingsRoute.RECENTS_CALLING) }

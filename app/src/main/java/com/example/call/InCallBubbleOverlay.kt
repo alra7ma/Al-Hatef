@@ -164,8 +164,11 @@ object InCallBubbleOverlay {
                         highContrast = appSettings?.highContrast ?: false,
                         elderlyMode = appSettings?.elderlyMode ?: false,
                     ) {
+                        val effectiveSwap = (appSettings?.answerSwapButtons ?: false) xor (appSettings?.answerHuaweiStyle ?: false)
                         FloatingCallBubbleContent(
                             state = state,
+                            swapAnswerReject = effectiveSwap,
+                            huaweiStyle = appSettings?.answerHuaweiStyle ?: false,
                             onDragBy = { dx, dy -> moveBy(appCtx, dx, dy) },
                             onReturnToCall = {
                                 hide()
@@ -178,6 +181,7 @@ object InCallBubbleOverlay {
                                 }
                                 runCatching { appCtx.startActivity(intent) }
                             },
+                            onAnswerCall = { CallManager.answer() },
                             onToggleSpeaker = { CallManager.toggleSpeaker() },
                             onToggleMute = { CallManager.toggleMute() },
                             onEndCall = {
@@ -235,8 +239,11 @@ object InCallBubbleOverlay {
 @Composable
 private fun FloatingCallBubbleContent(
     state: ActiveCallUiState,
+    swapAnswerReject: Boolean,
+    huaweiStyle: Boolean,
     onDragBy: (Float, Float) -> Unit,
     onReturnToCall: () -> Unit,
+    onAnswerCall: () -> Unit,
     onToggleSpeaker: () -> Unit,
     onToggleMute: () -> Unit,
     onEndCall: () -> Unit,
@@ -283,9 +290,14 @@ private fun FloatingCallBubbleContent(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
+                    val statusText = when {
+                        state.callState == Call.STATE_ACTIVE -> ArabicPhoneUtils.formatTimerClock(elapsedSec)
+                        state.isIncoming -> "مكالمة واردة"
+                        else -> "مكالمة"
+                    }
                     Text(
-                        text = if (state.callState == Call.STATE_ACTIVE) ArabicPhoneUtils.formatTimerClock(elapsedSec) else "مكالمة",
-                        color = CallIncomingGreen,
+                        text = statusText,
+                        color = if (state.isIncoming && state.callState != Call.STATE_ACTIVE) Color(0xFF4ADE80) else CallIncomingGreen,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
                     )
@@ -293,24 +305,45 @@ private fun FloatingCallBubbleContent(
                         IconButton(onClick = onReturnToCall) {
                             Icon(Icons.Default.OpenInFull, contentDescription = "العودة للمكالمة", tint = Color.White, modifier = Modifier.size(20.dp))
                         }
-                        IconButton(onClick = onToggleSpeaker) {
-                            Icon(
-                                Icons.AutoMirrored.Filled.VolumeUp,
-                                contentDescription = "مكبر الصوت",
-                                tint = if (state.isSpeaker) CallIncomingGreen else Color.White,
-                                modifier = Modifier.size(20.dp),
-                            )
-                        }
-                        IconButton(onClick = onToggleMute) {
-                            Icon(
-                                if (state.isMuted) Icons.Default.MicOff else Icons.Default.Mic,
-                                contentDescription = "كتم",
-                                tint = if (state.isMuted) Color(0xFFF59E0B) else Color.White,
-                                modifier = Modifier.size(20.dp),
-                            )
-                        }
-                        IconButton(onClick = onEndCall) {
-                            Icon(Icons.Default.CallEnd, contentDescription = "إنهاء المكالمة", tint = CallMissedRed, modifier = Modifier.size(22.dp))
+                        if (state.isIncoming && state.callState != Call.STATE_ACTIVE) {
+                            val answerTint = if (huaweiStyle) Color(0xFF38BDF8) else CallIncomingGreen
+                            val answerButton = @Composable {
+                                IconButton(onClick = onAnswerCall) {
+                                    Icon(Icons.Default.Call, contentDescription = "الرد على المكالمة", tint = answerTint, modifier = Modifier.size(22.dp))
+                                }
+                            }
+                            val rejectButton = @Composable {
+                                IconButton(onClick = onEndCall) {
+                                    Icon(Icons.Default.CallEnd, contentDescription = "رفض المكالمة", tint = CallMissedRed, modifier = Modifier.size(22.dp))
+                                }
+                            }
+                            if (swapAnswerReject) {
+                                rejectButton()
+                                answerButton()
+                            } else {
+                                answerButton()
+                                rejectButton()
+                            }
+                        } else {
+                            IconButton(onClick = onToggleSpeaker) {
+                                Icon(
+                                    Icons.AutoMirrored.Filled.VolumeUp,
+                                    contentDescription = "مكبر الصوت",
+                                    tint = if (state.isSpeaker) CallIncomingGreen else Color.White,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                            IconButton(onClick = onToggleMute) {
+                                Icon(
+                                    if (state.isMuted) Icons.Default.MicOff else Icons.Default.Mic,
+                                    contentDescription = "كتم",
+                                    tint = if (state.isMuted) Color(0xFFF59E0B) else Color.White,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                            IconButton(onClick = onEndCall) {
+                                Icon(Icons.Default.CallEnd, contentDescription = "إنهاء المكالمة", tint = CallMissedRed, modifier = Modifier.size(22.dp))
+                            }
                         }
                     }
                 }
@@ -336,6 +369,12 @@ private fun FloatingCallBubbleContent(
                         if (state.callState == Call.STATE_ACTIVE) {
                             Text(
                                 ArabicPhoneUtils.formatTimerClock(elapsedSec),
+                                color = Color.White,
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, fontWeight = FontWeight.Bold),
+                            )
+                        } else if (state.isIncoming) {
+                            Text(
+                                "واردة",
                                 color = Color.White,
                                 style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, fontWeight = FontWeight.Bold),
                             )

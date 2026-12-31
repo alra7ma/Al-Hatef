@@ -111,12 +111,13 @@ class InCallActivity : ComponentActivity(), SensorEventListener {
 
             if (isFakeCall) {
                 var fakeConnectVibrated by remember { mutableStateOf(false) }
-                LaunchedEffect(fakeAnswered, settings.customRingtoneUri, settings.strongRingVibration) {
+                LaunchedEffect(fakeAnswered, settings.customRingtoneUri, settings.sim1RingtoneUri, settings.sim2RingtoneUri, settings.defaultSim, settings.strongRingVibration) {
                     if (!fakeAnswered) {
                         val perContact = withContext(Dispatchers.IO) {
                             com.example.data.prefs.ContactRingtoneStore.getRingtoneUri(this@InCallActivity, fakePhone)
                         }
-                        startFakeRingtone(perContact.ifBlank { settings.customRingtoneUri })
+                        val chosenUri = resolveIncomingRingtoneUri(perContact, settings.defaultSim, settings)
+                        startFakeRingtone(chosenUri)
                         if (settings.strongRingVibration) {
                             while (!fakeAnswered) {
                                 SystemSettingsHelper.vibrateStrongRingPulse(this@InCallActivity)
@@ -238,6 +239,7 @@ class InCallActivity : ComponentActivity(), SensorEventListener {
 
     private fun silenceRingNow() {
         stopFakeRingtone()
+        SimRingtonePlayer.stop(this)
         if (flipSilenced) return
         flipSilenced = true
         runCatching {
@@ -305,6 +307,7 @@ class InCallActivity : ComponentActivity(), SensorEventListener {
 
     override fun onDestroy() {
         stopFakeRingtone()
+        SimRingtonePlayer.stop(this)
         releaseProximityLock()
         restoreRingMuteIfNeeded()
         if (!CallManager.state.value.hasCall) {

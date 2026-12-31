@@ -20,6 +20,7 @@ data class ActiveCallUiState(
     val callerPhotoUri: String? = null,
     val callState: Int = Call.STATE_NEW,
     val isIncoming: Boolean = false,
+    val simSlot: Int = 0,
     val isMuted: Boolean = false,
     val isSpeaker: Boolean = false,
     val isHeld: Boolean = false,
@@ -106,6 +107,14 @@ object CallManager {
                 callerPhotoUri = if (matchesActive && !photoUri.isNullOrBlank()) photoUri else cur.callerPhotoUri,
                 endedSummaryName = if (matchesEnded && cleanName.isNotBlank()) cleanName else cur.endedSummaryName,
             )
+        }
+    }
+
+    fun updateSimSlot(slot: Int) {
+        if (slot !in 0..2) return
+        val cur = _state.value
+        if (cur.hasCall && cur.simSlot != slot) {
+            _state.value = cur.copy(simSlot = slot)
         }
     }
 

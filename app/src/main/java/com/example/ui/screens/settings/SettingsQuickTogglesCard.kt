@@ -4,6 +4,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.RecordVoiceOver
 import androidx.compose.material.icons.filled.ScreenRotation
+import androidx.compose.material.icons.filled.Sensors
 import androidx.compose.runtime.Composable
 import com.example.data.model.AppSettings
 
@@ -23,6 +24,16 @@ internal fun SettingsQuickTogglesCard(
             showDividerAfter = true,
         ) { v ->
             onUpdateSettings { it.copy(flipToSilence = v) }
+        }
+        SettingsToggleItem(
+            title = "وضع الجيب",
+            subtitle = "تجاهل اللمسات غير المقصودة حين يكون الهاتف في جيبك",
+            icon = Icons.Default.Sensors,
+            iconColor = SettingsBadgeColors.Orange,
+            checked = settings.pocketModeEnabled,
+            showDividerAfter = true,
+        ) { v ->
+            onUpdateSettings { it.copy(pocketModeEnabled = v) }
         }
         SettingsToggleItem(
             title = "نطق اسم المتصل",

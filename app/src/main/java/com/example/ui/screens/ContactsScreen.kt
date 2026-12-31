@@ -201,7 +201,7 @@ fun ContactsScreen(
         AppSearchPill(
             query = query,
             onQueryChange = onQueryChange,
-            placeholder = null,
+            placeholder = "ابحث في جهات الاتصال",
             clearContentDescription = "مسح",
             modifier = Modifier.padding(vertical = 4.dp),
         )

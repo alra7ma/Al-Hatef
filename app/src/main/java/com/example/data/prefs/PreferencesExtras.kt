@@ -21,12 +21,20 @@ internal object PreferencesExtraKeys {
     val ANSWER_LONGER_CIRCLE_DRAG = booleanPreferencesKey("answer_longer_circle_drag")
     val ANSWER_SHOW_SILENCE_BTN = booleanPreferencesKey("answer_show_silence_btn")
     val ANSWER_HIDE_MSG_BTN = booleanPreferencesKey("answer_hide_msg_btn")
+    val ANSWER_SHOW_REMIND_BTN = booleanPreferencesKey("answer_show_remind_btn")
+    val ANSWER_SWAP_BUTTONS = booleanPreferencesKey("answer_swap_buttons")
+    val ANSWER_SHOW_LABELS = booleanPreferencesKey("answer_show_labels")
+    val ANSWER_BUTTON_CORNER_DP = intPreferencesKey("answer_button_corner_dp")
+    val ANSWER_TRACK_OPACITY_PCT = intPreferencesKey("answer_track_opacity_pct")
+    val ANSWER_HANDLE_SIZE_DP = intPreferencesKey("answer_handle_size_dp")
     val POCKET_MODE = booleanPreferencesKey("pocket_mode_enabled")
 
     val STRONG_RING_VIBRATION = booleanPreferencesKey("strong_ring_vibration")
     val INCOMING_CALL_ANIM = booleanPreferencesKey("incoming_call_anim")
     val HIDE_VIBRATION_TIP = booleanPreferencesKey("hide_vibration_tip")
     val CUSTOM_RINGTONE_URI = stringPreferencesKey("custom_ringtone_uri")
+    val SIM1_RINGTONE_URI = stringPreferencesKey("sim1_ringtone_uri")
+    val SIM2_RINGTONE_URI = stringPreferencesKey("sim2_ringtone_uri")
 
     val INCALL_PHOTO_SIZE = stringPreferencesKey("incall_photo_size")
     val INCALL_GLASS_BORDER = booleanPreferencesKey("incall_glass_border")
@@ -58,6 +66,7 @@ internal object PreferencesExtraKeys {
     val GROUP_CALLS_BY_PERSON = booleanPreferencesKey("group_calls_by_person")
 
     val KEYPAD_SHOW_PASTE = booleanPreferencesKey("keypad_show_paste")
+    val KEYPAD_SHOW_SPEED_DIAL_LABELS = booleanPreferencesKey("keypad_show_speed_dial_labels")
     val INCALL_DIALPAD_TONES = booleanPreferencesKey("incall_dialpad_tones")
     val KEYPAD_FORCE_VIBRATE = booleanPreferencesKey("keypad_force_vibrate")
     val KEYPAD_CALL_BTN_MODE = stringPreferencesKey("keypad_call_btn_mode")
@@ -101,11 +110,19 @@ internal fun MutablePreferences.writeSettingsExtras(updated: AppSettings) {
     this[k.ANSWER_LONGER_CIRCLE_DRAG] = updated.answerLongerCircleDrag
     this[k.ANSWER_SHOW_SILENCE_BTN] = updated.answerShowSilenceBtn
     this[k.ANSWER_HIDE_MSG_BTN] = updated.answerHideMsgBtn
+    this[k.ANSWER_SHOW_REMIND_BTN] = updated.answerShowRemindBtn
+    this[k.ANSWER_SWAP_BUTTONS] = updated.answerSwapButtons
+    this[k.ANSWER_SHOW_LABELS] = updated.answerShowLabels
+    this[k.ANSWER_BUTTON_CORNER_DP] = updated.answerButtonCornerDp
+    this[k.ANSWER_TRACK_OPACITY_PCT] = updated.answerTrackOpacityPct
+    this[k.ANSWER_HANDLE_SIZE_DP] = updated.answerHandleSizeDp
     this[k.POCKET_MODE] = updated.pocketModeEnabled
     this[k.STRONG_RING_VIBRATION] = updated.strongRingVibration
     this[k.INCOMING_CALL_ANIM] = updated.incomingCallAnimation
     this[k.HIDE_VIBRATION_TIP] = updated.hideVibrationTip
     this[k.CUSTOM_RINGTONE_URI] = updated.customRingtoneUri
+    this[k.SIM1_RINGTONE_URI] = updated.sim1RingtoneUri
+    this[k.SIM2_RINGTONE_URI] = updated.sim2RingtoneUri
     this[k.INCALL_PHOTO_SIZE] = updated.inCallPhotoSize
     this[k.INCALL_GLASS_BORDER] = updated.inCallGlassBorder
     this[k.INCALL_END_IN_ROW] = updated.inCallEndInButtonRow
@@ -134,6 +151,7 @@ internal fun MutablePreferences.writeSettingsExtras(updated: AppSettings) {
     this[k.SWIPE_CALLBACK_ENABLED] = updated.swipeCallBackEnabled
     this[k.GROUP_CALLS_BY_PERSON] = updated.groupCallsByPerson
     this[k.KEYPAD_SHOW_PASTE] = updated.keypadShowPasteButton
+    this[k.KEYPAD_SHOW_SPEED_DIAL_LABELS] = updated.keypadShowSpeedDialLabels
     this[k.INCALL_DIALPAD_TONES] = updated.inCallDialpadTones
     this[k.KEYPAD_FORCE_VIBRATE] = updated.keypadForceVibrate
     this[k.KEYPAD_CALL_BTN_MODE] = updated.keypadCallButtonMode
@@ -174,11 +192,19 @@ internal fun Preferences.applySettingsExtras(base: AppSettings): AppSettings {
         answerLongerCircleDrag = this[k.ANSWER_LONGER_CIRCLE_DRAG] ?: false,
         answerShowSilenceBtn = this[k.ANSWER_SHOW_SILENCE_BTN] ?: false,
         answerHideMsgBtn = this[k.ANSWER_HIDE_MSG_BTN] ?: false,
+        answerShowRemindBtn = this[k.ANSWER_SHOW_REMIND_BTN] ?: true,
+        answerSwapButtons = this[k.ANSWER_SWAP_BUTTONS] ?: false,
+        answerShowLabels = this[k.ANSWER_SHOW_LABELS] ?: true,
+        answerButtonCornerDp = (this[k.ANSWER_BUTTON_CORNER_DP] ?: 20).coerceIn(10, 42),
+        answerTrackOpacityPct = (this[k.ANSWER_TRACK_OPACITY_PCT] ?: 26).coerceIn(10, 60),
+        answerHandleSizeDp = (this[k.ANSWER_HANDLE_SIZE_DP] ?: 64).coerceIn(52, 92),
         pocketModeEnabled = this[k.POCKET_MODE] ?: false,
         strongRingVibration = this[k.STRONG_RING_VIBRATION] ?: false,
         incomingCallAnimation = this[k.INCOMING_CALL_ANIM] ?: true,
         hideVibrationTip = this[k.HIDE_VIBRATION_TIP] ?: false,
         customRingtoneUri = this[k.CUSTOM_RINGTONE_URI] ?: "",
+        sim1RingtoneUri = this[k.SIM1_RINGTONE_URI] ?: "",
+        sim2RingtoneUri = this[k.SIM2_RINGTONE_URI] ?: "",
         inCallPhotoSize = this[k.INCALL_PHOTO_SIZE] ?: "NORMAL",
         inCallGlassBorder = this[k.INCALL_GLASS_BORDER] ?: false,
         inCallEndInButtonRow = this[k.INCALL_END_IN_ROW] ?: false,
@@ -207,6 +233,7 @@ internal fun Preferences.applySettingsExtras(base: AppSettings): AppSettings {
         swipeCallBackEnabled = this[k.SWIPE_CALLBACK_ENABLED] ?: true,
         groupCallsByPerson = this[k.GROUP_CALLS_BY_PERSON] ?: false,
         keypadShowPasteButton = this[k.KEYPAD_SHOW_PASTE] ?: true,
+        keypadShowSpeedDialLabels = this[k.KEYPAD_SHOW_SPEED_DIAL_LABELS] ?: false,
         inCallDialpadTones = this[k.INCALL_DIALPAD_TONES] ?: true,
         keypadForceVibrate = this[k.KEYPAD_FORCE_VIBRATE] ?: false,
         keypadCallButtonMode = this[k.KEYPAD_CALL_BTN_MODE] ?: "TAP",

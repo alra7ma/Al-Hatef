@@ -237,6 +237,19 @@ internal fun CallScreenSettingsPage(
             visible = previewVisible,
             onDismiss = { previewVisible = false },
             onRestore = { previewVisible = true },
+            onSelectAnswerStyle = { style -> onUpdateSettings { it.copy(answerStyle = style) } },
+            hasOverlayPerm = hasOverlayPerm,
+            isSystemFloatingShowing = isFloatingShowing,
+            onToggleSystemFloating = {
+                when {
+                    !hasOverlayPerm -> onRequestOverlayPerm()
+                    isFloatingShowing -> onHideFloating()
+                    else -> {
+                        previewVisible = false
+                        onShowFloating()
+                    }
+                }
+            },
         )
     }
 }

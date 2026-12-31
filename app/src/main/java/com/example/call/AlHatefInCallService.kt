@@ -70,6 +70,7 @@ class AlHatefInCallService : InCallService() {
                 if (!st.isIncoming) {
                     ringingAlertJob?.cancel()
                     ringingAlertJob = null
+                    SimRingtonePlayer.stop(applicationContext)
                     (application as? AlHatefApp)?.telecomHelper?.stopSpeaking()
                 }
                 if (st.hasCall) {
@@ -120,6 +121,10 @@ class AlHatefInCallService : InCallService() {
                 }
             }
         }
+        val incomingSimSlot = resolveSimSlotFromCall(this, call)
+        if (incomingSimSlot in 1..2) {
+            CallManager.updateSimSlot(incomingSimSlot)
+        }
         launchInCallUi()
 
         if (app != null && st == Call.STATE_RINGING) {
@@ -153,6 +158,14 @@ class AlHatefInCallService : InCallService() {
                     isFamilyOrEmergency = isFamilyOrEmergency,
                 )
                 if (!quietActive) {
+                    val simCustomUri = when (incomingSimSlot) {
+                        1 -> settings.sim1RingtoneUri
+                        2 -> settings.sim2RingtoneUri
+                        else -> ""
+                    }
+                    if (simCustomUri.isNotBlank() && CallManager.state.value.isIncoming) {
+                        SimRingtonePlayer.startIncoming(this@AlHatefInCallService, simCustomUri)
+                    }
                     if (settings.flashAlertEnabled) {
                         launch { app.telecomHelper.blinkFlash(times = 4) }
                     }
@@ -191,6 +204,7 @@ class AlHatefInCallService : InCallService() {
         }.ifBlank { callerNum }
         ringingAlertJob?.cancel()
         ringingAlertJob = null
+        SimRingtonePlayer.stop(applicationContext)
         CallManager.onCallRemoved(call)
         val after = CallManager.state.value
         if (!after.hasCall) {
@@ -234,6 +248,7 @@ class AlHatefInCallService : InCallService() {
     override fun onDestroy() {
         super.onDestroy()
         ringingAlertJob?.cancel()
+        SimRingtonePlayer.stop(applicationContext)
         (application as? AlHatefApp)?.telecomHelper?.stopSpeaking()
         CallManager.attachService(null)
         serviceScope.cancel()

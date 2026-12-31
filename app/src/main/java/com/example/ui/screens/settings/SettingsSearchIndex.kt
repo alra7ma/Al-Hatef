@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.RecordVoiceOver
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.ScreenRotation
 import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.filled.Sensors
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SimCard
 import androidx.compose.material.icons.filled.Swipe
@@ -51,11 +52,13 @@ internal data class SettingsSearchEntry(
 
 internal fun buildSettingsSearchIndex(): List<SettingsSearchEntry> = listOf(
     // Answering & Ringtone
-    SettingsSearchEntry("الرد على المكالمات", "المكالمات", "نمط الرد، اقلب للكتم، وضع الجيب، المقبض الذهبي", "الرد سحب مقبض هواوي جيب flip silence pocket answer", SettingsRoute.ANSWERING, Icons.Default.Call, SettingsBadgeColors.Green),
+    SettingsSearchEntry("الرد على المكالمات", "المكالمات", "نمط الرد، إظهار الرد برسالة، تذكير، وإسكات", "الرد سحب مقبض هواوي إسكات رسالة تذكير answer remind", SettingsRoute.ANSWERING, Icons.Default.Call, SettingsBadgeColors.Green),
     SettingsSearchEntry("نمط الرد", "المكالمات", "اختيار نمط الرد من بين 11 شكلاً للمكالمات الواردة", "نمط الرد أزرار شريط دوائر تمرير answer style", SettingsRoute.ANSWER_STYLE, Icons.Default.Swipe, SettingsBadgeColors.Green),
-    SettingsSearchEntry("النغمة والاهتزاز", "المكالمات", "نغمة الرنين، اهتزاز قوي، وميض الفلاش، نطق الاسم", "نغمة رنين اهتزاز فلاش وميض صوت ringtone vibration", SettingsRoute.RINGTONE_VIBRATION, Icons.Default.NotificationsActive, SettingsBadgeColors.Amber),
+    SettingsSearchEntry("النغمة والاهتزاز", "المكالمات", "نغمة الرنين، نغمة لكل شريحة، اهتزاز قوي، وميض الفلاش", "نغمة رنين اهتزاز فلاش وميض صوت شريحة ringtone vibration sim", SettingsRoute.RINGTONE_VIBRATION, Icons.Default.NotificationsActive, SettingsBadgeColors.Amber),
+    SettingsSearchEntry("نغمة لكل شريحة", "المكالمات", "تخصيص نغمة رنين مستقلة للشريحة 1 والشريحة 2", "نغمة شريحة 1 شريحة 2 رنين مخصص sim1 sim2 ringtone", SettingsRoute.RINGTONE_VIBRATION, Icons.Default.SimCard, SettingsBadgeColors.Blue),
     SettingsSearchEntry("نطق اسم المتصل", "المكالمات", "نطق اسم أو رقم المتصل بالعربية أثناء الرنين", "نطق اسم متصل صوت tts announce caller", SettingsRoute.RINGTONE_VIBRATION, Icons.Default.RecordVoiceOver, SettingsBadgeColors.Emerald),
-    SettingsSearchEntry("تفعيل الصامت عند قلب الهاتف", "المكالمات", "قلب الهاتف على وجهه يكتم الرنين فوراً", "قلب صامت كتم رنين flip silence", SettingsRoute.ANSWERING, Icons.Default.ScreenRotation, SettingsBadgeColors.Purple),
+    SettingsSearchEntry("تفعيل الصامت عند قلب الهاتف", "ميزات سريعة", "قلب الهاتف على وجهه يكتم الرنين فوراً", "قلب صامت كتم رنين flip silence", SettingsRoute.MAIN, Icons.Default.ScreenRotation, SettingsBadgeColors.Purple),
+    SettingsSearchEntry("وضع الجيب", "ميزات سريعة", "تجاهل اللمسات غير المقصودة حين يكون الهاتف في جيبك", "وضع الجيب جيب لمسات عرضية pocket mode", SettingsRoute.MAIN, Icons.Default.Sensors, SettingsBadgeColors.Orange),
     SettingsSearchEntry("وميض الفلاش عند الرنين", "المكالمات", "تشغيل فلاش الكاميرا عند وصول مكالمة", "فلاش وميض كاميرا رنين flash alert", SettingsRoute.RINGTONE_VIBRATION, Icons.Default.FlashOn, SettingsBadgeColors.Orange),
 
     // Call Screen

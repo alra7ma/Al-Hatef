@@ -14,6 +14,37 @@ enum class AnswerStyle(val labelAr: String, val subtitleAr: String) {
     CIRCLE_BUTTONS("أزرار دائرية", "أزرار دائرية كبيرة للرد والرفض."),
 }
 
+enum class AnswerStyleGroup(val labelAr: String, val descriptionAr: String) {
+    SINGLE_SLIDER("شريط تمرير مفرد", "مقبض واحد للسحب نحو الرد مع زر رفض واضح أسفله."),
+    DUAL_SLIDERS("شريطان أو مساران", "مسار مستقل للرد وآخر للرفض لتقليل اللمس الخاطئ."),
+    VERTICAL_SWIPE("سحب رأسي", "حركة لأعلى للرد ولأسفل للرفض بيد واحدة."),
+    CIRCLE_DRAG("سحب أفقي ثنائي الاتجاه", "مقبض مركزي أو حلقة تسحبها نحو الرد أو الرفض."),
+    ROUND_BUTTONS("أزرار دائرية", "لمس مباشر على أزرار دائرية واضحة للرد والرفض."),
+    BIG_BUTTONS("أزرار عريضة كبيرة", "مساحة لمس كبيرة مثالية أثناء القيادة."),
+}
+
+/** True when the answer control itself already provides an explicit Reject/Decline action. */
+fun AnswerStyle.hasBuiltInReject(): Boolean = this != AnswerStyle.SLIDE
+
+/** Maps each of the 11 answer styles to its tailored settings group. */
+fun AnswerStyle.settingsGroup(): AnswerStyleGroup = when (this) {
+    AnswerStyle.SLIDE -> AnswerStyleGroup.SINGLE_SLIDER
+    AnswerStyle.DUAL_SLIDERS, AnswerStyle.DUAL_TRACKS, AnswerStyle.CENTER_TRACKS -> AnswerStyleGroup.DUAL_SLIDERS
+    AnswerStyle.SWIPE_UP_DOWN -> AnswerStyleGroup.VERTICAL_SWIPE
+    AnswerStyle.CIRCLE_DRAG, AnswerStyle.SIDE_SWIPE, AnswerStyle.EMPTY_CIRCLE -> AnswerStyleGroup.CIRCLE_DRAG
+    AnswerStyle.BUTTONS, AnswerStyle.CIRCLE_BUTTONS -> AnswerStyleGroup.ROUND_BUTTONS
+    AnswerStyle.BIG_BUTTONS -> AnswerStyleGroup.BIG_BUTTONS
+}
+
+fun AnswerStyle.supportsHandleColor(): Boolean = when (this) {
+    AnswerStyle.SLIDE,
+    AnswerStyle.SWIPE_UP_DOWN,
+    AnswerStyle.CIRCLE_DRAG,
+    AnswerStyle.SIDE_SWIPE,
+    -> true
+    else -> false
+}
+
 enum class InCallActionKey(val labelAr: String) {
     MUTE("كتم"),
     KEYPAD("لوحة الأرقام"),

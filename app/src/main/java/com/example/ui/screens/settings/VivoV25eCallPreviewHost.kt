@@ -25,6 +25,10 @@ internal fun VivoV25eCallFloatingPreviewHost(
     visible: Boolean,
     onDismiss: () -> Unit,
     onRestore: () -> Unit,
+    onSelectAnswerStyle: ((com.example.data.model.AnswerStyle) -> Unit)? = null,
+    hasOverlayPerm: Boolean = false,
+    isSystemFloatingShowing: Boolean = false,
+    onToggleSystemFloating: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     VivoV25eDraggablePreviewHost(
@@ -33,7 +37,9 @@ internal fun VivoV25eCallFloatingPreviewHost(
         onRestore = onRestore,
         modifier = modifier,
         restoreLabel = if (mode == VivoCallPreviewMode.INCOMING) "معاينة الواردة" else "معاينة الصادرة",
-        onToggleSystemFloating = null,
+        hasOverlayPerm = hasOverlayPerm,
+        isSystemFloatingShowing = isSystemFloatingShowing,
+        onToggleSystemFloating = onToggleSystemFloating,
     ) { scale ->
         when (mode) {
             VivoCallPreviewMode.INCOMING -> VivoV25eIncomingCallPreview(
@@ -41,6 +47,7 @@ internal fun VivoV25eCallFloatingPreviewHost(
                 scale = scale,
                 interactive = true,
                 showLabel = false,
+                onSelectAnswerStyle = onSelectAnswerStyle,
             )
             VivoCallPreviewMode.OUTGOING -> VivoV25eOutgoingCallPreview(
                 settings = settings,

@@ -252,7 +252,7 @@ fun RecentsScreen(
         AppSearchPill(
             query = query,
             onQueryChange = onQueryChange,
-            placeholder = "ابحث في السجل بالاسم أو الرقم...",
+            placeholder = "ابحث في السجل",
             modifier = Modifier.padding(vertical = 4.dp),
         )
 

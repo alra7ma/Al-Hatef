@@ -109,6 +109,7 @@ object FloatingPreviewOverlay {
     private var layoutParams: WindowManager.LayoutParams? = null
     private var owner: SafeOverlayOwner? = null
     private var onCloseCallback: (() -> Unit)? = null
+    private var onAnswerStyleCallback: ((com.example.data.model.AnswerStyle) -> Unit)? = null
     @Volatile private var showGeneration: Long = 0L
 
     fun canDrawOverlays(context: Context): Boolean =
@@ -124,6 +125,7 @@ object FloatingPreviewOverlay {
         context: Context,
         mode: FloatingPreviewMode,
         settings: AppSettings,
+        onAnswerStyleChanged: ((com.example.data.model.AnswerStyle) -> Unit)? = null,
         onClose: () -> Unit = {},
     ): Boolean {
         val appCtx = context.applicationContext
@@ -133,6 +135,7 @@ object FloatingPreviewOverlay {
             if (gen != showGeneration) return@runOnMain
             _activeMode.value = mode
             settingsFlow.value = settings
+            onAnswerStyleCallback = onAnswerStyleChanged
             onCloseCallback = onClose
             if (overlayView != null) {
                 clampAndUpdateLayout(appCtx)
@@ -217,6 +220,10 @@ object FloatingPreviewOverlay {
                                 clampAndUpdateLayout(appCtx)
                             },
                             onDragBy = { dx, dy -> moveBy(appCtx, dx, dy) },
+                            onSelectAnswerStyle = { style ->
+                                settingsFlow.value = settingsFlow.value.copy(answerStyle = style)
+                                onAnswerStyleCallback?.invoke(style)
+                            },
                             onClose = { dismissByUser() },
                         )
                     }
@@ -250,6 +257,7 @@ object FloatingPreviewOverlay {
         layoutParams = null
         owner = null
         onCloseCallback = null
+        onAnswerStyleCallback = null
         _isShowing.value = false
         if (view != null && wm != null) {
             runCatching { wm.removeView(view) }
@@ -284,6 +292,7 @@ private fun FloatingPhonePreview(
     scale: Float,
     onZoomBy: (Float) -> Unit,
     onDragBy: (Float, Float) -> Unit,
+    onSelectAnswerStyle: (com.example.data.model.AnswerStyle) -> Unit,
     onClose: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -322,6 +331,7 @@ private fun FloatingPhonePreview(
                     scale = effectiveScale,
                     interactive = true,
                     showLabel = false,
+                    onSelectAnswerStyle = onSelectAnswerStyle,
                     viewportWidthDp = realWidthDp,
                     viewportHeightDp = realHeightDp,
                 )

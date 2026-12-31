@@ -3,11 +3,17 @@ package com.example
 import com.example.call.CALL_BG_PRESETS
 import com.example.call.resolveActiveCallBg
 import com.example.call.resolveCallBgColors
+import com.example.call.resolveIncomingRingtoneUri
 import com.example.data.model.AnswerStyle
+import com.example.data.model.AnswerStyleGroup
 import com.example.data.model.AppSettings
 import com.example.data.model.InCallActionKey
 import com.example.data.model.formatLastNameFirst
+import com.example.data.model.hasBuiltInReject
 import com.example.data.model.parseInCallButtonOrder
+import com.example.data.model.settingsGroup
+import com.example.data.model.supportsHandleColor
+import com.example.util.ArabicPhoneUtils
 import com.example.util.SettingsJsonCodec
 import com.example.util.SettingsJsonExtras
 import org.json.JSONObject
@@ -53,11 +59,20 @@ class AlHatefSettingsRedesignTest {
             answerLongerCircleDrag = true,
             answerShowSilenceBtn = true,
             answerHideMsgBtn = true,
+            answerShowRemindBtn = false,
+            answerSwapButtons = true,
+            answerShowLabels = false,
+            answerButtonCornerDp = 26,
+            answerTrackOpacityPct = 42,
+            answerHandleSizeDp = 72,
+            keypadShowSpeedDialLabels = true,
             pocketModeEnabled = true,
             strongRingVibration = true,
             incomingCallAnimation = false,
             hideVibrationTip = true,
             customRingtoneUri = "content://media/internal/audio/media/42",
+            sim1RingtoneUri = "content://media/internal/audio/media/101",
+            sim2RingtoneUri = "content://media/internal/audio/media/202",
             inCallPhotoSize = "XLARGE",
             inCallGlassBorder = true,
             inCallEndInButtonRow = true,
@@ -119,11 +134,20 @@ class AlHatefSettingsRedesignTest {
         assertTrue(decoded.answerLongerCircleDrag)
         assertTrue(decoded.answerShowSilenceBtn)
         assertTrue(decoded.answerHideMsgBtn)
+        assertFalse(decoded.answerShowRemindBtn)
+        assertTrue(decoded.answerSwapButtons)
+        assertFalse(decoded.answerShowLabels)
+        assertEquals(26, decoded.answerButtonCornerDp)
+        assertEquals(42, decoded.answerTrackOpacityPct)
+        assertEquals(72, decoded.answerHandleSizeDp)
+        assertTrue(decoded.keypadShowSpeedDialLabels)
         assertTrue(decoded.pocketModeEnabled)
         assertTrue(decoded.strongRingVibration)
         assertFalse(decoded.incomingCallAnimation)
         assertTrue(decoded.hideVibrationTip)
         assertEquals("content://media/internal/audio/media/42", decoded.customRingtoneUri)
+        assertEquals("content://media/internal/audio/media/101", decoded.sim1RingtoneUri)
+        assertEquals("content://media/internal/audio/media/202", decoded.sim2RingtoneUri)
         assertEquals("XLARGE", decoded.inCallPhotoSize)
         assertTrue(decoded.inCallGlassBorder)
         assertTrue(decoded.inCallEndInButtonRow)
@@ -180,12 +204,43 @@ class AlHatefSettingsRedesignTest {
             .put("inCallEndScreenDurationSec", 999)
             .put("contactsTapAction", "INVALID")
             .put("recentsTapAction", "INVALID")
+            .put("answerButtonCornerDp", 999)
+            .put("answerTrackOpacityPct", -10)
+            .put("answerHandleSizeDp", 5)
         val decoded = SettingsJsonExtras.decodeFrom(obj, AppSettings())
         assertEquals(AnswerStyle.SLIDE, decoded.answerStyle)
         assertTrue(decoded.keypadVibrationStrength in 0..2)
         assertTrue(decoded.inCallEndScreenDurationSec in setOf(-1, 1, 3, 5))
         assertEquals("DETAILS", decoded.contactsTapAction)
         assertEquals("DETAILS", decoded.recentsTapAction)
+        assertTrue(decoded.answerButtonCornerDp in 10..42)
+        assertTrue(decoded.answerTrackOpacityPct in 10..60)
+        assertTrue(decoded.answerHandleSizeDp in 52..92)
+    }
+
+    @Test
+    fun answerStyleHelpers_identifyBuiltInRejectAndSettingsGroups() {
+        assertFalse(AnswerStyle.SLIDE.hasBuiltInReject())
+        AnswerStyle.entries.filter { it != AnswerStyle.SLIDE }.forEach { style ->
+            assertTrue("Expected built-in reject for $style", style.hasBuiltInReject())
+        }
+        assertEquals(AnswerStyleGroup.SINGLE_SLIDER, AnswerStyle.SLIDE.settingsGroup())
+        assertEquals(AnswerStyleGroup.DUAL_SLIDERS, AnswerStyle.DUAL_SLIDERS.settingsGroup())
+        assertEquals(AnswerStyleGroup.DUAL_SLIDERS, AnswerStyle.DUAL_TRACKS.settingsGroup())
+        assertEquals(AnswerStyleGroup.DUAL_SLIDERS, AnswerStyle.CENTER_TRACKS.settingsGroup())
+        assertEquals(AnswerStyleGroup.VERTICAL_SWIPE, AnswerStyle.SWIPE_UP_DOWN.settingsGroup())
+        assertEquals(AnswerStyleGroup.CIRCLE_DRAG, AnswerStyle.CIRCLE_DRAG.settingsGroup())
+        assertEquals(AnswerStyleGroup.CIRCLE_DRAG, AnswerStyle.SIDE_SWIPE.settingsGroup())
+        assertEquals(AnswerStyleGroup.CIRCLE_DRAG, AnswerStyle.EMPTY_CIRCLE.settingsGroup())
+        assertEquals(AnswerStyleGroup.ROUND_BUTTONS, AnswerStyle.BUTTONS.settingsGroup())
+        assertEquals(AnswerStyleGroup.ROUND_BUTTONS, AnswerStyle.CIRCLE_BUTTONS.settingsGroup())
+        assertEquals(AnswerStyleGroup.BIG_BUTTONS, AnswerStyle.BIG_BUTTONS.settingsGroup())
+        assertTrue(AnswerStyle.SLIDE.supportsHandleColor())
+        assertTrue(AnswerStyle.SWIPE_UP_DOWN.supportsHandleColor())
+        assertTrue(AnswerStyle.CIRCLE_DRAG.supportsHandleColor())
+        assertTrue(AnswerStyle.SIDE_SWIPE.supportsHandleColor())
+        assertFalse(AnswerStyle.BUTTONS.supportsHandleColor())
+        assertFalse(AnswerStyle.BIG_BUTTONS.supportsHandleColor())
     }
 
     @Test
@@ -202,5 +257,36 @@ class AlHatefSettingsRedesignTest {
         assertEquals(resolveCallBgColors("WARM_DARK"), resolveCallBgColors("CUSTOM_IMAGE", "WARM_DARK"))
         assertTrue(CALL_BG_PRESETS.size >= 6)
         assertTrue(AnswerStyle.entries.size > 6)
+    }
+
+    @Test
+    fun simRingtoneResolution_followsContactThenSimThenDefault() {
+        val settings = AppSettings(
+            customRingtoneUri = "content://default",
+            sim1RingtoneUri = "content://sim1",
+            sim2RingtoneUri = "content://sim2",
+        )
+        assertEquals("content://contact", resolveIncomingRingtoneUri("content://contact", 1, settings))
+        assertEquals("content://sim1", resolveIncomingRingtoneUri("", 1, settings))
+        assertEquals("content://sim2", resolveIncomingRingtoneUri("", 2, settings))
+        assertEquals("content://default", resolveIncomingRingtoneUri("", 0, settings))
+        assertEquals("content://default", resolveIncomingRingtoneUri("", 2, settings.copy(sim2RingtoneUri = "")))
+    }
+
+    @Test
+    fun smsSenderValidation_distinguishesNumbersFromAlphanumericSenders() {
+        assertFalse(ArabicPhoneUtils.isDialableAddress("VF-Cash"))
+        assertFalse(ArabicPhoneUtils.isSmsReplyableAddress("VF-Cash"))
+        assertFalse(ArabicPhoneUtils.isDialableAddress("Vodafone"))
+        assertFalse(ArabicPhoneUtils.isSmsReplyableAddress("رقم مخفي"))
+        assertFalse(ArabicPhoneUtils.isDialableAddress(""))
+        assertTrue(ArabicPhoneUtils.isDialableAddress("01028504731"))
+        assertTrue(ArabicPhoneUtils.isSmsReplyableAddress("01028504731"))
+        assertTrue(ArabicPhoneUtils.isDialableAddress("+20 10 2850 4731"))
+        assertTrue(ArabicPhoneUtils.isSmsReplyableAddress("+20 10 2850 4731"))
+        assertTrue(ArabicPhoneUtils.isDialableAddress("888"))
+        assertTrue(ArabicPhoneUtils.isSmsReplyableAddress("888"))
+        assertTrue(ArabicPhoneUtils.isDialableAddress("*365*90#"))
+        assertFalse(ArabicPhoneUtils.isSmsReplyableAddress("*365*90#"))
     }
 }

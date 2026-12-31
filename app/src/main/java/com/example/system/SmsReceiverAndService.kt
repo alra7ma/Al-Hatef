@@ -423,7 +423,8 @@ object SmsRepository {
     }
 
     fun sendSmsDirect(context: Context, address: String, body: String, simSlot: Int): Boolean {
-        val cleanAddress = ArabicPhoneUtils.cleanDialInput(address).ifBlank { address.trim() }
+        if (!ArabicPhoneUtils.isSmsReplyableAddress(address)) return false
+        val cleanAddress = ArabicPhoneUtils.cleanDialInput(address)
         if (cleanAddress.isBlank() || body.isBlank() || !hasSendSms(context)) return false
         val appCtx = context.applicationContext
         val manager = resolveSmsManager(appCtx, simSlot) ?: return false

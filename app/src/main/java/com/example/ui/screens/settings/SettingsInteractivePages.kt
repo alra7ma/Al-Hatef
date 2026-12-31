@@ -23,6 +23,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Message
+import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.AccessAlarm
 import androidx.compose.material.icons.filled.AddIcCall
@@ -68,6 +69,7 @@ import com.example.data.model.AnswerStyle
 import com.example.data.model.AppSettings
 import com.example.data.model.DEFAULT_INCALL_BTN_ORDER_CSV
 import com.example.data.model.InCallActionKey
+import com.example.data.model.hasBuiltInReject
 import com.example.data.model.parseInCallButtonOrder
 
 @Composable
@@ -77,130 +79,174 @@ internal fun AnswerStylePickerPage(
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
     onTryNow: () -> Unit,
 ) {
-    LazyColumn(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
-        contentPadding = PaddingValues(bottom = 28.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        item {
-            SettingsPageHeader(
-                title = "نمط الرد",
-                subtitle = "ينطبق سواء كان الهاتف مقفلاً أم لا.",
-                showBack = true,
-                onBack = onBack,
-            )
-        }
-        item {
-            // Live mini phone preview matching SS 13
-            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                Box(
-                    modifier = Modifier
-                        .width(172.dp)
-                        .height(270.dp)
-                        .clip(RoundedCornerShape(28.dp))
-                        .background(
-                            Brush.verticalGradient(listOf(Color(0xFF9333EA), Color(0xFF6366F1)))
+    var previewVisible by remember { mutableStateOf(false) }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+            contentPadding = PaddingValues(bottom = 120.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item {
+                SettingsPageHeader(
+                    title = "نمط الرد",
+                    subtitle = "ينطبق سواء كان الهاتف مقفلاً أم لا.",
+                    showBack = true,
+                    onBack = onBack,
+                    trailingAction = {
+                        VivoSingleCallPreviewToggle(
+                            previewVisible = previewVisible,
+                            onToggle = { previewVisible = !previewVisible },
                         )
-                        .border(3.dp, Color(0xFF4F46E5), RoundedCornerShape(28.dp))
-                        .padding(14.dp),
-                ) {
-                    Column(
-                        modifier = Modifier.fillMaxSize(),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-                            Text(
-                                "9:41",
-                                color = Color.White.copy(alpha = 0.85f),
-                                fontSize = 9.sp,
-                                modifier = Modifier.align(Alignment.End),
-                            )
-                            Spacer(Modifier.height(6.dp))
-                            Box(
-                                modifier = Modifier.size(48.dp).clip(CircleShape).background(Color(0xFF0EA5E9)),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text("أح", color = Color.White, fontWeight = FontWeight.Bold)
-                            }
-                            Spacer(Modifier.height(8.dp))
-                            Text("أحمد محمد", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                            Text("مكالمة واردة", color = Color.White.copy(alpha = 0.8f), fontSize = 11.sp)
-                        }
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                                Box(Modifier.size(22.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.24f)), contentAlignment = Alignment.Center) {
-                                    Icon(Icons.Default.AccessAlarm, null, tint = Color.White, modifier = Modifier.size(12.dp))
-                                }
-                                Box(Modifier.size(26.dp).clip(CircleShape).background(Color(0xFFEF4444)), contentAlignment = Alignment.Center) {
-                                    Icon(Icons.Default.CallEnd, null, tint = Color.White, modifier = Modifier.size(13.dp))
-                                }
-                                Box(Modifier.size(22.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.24f)), contentAlignment = Alignment.Center) {
-                                    Icon(Icons.AutoMirrored.Filled.Message, null, tint = Color.White, modifier = Modifier.size(12.dp))
-                                }
-                            }
-                            AnswerStyleMiniPreviewBar(settings.answerStyle, settings.answerGoldHandle, settings.answerGreenHandle)
-                        }
-                    }
-                }
+                    },
+                )
             }
-        }
-        item {
-            SettingsSectionHeader("اختر طريقة الرد (${AnswerStyle.entries.size} طريقة)")
-            SettingsGroupedCard {
-                AnswerStyle.entries.forEachIndexed { idx, style ->
-                    val selected = settings.answerStyle == style
-                    Row(
+            item {
+                // Live mini phone preview — only shows the extra fixed red end button when the style lacks a built-in reject control (SLIDE).
+                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    Box(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 60.dp)
-                            .background(if (selected) settingsAccent().copy(alpha = 0.08f) else Color.Transparent)
-                            .clickable { onUpdateSettings { it.copy(answerStyle = style) } }
-                            .padding(horizontal = 16.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(
-                                style.labelAr,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                color = if (selected) settingsAccent() else MaterialTheme.colorScheme.onSurface,
+                            .width(184.dp)
+                            .height(282.dp)
+                            .clip(RoundedCornerShape(28.dp))
+                            .background(
+                                Brush.verticalGradient(listOf(Color(0xFF9333EA), Color(0xFF6366F1)))
                             )
-                            Text(style.subtitleAr, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        if (selected) {
-                            Icon(Icons.Default.Check, contentDescription = "مختار", tint = settingsAccent(), modifier = Modifier.size(22.dp))
+                            .border(3.dp, Color(0xFF4F46E5), RoundedCornerShape(28.dp))
+                            .padding(14.dp),
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxSize(),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+                                Text(
+                                    "9:41",
+                                    color = Color.White.copy(alpha = 0.85f),
+                                    fontSize = 9.sp,
+                                    modifier = Modifier.align(Alignment.End),
+                                )
+                                Spacer(Modifier.height(4.dp))
+                                Box(
+                                    modifier = Modifier.size(44.dp).clip(CircleShape).background(Color(0xFF0EA5E9)),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text("أح", color = Color.White, fontWeight = FontWeight.Bold)
+                                }
+                                Spacer(Modifier.height(6.dp))
+                                Text("أحمد محمد", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                Text("مكالمة واردة", color = Color.White.copy(alpha = 0.8f), fontSize = 10.sp)
+                            }
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceEvenly,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    if (settings.answerShowRemindBtn) {
+                                        Box(Modifier.size(22.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.24f)), contentAlignment = Alignment.Center) {
+                                            Icon(Icons.Default.AccessAlarm, null, tint = Color.White, modifier = Modifier.size(12.dp))
+                                        }
+                                    }
+                                    if (!settings.answerStyle.hasBuiltInReject()) {
+                                        Box(Modifier.size(26.dp).clip(CircleShape).background(Color(0xFFEF4444)), contentAlignment = Alignment.Center) {
+                                            Icon(Icons.Default.CallEnd, null, tint = Color.White, modifier = Modifier.size(13.dp))
+                                        }
+                                    } else if (settings.answerShowSilenceBtn) {
+                                        Box(Modifier.size(22.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.24f)), contentAlignment = Alignment.Center) {
+                                            Icon(Icons.AutoMirrored.Filled.VolumeOff, null, tint = Color.White, modifier = Modifier.size(12.dp))
+                                        }
+                                    }
+                                    if (!settings.answerHideMsgBtn) {
+                                        Box(Modifier.size(22.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.24f)), contentAlignment = Alignment.Center) {
+                                            Icon(Icons.AutoMirrored.Filled.Message, null, tint = Color.White, modifier = Modifier.size(12.dp))
+                                        }
+                                    }
+                                }
+                                AnswerStyleMiniPreviewBar(settings)
+                            }
                         }
                     }
-                    if (idx < AnswerStyle.entries.lastIndex) SettingsRowDivider()
+                }
+            }
+            item {
+                SettingsSectionHeader("اختر طريقة الرد (${AnswerStyle.entries.size} طريقة)")
+                SettingsGroupedCard {
+                    AnswerStyle.entries.forEachIndexed { idx, style ->
+                        val selected = settings.answerStyle == style
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 60.dp)
+                                .background(if (selected) settingsAccent().copy(alpha = 0.08f) else Color.Transparent)
+                                .clickable { onUpdateSettings { it.copy(answerStyle = style) } }
+                                .padding(horizontal = 16.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    style.labelAr,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (selected) settingsAccent() else MaterialTheme.colorScheme.onSurface,
+                                )
+                                Text(style.subtitleAr, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            if (selected) {
+                                Icon(Icons.Default.Check, contentDescription = "مختار", tint = settingsAccent(), modifier = Modifier.size(22.dp))
+                            }
+                        }
+                        if (idx < AnswerStyle.entries.lastIndex) SettingsRowDivider()
+                    }
+                }
+            }
+            item {
+                AnswerStyleSpecificSettingsSection(
+                    settings = settings,
+                    onUpdateSettings = onUpdateSettings,
+                )
+            }
+            item {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+                    Button(
+                        onClick = { previewVisible = true },
+                        shape = RoundedCornerShape(50),
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer),
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) {
+                        Text("معاينة عائمة", fontWeight = FontWeight.Bold)
+                    }
+                    Button(
+                        onClick = onTryNow,
+                        shape = RoundedCornerShape(50),
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh, contentColor = MaterialTheme.colorScheme.onSurface),
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) {
+                        Text("جرّبه الآن", fontWeight = FontWeight.Bold)
+                    }
                 }
             }
         }
-        item {
-            Text(
-                "كيف تطلب منك المكالمة الواردة الرد، سواء كان الهاتف مقفلاً أم لا.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-            )
-        }
-        item {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                Button(
-                    onClick = onTryNow,
-                    shape = RoundedCornerShape(50),
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh, contentColor = MaterialTheme.colorScheme.onSurface),
-                ) {
-                    Text("جرّبه الآن", fontWeight = FontWeight.Bold)
-                }
-            }
-        }
+        VivoV25eCallFloatingPreviewHost(
+            mode = VivoCallPreviewMode.INCOMING,
+            settings = settings,
+            visible = previewVisible,
+            onDismiss = { previewVisible = false },
+            onRestore = { previewVisible = true },
+            onSelectAnswerStyle = { style -> onUpdateSettings { it.copy(answerStyle = style) } },
+        )
     }
 }
 
 @Composable
-private fun AnswerStyleMiniPreviewBar(style: AnswerStyle, gold: Boolean, green: Boolean) {
+private fun AnswerStyleMiniPreviewBar(settings: AppSettings) {
+    val style = settings.answerStyle
+    val gold = settings.answerGoldHandle
+    val green = settings.answerGreenHandle
+    val swap = settings.answerSwapButtons
+    val huawei = settings.answerHuaweiStyle
+    val showLabels = settings.answerShowLabels
     val handleColor = when {
         gold -> Color(0xFFF59E0B)
         green -> Color(0xFF10B981)
@@ -210,75 +256,121 @@ private fun AnswerStyleMiniPreviewBar(style: AnswerStyle, gold: Boolean, green: 
     when (style) {
         AnswerStyle.BUTTONS, AnswerStyle.CIRCLE_BUTTONS -> {
             val sz = if (style == AnswerStyle.CIRCLE_BUTTONS) 40.dp else 32.dp
+            val startIsAnswer = swap
+            val startColor = if (startIsAnswer) Color(0xFF10B981) else Color(0xFFEF4444)
+            val endColor = if (startIsAnswer) Color(0xFFEF4444) else Color(0xFF10B981)
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Box(Modifier.size(sz).clip(CircleShape).background(Color(0xFFEF4444)), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Default.CallEnd, null, tint = Color.White, modifier = Modifier.size(18.dp))
+                Box(
+                    Modifier.size(sz).clip(CircleShape)
+                        .background(if (huawei) Color.White.copy(alpha = 0.14f) else startColor)
+                        .then(if (huawei) Modifier.border(2.dp, startColor, CircleShape) else Modifier),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(if (startIsAnswer) Icons.Default.Call else Icons.Default.CallEnd, null, tint = if (huawei) startColor else Color.White, modifier = Modifier.size(18.dp))
                 }
-                Box(Modifier.size(sz).clip(CircleShape).background(Color(0xFF10B981)), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Default.Call, null, tint = Color.White, modifier = Modifier.size(18.dp))
+                Box(
+                    Modifier.size(sz).clip(CircleShape)
+                        .background(if (huawei) Color.White.copy(alpha = 0.14f) else endColor)
+                        .then(if (huawei) Modifier.border(2.dp, endColor, CircleShape) else Modifier),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(if (startIsAnswer) Icons.Default.CallEnd else Icons.Default.Call, null, tint = if (huawei) endColor else Color.White, modifier = Modifier.size(18.dp))
                 }
             }
         }
-        AnswerStyle.BIG_BUTTONS -> Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Box(Modifier.weight(1f).height(34.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFFEF4444)), contentAlignment = Alignment.Center) {
-                Text("رفض", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-            }
-            Box(Modifier.weight(1f).height(34.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF10B981)), contentAlignment = Alignment.Center) {
-                Text("رد", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        AnswerStyle.BIG_BUTTONS -> {
+            val corner = RoundedCornerShape((settings.answerButtonCornerDp / 2).coerceIn(6, 20).dp)
+            val startIsAnswer = swap
+            val startColor = if (startIsAnswer) Color(0xFF10B981) else Color(0xFFEF4444)
+            val endColor = if (startIsAnswer) Color(0xFFEF4444) else Color(0xFF10B981)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Box(
+                    Modifier.weight(1f).height(if (settings.answerBarSize == "LARGE") 38.dp else 32.dp)
+                        .clip(corner)
+                        .background(if (huawei) Color.White.copy(alpha = 0.14f) else startColor)
+                        .then(if (huawei) Modifier.border(2.dp, startColor, corner) else Modifier),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(if (showLabels) (if (startIsAnswer) "رد" else "رفض") else "•", color = if (huawei) startColor else Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                }
+                Box(
+                    Modifier.weight(1f).height(if (settings.answerBarSize == "LARGE") 38.dp else 32.dp)
+                        .clip(corner)
+                        .background(if (huawei) Color.White.copy(alpha = 0.14f) else endColor)
+                        .then(if (huawei) Modifier.border(2.dp, endColor, corner) else Modifier),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(if (showLabels) (if (startIsAnswer) "رفض" else "رد") else "•", color = if (huawei) endColor else Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                }
             }
         }
         AnswerStyle.SWIPE_UP_DOWN -> Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(3.dp),
         ) {
-            Text("▲", color = Color(0xFF86EFAC), fontSize = 10.sp)
+            if (showLabels) Text("▲", color = Color(0xFF86EFAC), fontSize = 10.sp)
             Box(
-                modifier = Modifier.width(34.dp).height(64.dp).clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.22f)),
+                modifier = Modifier.width(34.dp).height(if (settings.answerLongerCircleDrag) 70.dp else 58.dp).clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.22f)),
                 contentAlignment = Alignment.Center,
             ) {
                 Box(Modifier.size(26.dp).clip(CircleShape).background(handleColor), contentAlignment = Alignment.Center) {
                     Icon(Icons.Default.Call, null, tint = handleIconColor, modifier = Modifier.size(14.dp))
                 }
             }
-            Text("▼", color = Color(0xFFFCA5A5), fontSize = 10.sp)
+            if (showLabels) Text("▼", color = Color(0xFFFCA5A5), fontSize = 10.sp)
         }
-        AnswerStyle.DUAL_SLIDERS, AnswerStyle.DUAL_TRACKS, AnswerStyle.CENTER_TRACKS -> Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(5.dp),
-        ) {
-            val h = if (style == AnswerStyle.DUAL_TRACKS) 20.dp else 24.dp
+        AnswerStyle.DUAL_SLIDERS, AnswerStyle.DUAL_TRACKS, AnswerStyle.CENTER_TRACKS -> {
+            val h = if (style == AnswerStyle.DUAL_TRACKS) 19.dp else if (settings.answerBarSize == "LARGE") 28.dp else 24.dp
             val reverse = style == AnswerStyle.CENTER_TRACKS
-            Surface(shape = RoundedCornerShape(50), color = Color(0xFF10B981).copy(alpha = 0.35f), modifier = Modifier.fillMaxWidth().height(h)) {
-                Box(Modifier.fillMaxSize().padding(horizontal = 3.dp), contentAlignment = Alignment.CenterStart) {
-                    Box(Modifier.size(h - 6.dp).clip(CircleShape).background(Color(0xFF10B981)))
-                    Text("رد", color = Color.White, fontSize = 9.sp, modifier = Modifier.align(Alignment.Center))
+            val answerBar: @Composable () -> Unit = {
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = Color(0xFF10B981).copy(alpha = 0.32f),
+                    border = if (style != AnswerStyle.DUAL_SLIDERS) androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF10B981).copy(alpha = 0.7f)) else null,
+                    modifier = Modifier.fillMaxWidth().height(h),
+                ) {
+                    Box(Modifier.fillMaxSize().padding(horizontal = 3.dp), contentAlignment = Alignment.CenterStart) {
+                        Box(Modifier.size(h - 6.dp).clip(CircleShape).background(Color(0xFF10B981)))
+                        if (showLabels) Text(if (reverse) "رد ←" else "رد", color = Color.White, fontSize = 9.sp, modifier = Modifier.align(Alignment.Center))
+                    }
                 }
             }
-            Surface(shape = RoundedCornerShape(50), color = Color(0xFFEF4444).copy(alpha = 0.35f), modifier = Modifier.fillMaxWidth().height(h)) {
-                Box(Modifier.fillMaxSize().padding(horizontal = 3.dp), contentAlignment = if (reverse) Alignment.CenterEnd else Alignment.CenterStart) {
-                    Box(Modifier.size(h - 6.dp).clip(CircleShape).background(Color(0xFFEF4444)))
-                    Text("رفض", color = Color.White, fontSize = 9.sp, modifier = Modifier.align(Alignment.Center))
+            val rejectBar: @Composable () -> Unit = {
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = Color(0xFFEF4444).copy(alpha = 0.32f),
+                    border = if (style != AnswerStyle.DUAL_SLIDERS) androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFEF4444).copy(alpha = 0.7f)) else null,
+                    modifier = Modifier.fillMaxWidth().height(h),
+                ) {
+                    Box(Modifier.fillMaxSize().padding(horizontal = 3.dp), contentAlignment = if (reverse) Alignment.CenterEnd else Alignment.CenterStart) {
+                        Box(Modifier.size(h - 6.dp).clip(CircleShape).background(Color(0xFFEF4444)))
+                        if (showLabels) Text(if (reverse) "→ رفض" else "رفض", color = Color.White, fontSize = 9.sp, modifier = Modifier.align(Alignment.Center))
+                    }
                 }
+            }
+            Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                if (swap) { rejectBar(); answerBar() } else { answerBar(); rejectBar() }
             }
         }
         AnswerStyle.CIRCLE_DRAG, AnswerStyle.SIDE_SWIPE, AnswerStyle.EMPTY_CIRCLE -> {
             val isEmpty = style == AnswerStyle.EMPTY_CIRCLE
             val isSide = style == AnswerStyle.SIDE_SWIPE
+            val startIsAnswer = swap
             Row(
                 modifier = Modifier.fillMaxWidth().height(38.dp).then(
-                    if (isSide) Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.16f)).padding(horizontal = 6.dp) else Modifier,
+                    if (isSide) Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.22f)).border(1.dp, Color.White.copy(alpha = 0.3f), RoundedCornerShape(50)).padding(horizontal = 6.dp) else Modifier,
                 ),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Box(Modifier.size(22.dp).clip(CircleShape).background(Color(0xFFEF4444).copy(alpha = 0.38f)), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Default.CallEnd, null, tint = Color(0xFFFCA5A5), modifier = Modifier.size(12.dp))
+                Box(Modifier.size(22.dp).clip(CircleShape).background((if (startIsAnswer) Color(0xFF10B981) else Color(0xFFEF4444)).copy(alpha = 0.38f)), contentAlignment = Alignment.Center) {
+                    Icon(if (startIsAnswer) Icons.Default.Call else Icons.Default.CallEnd, null, tint = if (startIsAnswer) Color(0xFF86EFAC) else Color(0xFFFCA5A5), modifier = Modifier.size(12.dp))
                 }
                 Box(
                     Modifier
@@ -290,25 +382,25 @@ private fun AnswerStyleMiniPreviewBar(style: AnswerStyle, gold: Boolean, green: 
                 ) {
                     Icon(Icons.Default.Call, null, tint = if (isEmpty) Color.White else handleIconColor, modifier = Modifier.size(15.dp))
                 }
-                Box(Modifier.size(22.dp).clip(CircleShape).background(Color(0xFF10B981).copy(alpha = 0.38f)), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Default.Call, null, tint = Color(0xFF86EFAC), modifier = Modifier.size(12.dp))
+                Box(Modifier.size(22.dp).clip(CircleShape).background((if (startIsAnswer) Color(0xFFEF4444) else Color(0xFF10B981)).copy(alpha = 0.38f)), contentAlignment = Alignment.Center) {
+                    Icon(if (startIsAnswer) Icons.Default.CallEnd else Icons.Default.Call, null, tint = if (startIsAnswer) Color(0xFFFCA5A5) else Color(0xFF86EFAC), modifier = Modifier.size(12.dp))
                 }
             }
         }
         AnswerStyle.SLIDE -> Surface(
             shape = RoundedCornerShape(50),
             color = Color.White.copy(alpha = 0.25f),
-            modifier = Modifier.fillMaxWidth().height(36.dp),
+            modifier = Modifier.fillMaxWidth().height(if (settings.answerBarSize == "LARGE") 40.dp else 34.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Box(Modifier.size(28.dp).clip(CircleShape).background(handleColor), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Default.Call, null, tint = handleIconColor, modifier = Modifier.size(16.dp))
+                Box(Modifier.size(26.dp).clip(CircleShape).background(handleColor), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Default.Call, null, tint = handleIconColor, modifier = Modifier.size(15.dp))
                 }
-                Text("اسحب للرد", color = Color.White, fontSize = 10.sp)
+                if (showLabels) Text("اسحب للرد", color = Color.White, fontSize = 10.sp)
                 Spacer(Modifier.size(12.dp))
             }
         }

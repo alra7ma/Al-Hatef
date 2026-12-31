@@ -311,12 +311,20 @@ data class AppSettings(
     val answerLongerCircleDrag: Boolean = false,
     val answerShowSilenceBtn: Boolean = false,
     val answerHideMsgBtn: Boolean = false,
+    val answerShowRemindBtn: Boolean = true,
+    val answerSwapButtons: Boolean = false,
+    val answerShowLabels: Boolean = true,
+    val answerButtonCornerDp: Int = 20,
+    val answerTrackOpacityPct: Int = 26,
+    val answerHandleSizeDp: Int = 64,
     val pocketModeEnabled: Boolean = false,
     // Ringtone & Vibration
     val strongRingVibration: Boolean = false,
     val incomingCallAnimation: Boolean = true,
     val hideVibrationTip: Boolean = false,
     val customRingtoneUri: String = "",
+    val sim1RingtoneUri: String = "",
+    val sim2RingtoneUri: String = "",
     // Call Screen & Button Layout
     val inCallPhotoSize: String = "NORMAL", // NORMAL, LARGE, XLARGE
     val inCallGlassBorder: Boolean = false,
@@ -348,6 +356,7 @@ data class AppSettings(
     val groupCallsByPerson: Boolean = false,
     // Keypad Extras
     val keypadShowPasteButton: Boolean = true,
+    val keypadShowSpeedDialLabels: Boolean = false,
     val inCallDialpadTones: Boolean = true,
     val keypadForceVibrate: Boolean = false,
     val keypadCallButtonMode: String = "TAP", // TAP, SWIPE

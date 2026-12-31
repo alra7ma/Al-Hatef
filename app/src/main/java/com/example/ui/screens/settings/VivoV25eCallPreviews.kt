@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.CropSquare
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
@@ -57,6 +58,7 @@ import com.example.call.CallBackgroundLayer
 import com.example.call.InCallActiveControls
 import com.example.call.InCallIncomingControls
 import com.example.call.resolveActiveCallBg
+import com.example.data.model.AnswerStyle
 import com.example.data.model.AppSettings
 import com.example.system.FloatingPreviewData
 import com.example.ui.theme.SalmonDeep
@@ -82,6 +84,7 @@ internal fun VivoV25eIncomingCallPreview(
     scale: Float = 1f,
     interactive: Boolean = true,
     showLabel: Boolean = false,
+    onSelectAnswerStyle: ((AnswerStyle) -> Unit)? = null,
     modifier: Modifier = Modifier,
     viewportWidthDp: Dp = VIVO_VIEWPORT_W_DP,
     viewportHeightDp: Dp = VIVO_VIEWPORT_H_DP,
@@ -94,7 +97,11 @@ internal fun VivoV25eIncomingCallPreview(
         viewportWidthDp = viewportWidthDp,
         viewportHeightDp = viewportHeightDp,
     ) {
-        VivoIncomingCallViewport(settings = settings, interactive = interactive)
+        VivoIncomingCallViewport(
+            settings = settings,
+            interactive = interactive,
+            onSelectAnswerStyle = onSelectAnswerStyle,
+        )
     }
 }
 
@@ -124,8 +131,13 @@ internal fun VivoV25eOutgoingCallPreview(
 private fun VivoIncomingCallViewport(
     settings: AppSettings,
     interactive: Boolean,
+    onSelectAnswerStyle: ((AnswerStyle) -> Unit)? = null,
 ) {
     var feedback by remember { mutableStateOf<String?>(null) }
+    var previewStyle by remember(settings.answerStyle) { mutableStateOf(settings.answerStyle) }
+    val effectiveSettings = remember(settings, previewStyle) {
+        if (previewStyle == settings.answerStyle) settings else settings.copy(answerStyle = previewStyle)
+    }
     LaunchedEffect(feedback) {
         if (feedback != null) {
             delay(1800L)
@@ -142,8 +154,10 @@ private fun VivoIncomingCallViewport(
     val bottomPad = when (settings.inCallButtonsPosition) {
         "LOWER" -> 8.dp
         "BOTTOM" -> 0.dp
-        else -> 18.dp
+        else -> 16.dp
     }
+    val allStyles = AnswerStyle.entries
+    val currentIdx = allStyles.indexOf(previewStyle).coerceAtLeast(0)
 
     Box(modifier = Modifier.fillMaxSize()) {
         CallBackgroundLayer(
@@ -159,26 +173,90 @@ private fun VivoIncomingCallViewport(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = bottomPad),
+                    .padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = bottomPad),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.SpaceBetween,
             ) {
                 VivoCallHeader(
                     statusLabel = "مكالمة واردة",
-                    settings = settings,
+                    settings = effectiveSettings,
                     showPulse = settings.incomingCallAnimation,
                     timerText = null,
+                    compact = previewStyle == AnswerStyle.SWIPE_UP_DOWN && settings.answerLongerCircleDrag,
                     onStatusClick = null,
                 )
-                VivoCallFeedbackPill(message = feedback)
-                InCallIncomingControls(
-                    settings = settings,
-                    onAnswer = { if (interactive) feedback = "تم الرد (معاينة)" },
-                    onReject = { if (interactive) feedback = "تم الرفض (معاينة)" },
-                    onSilenceRing = { if (interactive) feedback = "تم إسكات الرنين (معاينة)" },
-                    onToggleQuickReply = { if (interactive) feedback = "رد برسالة جاهزة (معاينة)" },
-                    onRemindLater = { if (interactive) feedback = "تذكير بعد 30 د (معاينة)" },
-                )
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    VivoCallFeedbackPill(message = feedback)
+                    if (interactive) {
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = Color.Black.copy(alpha = 0.42f),
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                modifier = Modifier.padding(horizontal = 4.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .clip(CircleShape)
+                                        .clickable {
+                                            val prev = allStyles[(currentIdx - 1 + allStyles.size) % allStyles.size]
+                                            previewStyle = prev
+                                            onSelectAnswerStyle?.invoke(prev)
+                                        },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                        contentDescription = "الطريقة السابقة",
+                                        tint = Color.White,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                                Text(
+                                    text = "${currentIdx + 1}/${allStyles.size} • ${previewStyle.labelAr}",
+                                    color = Color.White.copy(alpha = 0.92f),
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(horizontal = 4.dp),
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .clip(CircleShape)
+                                        .clickable {
+                                            val next = allStyles[(currentIdx + 1) % allStyles.size]
+                                            previewStyle = next
+                                            onSelectAnswerStyle?.invoke(next)
+                                        },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                                        contentDescription = "الطريقة التالية",
+                                        tint = Color.White,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    InCallIncomingControls(
+                        settings = effectiveSettings,
+                        onAnswer = { if (interactive) feedback = "تم الرد (معاينة)" },
+                        onReject = { if (interactive) feedback = "تم الرفض (معاينة)" },
+                        onSilenceRing = { if (interactive) feedback = "تم إسكات الرنين (معاينة)" },
+                        onToggleQuickReply = { if (interactive) feedback = "رد برسالة جاهزة (معاينة)" },
+                        onRemindLater = { if (interactive) feedback = "تذكير بعد 30 د (معاينة)" },
+                    )
+                }
             }
             VivoCallNavChrome(showNavButtons = settings.inCallShowNavButtons)
         }

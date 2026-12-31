@@ -41,6 +41,17 @@ object SystemSettingsHelper {
         }.getOrDefault(false)
     }
 
+    fun setSimSystemRingtone(context: Context, simSlot: Int, uri: Uri): Boolean {
+        if (!canWriteSystemSettings(context)) return false
+        return when (simSlot) {
+            1 -> setSystemRingtone(context, uri)
+            2 -> runCatching {
+                Settings.System.putString(context.contentResolver, "ringtone_2", uri.toString())
+            }.getOrDefault(false)
+            else -> setSystemRingtone(context, uri)
+        }
+    }
+
     fun openNotificationChannelSettings(context: Context, channelId: String) {
         val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).apply {

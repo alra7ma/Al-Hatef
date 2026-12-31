@@ -16,11 +16,19 @@ internal object SettingsJsonExtras {
         o.put("answerLongerCircleDrag", s.answerLongerCircleDrag)
         o.put("answerShowSilenceBtn", s.answerShowSilenceBtn)
         o.put("answerHideMsgBtn", s.answerHideMsgBtn)
+        o.put("answerShowRemindBtn", s.answerShowRemindBtn)
+        o.put("answerSwapButtons", s.answerSwapButtons)
+        o.put("answerShowLabels", s.answerShowLabels)
+        o.put("answerButtonCornerDp", s.answerButtonCornerDp)
+        o.put("answerTrackOpacityPct", s.answerTrackOpacityPct)
+        o.put("answerHandleSizeDp", s.answerHandleSizeDp)
         o.put("pocketModeEnabled", s.pocketModeEnabled)
         o.put("strongRingVibration", s.strongRingVibration)
         o.put("incomingCallAnimation", s.incomingCallAnimation)
         o.put("hideVibrationTip", s.hideVibrationTip)
         o.put("customRingtoneUri", s.customRingtoneUri)
+        o.put("sim1RingtoneUri", s.sim1RingtoneUri)
+        o.put("sim2RingtoneUri", s.sim2RingtoneUri)
         o.put("inCallPhotoSize", s.inCallPhotoSize)
         o.put("inCallGlassBorder", s.inCallGlassBorder)
         o.put("inCallEndInButtonRow", s.inCallEndInButtonRow)
@@ -49,6 +57,7 @@ internal object SettingsJsonExtras {
         o.put("swipeCallBackEnabled", s.swipeCallBackEnabled)
         o.put("groupCallsByPerson", s.groupCallsByPerson)
         o.put("keypadShowPasteButton", s.keypadShowPasteButton)
+        o.put("keypadShowSpeedDialLabels", s.keypadShowSpeedDialLabels)
         o.put("inCallDialpadTones", s.inCallDialpadTones)
         o.put("keypadForceVibrate", s.keypadForceVibrate)
         o.put("keypadCallButtonMode", s.keypadCallButtonMode)
@@ -87,11 +96,19 @@ internal object SettingsJsonExtras {
         answerLongerCircleDrag = o.optBoolean("answerLongerCircleDrag", base.answerLongerCircleDrag),
         answerShowSilenceBtn = o.optBoolean("answerShowSilenceBtn", base.answerShowSilenceBtn),
         answerHideMsgBtn = o.optBoolean("answerHideMsgBtn", base.answerHideMsgBtn),
+        answerShowRemindBtn = o.optBoolean("answerShowRemindBtn", base.answerShowRemindBtn),
+        answerSwapButtons = o.optBoolean("answerSwapButtons", base.answerSwapButtons),
+        answerShowLabels = o.optBoolean("answerShowLabels", base.answerShowLabels),
+        answerButtonCornerDp = o.optInt("answerButtonCornerDp", base.answerButtonCornerDp).coerceIn(10, 42),
+        answerTrackOpacityPct = o.optInt("answerTrackOpacityPct", base.answerTrackOpacityPct).coerceIn(10, 60),
+        answerHandleSizeDp = o.optInt("answerHandleSizeDp", base.answerHandleSizeDp).coerceIn(52, 92),
         pocketModeEnabled = o.optBoolean("pocketModeEnabled", base.pocketModeEnabled),
         strongRingVibration = o.optBoolean("strongRingVibration", base.strongRingVibration),
         incomingCallAnimation = o.optBoolean("incomingCallAnimation", base.incomingCallAnimation),
         hideVibrationTip = o.optBoolean("hideVibrationTip", base.hideVibrationTip),
         customRingtoneUri = o.optString("customRingtoneUri", base.customRingtoneUri),
+        sim1RingtoneUri = o.optString("sim1RingtoneUri", base.sim1RingtoneUri),
+        sim2RingtoneUri = o.optString("sim2RingtoneUri", base.sim2RingtoneUri),
         inCallPhotoSize = o.optString("inCallPhotoSize", base.inCallPhotoSize).takeIf { it in setOf("NORMAL", "LARGE", "XLARGE") } ?: "NORMAL",
         inCallGlassBorder = o.optBoolean("inCallGlassBorder", base.inCallGlassBorder),
         inCallEndInButtonRow = o.optBoolean("inCallEndInButtonRow", base.inCallEndInButtonRow),
@@ -120,6 +137,7 @@ internal object SettingsJsonExtras {
         swipeCallBackEnabled = o.optBoolean("swipeCallBackEnabled", base.swipeCallBackEnabled),
         groupCallsByPerson = o.optBoolean("groupCallsByPerson", base.groupCallsByPerson),
         keypadShowPasteButton = o.optBoolean("keypadShowPasteButton", base.keypadShowPasteButton),
+        keypadShowSpeedDialLabels = o.optBoolean("keypadShowSpeedDialLabels", base.keypadShowSpeedDialLabels),
         inCallDialpadTones = o.optBoolean("inCallDialpadTones", base.inCallDialpadTones),
         keypadForceVibrate = o.optBoolean("keypadForceVibrate", base.keypadForceVibrate),
         keypadCallButtonMode = o.optString("keypadCallButtonMode", base.keypadCallButtonMode).takeIf { it in setOf("TAP", "SWIPE") } ?: "TAP",

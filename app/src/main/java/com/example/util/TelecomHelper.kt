@@ -162,6 +162,10 @@ class TelecomHelper(private val context: Context) {
     }
 
     fun placeCall(rawNumber: String, simSlot: Int = 0): Boolean {
+        if (!ArabicPhoneUtils.isDialableAddress(rawNumber)) {
+            Toast.makeText(context, "هذا المرسل لا يحتوي على رقم هاتف قابل للاتصال", Toast.LENGTH_SHORT).show()
+            return false
+        }
         val cleaned = ArabicPhoneUtils.cleanDialInput(rawNumber)
         if (cleaned.isBlank()) return false
         val uri = "tel:${Uri.encode(cleaned)}".toUri()
@@ -203,6 +207,10 @@ class TelecomHelper(private val context: Context) {
     }
 
     fun openSms(number: String, body: String = "", simSlot: Int = 0) {
+        if (!ArabicPhoneUtils.isSmsReplyableAddress(number)) {
+            Toast.makeText(context, "لا يمكن الرد برسالة نصية على هذا المرسل", Toast.LENGTH_SHORT).show()
+            return
+        }
         val cleaned = ArabicPhoneUtils.cleanDialInput(number)
         val intent = Intent(Intent.ACTION_SENDTO, "smsto:${Uri.encode(cleaned)}".toUri()).apply {
             if (body.isNotBlank()) putExtra("sms_body", body)
