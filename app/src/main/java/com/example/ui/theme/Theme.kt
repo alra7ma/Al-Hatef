@@ -15,6 +15,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -203,11 +204,12 @@ fun AlHatefTheme(
     }
 
     val effectiveScale = if (elderlyMode) maxOf(fontScale, 1.22f) else fontScale.coerceIn(0.80f, 1.40f)
+    val typography = remember(effectiveScale) { buildAlHatefTypography(effectiveScale) }
 
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         MaterialTheme(
             colorScheme = scheme,
-            typography = buildAlHatefTypography(effectiveScale),
+            typography = typography,
             shapes = AlHatefShapes,
             content = content,
         )

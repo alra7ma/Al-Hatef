@@ -1,25 +1,5 @@
 <resources>
     <string name="app_name">الهاتف</string>
-    <string name="app_tagline">تجربة اتصال عربية ذكية وفخمة</string>
-    <string name="tab_favorites">المفضلة</string>
-    <string name="tab_recents">السجل</string>
-    <string name="tab_contacts">الأسماء</string>
-    <string name="tab_keypad">الاتصال</string>
-    <string name="tab_messages">الرسائل</string>
-    <string name="tab_more">الأدوات</string>
-    <string name="tab_settings">الإعدادات</string>
-    <string name="action_call">اتصال</string>
-    <string name="action_message">رسالة</string>
-    <string name="action_whatsapp">واتساب</string>
-    <string name="action_block">حظر</string>
-    <string name="action_save">حفظ</string>
-    <string name="action_cancel">إلغاء</string>
-    <string name="action_delete">حذف</string>
-    <string name="action_back">رجوع</string>
-    <string name="action_search">بحث</string>
-    <string name="action_settings">الإعدادات</string>
-    <string name="default_dialer_title">اجعل الهاتف التطبيق الافتراضي</string>
-    <string name="default_dialer_desc">لتفعيل شاشة المكالمات الكاملة وحظر المكالمات المزعجة تلقائياً</string>
     <string name="call_service_label">خدمة المكالمات - الهاتف</string>
     <string name="screening_service_label">حماية وفحص المكالمات - الهاتف</string>
     <string name="widget_desc">اختصارات سريعة للوحة الاتصال والسجل والطوارئ</string>

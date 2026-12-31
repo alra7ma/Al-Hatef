@@ -1,10 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="salmon_primary">#FFEE8164</color>
-    <color name="salmon_deep">#FFC85A44</color>
-    <color name="salmon_soft">#FFFFEAE4</color>
     <color name="cream_bg">#FFFFF8F5</color>
-    <color name="obsidian_bg">#FF140E0C</color>
-    <color name="black">#FF000000</color>
-    <color name="white">#FFFFFFFF</color>
 </resources>

@@ -4,7 +4,6 @@ import androidx.compose.ui.graphics.Color
 
 // Core Salmon ("سيموني") Luxury Palette — anchored to launcher icon #EE8164
 val SalmonPrimary = Color(0xFFEE8164)
-val SalmonVibrant = Color(0xFFE86E4E)
 val SalmonDeep = Color(0xFFC25238)
 val SalmonSoft = Color(0xFFFFEAE3)
 val SalmonContainerLight = Color(0xFFFFDBD0)
@@ -38,11 +37,9 @@ val DarkOutline = Color(0xFF4F3D38)
 // Alternate Curated Accent Themes
 val EmeraldPrimary = Color(0xFF1F8A70)
 val EmeraldSoft = Color(0xFFD4F3E9)
-val EmeraldDark = Color(0xFF6FD9BC)
 
 val OceanPrimary = Color(0xFF2B6CB0)
 val OceanSoft = Color(0xFFDCEBFF)
-val OceanDark = Color(0xFF90C2FF)
 
 val RoyalGoldPrimary = Color(0xFFB8860B)
 val RoyalGoldSoft = Color(0xFFFBF0CE)

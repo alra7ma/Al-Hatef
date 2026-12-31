@@ -74,9 +74,6 @@ internal enum class VivoCallPreviewMode(val labelAr: String) {
     OUTGOING("الصادرة"),
 }
 
-private const val SAMPLE_CALLER_NAME = "الرحمة للألوميتال - أحمد قطب"
-private const val SAMPLE_CALLER_NUMBER = "01022360003"
-
 /**
  * Interactive Vivo V25e (9:20) live preview for the incoming calls screen.
  * Mirrors the real InCallScreen background, caller info, pulse animation, and all 11 answer styles.
