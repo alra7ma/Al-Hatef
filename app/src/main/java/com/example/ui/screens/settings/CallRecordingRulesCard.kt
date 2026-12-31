@@ -219,7 +219,7 @@ internal fun AutoCallRecordRulesCard(
                                             )
                                         }
                                         LtrPhoneText(
-                                            phone = num,
+                                            number = num,
                                             style = if (matchedName.isNullOrBlank()) {
                                                 MaterialTheme.typography.bodyMedium
                                             } else {
@@ -335,7 +335,7 @@ private fun ContactNumberPickerDialog(
                                             overflow = TextOverflow.Ellipsis,
                                         )
                                         LtrPhoneText(
-                                            phone = c.primaryNumber,
+                                            number = c.primaryNumber,
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
