@@ -78,7 +78,7 @@ class MainActivity : ComponentActivity() {
             Intent.ACTION_DIAL, Intent.ACTION_VIEW, Intent.ACTION_SENDTO, Intent.ACTION_SEND -> {
                 val scheme = intent.data?.scheme?.lowercase().orEmpty()
                 if (scheme in listOf("sms", "smsto", "mms", "mmsto")) {
-                    val addr = android.net.Uri.decode(intent.data?.schemeSpecificPart?.substringBefore("?").orEmpty())
+                    val addr = android.net.Uri.decode(intent.data?.encodedSchemeSpecificPart?.substringBefore("?").orEmpty())
                     viewModel.setTab(AppTab.MESSAGES)
                     if (addr.isNotBlank()) viewModel.openSmsThread(addr)
                 } else if (scheme == "tel" || intent.action == Intent.ACTION_DIAL) {

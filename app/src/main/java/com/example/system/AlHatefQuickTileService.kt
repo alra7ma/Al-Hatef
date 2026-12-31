@@ -7,6 +7,7 @@ import com.example.AlHatefApp
 import com.example.R
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
@@ -14,12 +15,13 @@ import kotlinx.coroutines.withContext
 
 class AlHatefQuickTileService : TileService() {
 
-    private var tileScope: CoroutineScope? = null
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var listenJob: Job? = null
 
     override fun onStartListening() {
         super.onStartListening()
-        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO).also { tileScope = it }
-        scope.launch {
+        listenJob?.cancel()
+        listenJob = serviceScope.launch {
             val app = application as? AlHatefApp ?: return@launch
             val enabled = runCatching { app.preferences.current().announceCallerEnabled }.getOrNull() ?: return@launch
             withContext(Dispatchers.Main) { applyTileState(enabled) }
@@ -28,8 +30,7 @@ class AlHatefQuickTileService : TileService() {
 
     override fun onClick() {
         super.onClick()
-        val scope = tileScope ?: CoroutineScope(SupervisorJob() + Dispatchers.IO).also { tileScope = it }
-        scope.launch {
+        serviceScope.launch {
             val app = application as? AlHatefApp ?: return@launch
             var nextEnabled: Boolean? = null
             val ok = runCatching {
@@ -47,14 +48,15 @@ class AlHatefQuickTileService : TileService() {
     }
 
     override fun onStopListening() {
-        tileScope?.cancel()
-        tileScope = null
+        listenJob?.cancel()
+        listenJob = null
         super.onStopListening()
     }
 
     override fun onDestroy() {
-        tileScope?.cancel()
-        tileScope = null
+        listenJob?.cancel()
+        listenJob = null
+        serviceScope.cancel()
         super.onDestroy()
     }
 

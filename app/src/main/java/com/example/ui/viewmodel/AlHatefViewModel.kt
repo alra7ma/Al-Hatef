@@ -256,13 +256,13 @@ class AlHatefViewModel(application: Application) : AndroidViewModel(application)
 
     fun checkClipboard() {
         viewModelScope.launch {
-            if (prefs.current().clipboardAutoDetect) {
+            if (_isLocked.value || _isDecoyMode.value || !prefs.current().clipboardAutoDetect) {
+                _clipboardPhones.value = emptyList()
+                _clipboardPhone.value = null
+            } else {
                 val all = telecom.readAllClipboardPhones()
                 _clipboardPhones.value = all
                 _clipboardPhone.value = all.firstOrNull()
-            } else {
-                _clipboardPhones.value = emptyList()
-                _clipboardPhone.value = null
             }
         }
     }

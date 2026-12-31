@@ -60,6 +60,7 @@ object PinSecurityHelper {
         return if (remainingMs == 0L) 0 else ceil(remainingMs / 1000.0).toInt()
     }
 
+    @Synchronized
     fun recordFailure(context: Context, nowMs: Long = System.currentTimeMillis()): Int {
         val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val attempts = prefs.getInt(KEY_FAILED_ATTEMPTS, 0) + 1
@@ -72,6 +73,7 @@ object PinSecurityHelper {
         return if (lockMs > 0L) ceil(lockMs / 1000.0).toInt() else 0
     }
 
+    @Synchronized
     fun resetGuard(context: Context) {
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()

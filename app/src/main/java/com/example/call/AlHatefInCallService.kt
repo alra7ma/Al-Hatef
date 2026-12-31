@@ -16,6 +16,7 @@ import com.example.util.ArabicPhoneUtils
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
@@ -299,7 +300,9 @@ class AlHatefInCallService : InCallService() {
             InCallBubbleOverlay.hide()
             if (SpeakerCallRecorder.isRecording.value) {
                 serviceScope.launch(Dispatchers.IO) {
-                    SpeakerCallRecorder.stopRecording(applicationContext)
+                    withContext(NonCancellable) {
+                        SpeakerCallRecorder.stopRecording(applicationContext)
+                    }
                 }
             }
             val nm = getSystemService(NotificationManager::class.java)
@@ -317,6 +320,7 @@ class AlHatefInCallService : InCallService() {
     override fun onDestroy() {
         super.onDestroy()
         ringingAlertJob?.cancel()
+        InCallBubbleOverlay.hide()
         SimRingtonePlayer.stop(applicationContext)
         (application as? AlHatefApp)?.telecomHelper?.stopSpeaking()
         CallManager.attachService(null)
