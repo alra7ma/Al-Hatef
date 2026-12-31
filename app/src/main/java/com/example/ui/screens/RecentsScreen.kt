@@ -61,7 +61,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
-import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -69,6 +68,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.util.Calendar
 import androidx.compose.ui.Alignment
@@ -162,8 +162,14 @@ fun RecentsScreen(
             }
 
             val base = ArrayList<CallLogEntry>(minOf(logs.size, 1024))
+            val pinned = ArrayList<CallLogEntry>()
             val intlCache = HashMap<String, Boolean>(512)
-            for (log in logs) {
+            var isSortedDesc = true
+            var prevTs = Long.MAX_VALUE
+            var prevPinnedTs = Long.MAX_VALUE
+            for (i in logs.indices) {
+                if ((i and 2047) == 0) coroutineContext.ensureActive()
+                val log = logs[i]
                 val matchFilter = when (filter) {
                     CallFilter.ALL -> true
                     CallFilter.MISSED -> log.direction == CallDirection.MISSED
@@ -180,16 +186,38 @@ fun RecentsScreen(
                 }
                 if (!matchFilter) continue
                 if (hasQuery && !ArabicPhoneUtils.matchesQuery(query, log.cachedName.orEmpty(), log.number, log.note)) continue
-                base.add(log)
+                if (log.isPinned) {
+                    if (log.timestamp > prevPinnedTs) isSortedDesc = false
+                    prevPinnedTs = log.timestamp
+                    pinned.add(log)
+                } else {
+                    if (log.timestamp > prevTs) isSortedDesc = false
+                    prevTs = log.timestamp
+                    base.add(log)
+                }
             }
-            val ordered = base.sortedWith(compareByDescending<CallLogEntry> { it.isPinned }.thenByDescending { it.timestamp })
+            val ordered = if (isSortedDesc) {
+                if (pinned.isEmpty()) base else ArrayList<CallLogEntry>(pinned.size + base.size).apply {
+                    addAll(pinned)
+                    addAll(base)
+                }
+            } else {
+                pinned.sortByDescending { it.timestamp }
+                base.sortByDescending { it.timestamp }
+                ArrayList<CallLogEntry>(pinned.size + base.size).apply {
+                    addAll(pinned)
+                    addAll(base)
+                }
+            }
             val finalEntries = if (!settings.groupCallLog && !settings.groupCallsByPerson) {
                 ordered
             } else {
                 val groupedMap = LinkedHashMap<String, CallLogEntry>(minOf(ordered.size, 2048))
                 val counts = HashMap<String, Int>(minOf(ordered.size, 2048))
                 val suffixCache = HashMap<String, String>(512)
-                for (entry in ordered) {
+                for (i in ordered.indices) {
+                    if ((i and 2047) == 0) coroutineContext.ensureActive()
+                    val entry = ordered[i]
                     val bucket = dayBucketFor(entry.timestamp)
                     val suffix = suffixCache[entry.number] ?: ArabicPhoneUtils.digitsOnly(entry.number).takeLast(9).also {
                         if (suffixCache.size < 4096) suffixCache[entry.number] = it
@@ -205,7 +233,9 @@ fun RecentsScreen(
                 }
             }
             val byDay = LinkedHashMap<String, MutableList<CallLogEntry>>()
-            for (entry in finalEntries) {
+            for (i in finalEntries.indices) {
+                if ((i and 2047) == 0) coroutineContext.ensureActive()
+                val entry = finalEntries[i]
                 val label = if (filter != CallFilter.PINNED && entry.isPinned) "المثبتة" else dayLabelFor(entry.timestamp)
                 byDay.getOrPut(label) { mutableListOf() }.add(entry)
             }

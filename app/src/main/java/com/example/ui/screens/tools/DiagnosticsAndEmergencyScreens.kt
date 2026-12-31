@@ -311,7 +311,7 @@ fun EmergencyCardScreen(
                         OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("الاسم الكامل") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                         Text("فصيلة الدم:", style = MaterialTheme.typography.labelLarge)
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            items(listOf("O+", "O-", "A+", "A-", "B+", "B-", "AB+", "AB-")) { bt ->
+                            items(listOf("O+", "O-", "A+", "A-", "B+", "B-", "AB+", "AB-"), key = { it }) { bt ->
                                 FilterChip(selected = blood == bt, onClick = { blood = bt }, label = { Text(bt) })
                             }
                         }

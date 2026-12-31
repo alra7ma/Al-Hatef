@@ -74,9 +74,10 @@ object CallerAnnouncementHelper {
         isSavedContact: Boolean,
         callerNumber: String = "",
         contactTag: String = "",
+        isEmergencyAllowed: Boolean = false,
     ): String? {
         if (isInList(settings.announceNeverListCsv, callerNumber)) return null
-        val isVip = isInList(settings.announceAlwaysVipListCsv, callerNumber)
+        val isVip = isEmergencyAllowed || isInList(settings.announceAlwaysVipListCsv, callerNumber)
         if (!settings.announceUnknownCallers && !isSavedContact && !isVip) return null
         val simSuffix = if (settings.announceSpeakSimName && simSlot in 1..2) {
             val label = if (simSlot == 1) {

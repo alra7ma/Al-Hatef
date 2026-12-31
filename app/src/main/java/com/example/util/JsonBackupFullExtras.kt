@@ -112,8 +112,8 @@ internal object JsonBackupFullExtras {
         onReminderRestored: ((com.example.data.local.ReminderEntity) -> Unit)? = null,
         existingSystemKeys: Set<String> = emptySet(),
     ): Int {
-        var count = JsonBackupCodec.importJsonBackup(dao, json, onReminderRestored)
         val root = JSONObject(json)
+        var count = JsonBackupCodec.importJsonObject(dao, root, onReminderRestored)
 
         root.optJSONObject("settings")?.let { sObj ->
             prefs.update { cur -> SettingsJsonCodec.decode(sObj, cur) }

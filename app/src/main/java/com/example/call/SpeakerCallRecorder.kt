@@ -7,7 +7,6 @@ import android.content.pm.PackageManager
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
-import android.media.MediaMetadataRetriever
 import android.media.MediaPlayer
 import android.media.MediaRecorder
 import android.net.Uri
@@ -41,6 +40,8 @@ data class SavedRecordingResult(
 
 object SpeakerCallRecorder {
     private const val DIR_NAME = "call_recordings"
+    private const val MIN_FREE_RECORDING_BYTES = 2L * 1024L * 1024L
+    private val playbackHandler = android.os.Handler(android.os.Looper.getMainLooper())
     private var recorder: MediaRecorder? = null
     private var activeFile: File? = null
     private var activeTargetFolderUri: String = ""
@@ -83,46 +84,11 @@ object SpeakerCallRecorder {
      * (succeeds on devices/ROMs where the system permits it), then cleanly falls back
      * to VOICE_COMMUNICATION -> VOICE_RECOGNITION -> CAMCORDER -> MIC.
      */
-    internal fun recordingSourceCandidates(preferred: String): List<Int> = when (preferred) {
-        "VOICE_CALL" -> listOf(
-            MediaRecorder.AudioSource.VOICE_CALL,
-            MediaRecorder.AudioSource.VOICE_COMMUNICATION,
-            MediaRecorder.AudioSource.VOICE_RECOGNITION,
-            MediaRecorder.AudioSource.CAMCORDER,
-            MediaRecorder.AudioSource.MIC,
-        )
-        "VOICE_COMMUNICATION" -> listOf(
-            MediaRecorder.AudioSource.VOICE_COMMUNICATION,
-            MediaRecorder.AudioSource.VOICE_RECOGNITION,
-            MediaRecorder.AudioSource.CAMCORDER,
-            MediaRecorder.AudioSource.MIC,
-        )
-        "VOICE_RECOGNITION" -> listOf(
-            MediaRecorder.AudioSource.VOICE_RECOGNITION,
-            MediaRecorder.AudioSource.CAMCORDER,
-            MediaRecorder.AudioSource.MIC,
-        )
-        "MIC" -> listOf(
-            MediaRecorder.AudioSource.MIC,
-            MediaRecorder.AudioSource.CAMCORDER,
-            MediaRecorder.AudioSource.VOICE_RECOGNITION,
-        )
-        else -> listOf(
-            MediaRecorder.AudioSource.VOICE_CALL,
-            MediaRecorder.AudioSource.VOICE_COMMUNICATION,
-            MediaRecorder.AudioSource.VOICE_RECOGNITION,
-            MediaRecorder.AudioSource.CAMCORDER,
-            MediaRecorder.AudioSource.MIC,
-        )
-    }
+    internal fun recordingSourceCandidates(preferred: String): List<Int> =
+        RecordingMetadataCache.recordingSourceCandidates(preferred)
 
-    internal fun sourceDisplayNameAr(source: Int): String = when (source) {
-        MediaRecorder.AudioSource.VOICE_CALL -> "خط المكالمة (النظام)"
-        MediaRecorder.AudioSource.VOICE_COMMUNICATION -> "اتصال صوتي (مكبر/خط)"
-        MediaRecorder.AudioSource.VOICE_RECOGNITION -> "تعرف صوتي (ميكروفون)"
-        MediaRecorder.AudioSource.CAMCORDER -> "ميكروفون الكاميرا"
-        else -> "الميكروفون"
-    }
+    internal fun sourceDisplayNameAr(source: Int): String =
+        RecordingMetadataCache.sourceDisplayNameAr(source)
 
     private fun recordingsDir(context: Context): File =
         File(context.filesDir, DIR_NAME).apply { if (!exists()) mkdirs() }
@@ -141,6 +107,10 @@ object SpeakerCallRecorder {
         }
         val appCtx = context.applicationContext
         val dir = recordingsDir(appCtx)
+        if (dir.usableSpace in 1L until MIN_FREE_RECORDING_BYTES) {
+            _lastError.value = "مساحة التخزين غير كافية لبدء التسجيل"
+            return false
+        }
         val safeLabel = label.replace(Regex("[^\\p{L}\\p{N}_-]"), "_").take(24).ifBlank { "call" }
         val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
 
@@ -259,6 +229,11 @@ object SpeakerCallRecorder {
                 _lastError.value = ""
                 return SavedRecordingResult(displayName = displayName, savedToExternalFolder = true)
             }
+            _lastError.value = "تعذر الحفظ في المجلد الخارجي — حُفظ التسجيل داخل التطبيق"
+            return SavedRecordingResult(
+                displayName = file.nameWithoutExtension.replace('_', ' '),
+                savedToExternalFolder = false,
+            )
         }
         _lastError.value = ""
         return SavedRecordingResult(
@@ -267,32 +242,45 @@ object SpeakerCallRecorder {
         )
     }
 
-    fun listRecordings(context: Context, externalFolderUri: String = ""): List<CallRecordingItem> {
+    fun listRecordings(context: Context, externalFolderUri: String = ""): List<CallRecordingItem> =
+        listRecordingsInternal(context, externalFolderUri, includeDuration = true)
+
+    private fun listRecordingsInternal(
+        context: Context,
+        externalFolderUri: String,
+        includeDuration: Boolean,
+    ): List<CallRecordingItem> {
         val internalItems = recordingsDir(context)
             .listFiles { f -> f.isFile && f.extension.lowercase(Locale.US) in CallRecordingPolicy.SUPPORTED_EXTENSIONS }
             .orEmpty()
             .map { f ->
+                val id = "file:${f.absolutePath}"
+                val modified = f.lastModified()
+                val sizeBytes = f.length()
+                val dur = if (includeDuration) RecordingMetadataCache.durationSec(context, id, f, null, modified, sizeBytes) else 0L
                 CallRecordingItem(
-                    id = "file:${f.absolutePath}",
+                    id = id,
                     file = f,
                     contentUri = null,
                     displayName = f.nameWithoutExtension.replace('_', ' '),
-                    timestampMs = f.lastModified(),
-                    durationSec = readDurationSec(context, file = f, uri = null),
-                    sizeKb = (f.length() / 1024L).coerceAtLeast(1L),
+                    timestampMs = modified,
+                    durationSec = dur,
+                    sizeKb = (sizeBytes / 1024L).coerceAtLeast(1L),
                     isExternalFolder = false,
                 )
             }
 
         val externalItems = if (externalFolderUri.isNotBlank()) {
             SafFolderHelper.listAudioFiles(context, externalFolderUri).map { entry ->
+                val id = "uri:${entry.uri}"
+                val dur = if (includeDuration) RecordingMetadataCache.durationSec(context, id, null, entry.uri, entry.lastModifiedMs, entry.sizeBytes) else 0L
                 CallRecordingItem(
-                    id = "uri:${entry.uri}",
+                    id = id,
                     file = null,
                     contentUri = entry.uri,
                     displayName = entry.displayName.substringBeforeLast('.').replace('_', ' '),
                     timestampMs = entry.lastModifiedMs,
-                    durationSec = readDurationSec(context, file = null, uri = entry.uri),
+                    durationSec = dur,
                     sizeKb = (entry.sizeBytes / 1024L).coerceAtLeast(1L),
                     isExternalFolder = true,
                 )
@@ -301,19 +289,6 @@ object SpeakerCallRecorder {
 
         return (internalItems + externalItems).sortedByDescending { it.timestampMs }
     }
-
-    private fun readDurationSec(context: Context, file: File?, uri: Uri?): Long = runCatching {
-        val mmr = MediaMetadataRetriever()
-        try {
-            if (file != null) mmr.setDataSource(file.absolutePath)
-            else if (uri != null) mmr.setDataSource(context, uri)
-            else return 0L
-            val ms = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
-            ms / 1000L
-        } finally {
-            runCatching { mmr.release() }
-        }
-    }.getOrDefault(0L)
 
     @Synchronized
     fun togglePlayback(context: Context, item: CallRecordingItem): Boolean {
@@ -362,23 +337,26 @@ object SpeakerCallRecorder {
         if (am == null) return true
         val listener = AudioManager.OnAudioFocusChangeListener { change ->
             if (change == AudioManager.AUDIOFOCUS_LOSS || change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) {
-                stopPlayback()
+                playbackHandler.post { stopPlayback() }
             }
         }
-        val granted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+        val req = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
                 .setAudioAttributes(attrs)
-                .setOnAudioFocusChangeListener(listener)
+                .setOnAudioFocusChangeListener(listener, playbackHandler)
                 .build()
-            playbackFocusRequest = req
+        } else null
+        val granted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && req != null) {
             am.requestAudioFocus(req) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
         } else {
             @Suppress("DEPRECATION")
-            am.requestAudioFocus(listener, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+            am.requestAudioFocus(listener, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
         }
-        playbackAudioManager = am
-        playbackFocusListener = listener
-        if (!granted) abandonPlaybackAudioFocus()
+        if (granted) {
+            playbackAudioManager = am
+            playbackFocusRequest = req
+            playbackFocusListener = listener
+        }
         return granted
     }
 
@@ -440,7 +418,7 @@ object SpeakerCallRecorder {
     ): Int {
         if (retentionDays <= 0) return 0
         val cutoffMs = nowMs - retentionDays * 86_400_000L
-        val all = listRecordings(context, folderUri)
+        val all = listRecordingsInternal(context, folderUri, includeDuration = false)
         var removed = 0
         all.filter { it.timestampMs in 1 until cutoffMs }.forEach { item ->
             if (deleteRecording(context, item)) removed++

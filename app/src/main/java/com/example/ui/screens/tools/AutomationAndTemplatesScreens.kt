@@ -109,7 +109,7 @@ fun AutomationScreen(
                             }
                         } else {
                             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                items(listOf(20, 30, 60, 120)) { mins ->
+                                items(listOf(20, 30, 60, 120), key = { it }) { mins ->
                                     FilterChip(
                                         selected = false,
                                         onClick = {
@@ -137,13 +137,13 @@ fun AutomationScreen(
                         if (settings.businessHoursEnabled) {
                             Text("بداية الدوام:", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                items(listOf(7, 8, 9, 10, 11, 12)) { h ->
+                                items(listOf(7, 8, 9, 10, 11, 12), key = { it }) { h ->
                                     FilterChip(selected = settings.businessStartHour == h, onClick = { onUpdateSettings { it.copy(businessStartHour = h) } }, label = { Text("$h:00") })
                                 }
                             }
                             Text("نهاية الدوام:", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                items(listOf(15, 16, 17, 18, 20, 22)) { h ->
+                                items(listOf(15, 16, 17, 18, 20, 22), key = { it }) { h ->
                                     FilterChip(selected = settings.businessEndHour == h, onClick = { onUpdateSettings { it.copy(businessEndHour = h) } }, label = { Text("$h:00") })
                                 }
                             }
@@ -162,7 +162,7 @@ fun AutomationScreen(
                         }
                         if (useTimeWindow) {
                             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                items(listOf("23:00-07:00" to "النوم", "12:00-13:00" to "الظهر", "15:00-16:00" to "قيلولة", "21:00-23:00" to "العائلة")) { (range, lbl) ->
+                                items(listOf("23:00-07:00" to "النوم", "12:00-13:00" to "الظهر", "15:00-16:00" to "قيلولة", "21:00-23:00" to "العائلة"), key = { it.first }) { (range, lbl) ->
                                     FilterChip(selected = triggerVal == range, onClick = { triggerVal = range; if (title.isBlank()) title = "هدوء $lbl" }, label = { Text("$lbl $range") })
                                 }
                             }
@@ -387,7 +387,8 @@ fun TemplatesAndUssdScreen(
                                             Triple("STC رصيد", "*166#", "STC SA"),
                                             Triple("موبايلي رصيد", "*1411#", "Mobily SA"),
                                             Triple("زين رصيد", "*142#", "Zain SA"),
-                                        )
+                                        ),
+                                        key = { it.second },
                                     ) { (t, c, car) ->
                                         val added = c in existingUssdSet
                                         FilterChip(

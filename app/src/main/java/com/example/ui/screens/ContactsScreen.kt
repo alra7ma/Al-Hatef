@@ -78,6 +78,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -88,6 +89,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -118,7 +121,10 @@ import com.example.ui.theme.WhatsAppGreen
 import com.example.ui.viewmodel.contactCallCount
 import com.example.util.ArabicPhoneUtils
 import com.example.util.VcfCsvBackupUtils
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun ContactsScreen(
@@ -147,20 +153,38 @@ fun ContactsScreen(
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
 
-    val filtered = remember(contacts, callCounts, query, selectedTag, showArchived) {
-        val base = contacts.filter { c ->
-            !c.isVaulted &&
-                (if (showArchived) c.isArchived else !c.isArchived) &&
-                (selectedTag.isBlank() || c.customTag == selectedTag) &&
-                (ArabicPhoneUtils.matchesQuery(query, c.displayName, c.primaryNumber, "${c.notes} ${c.organization} ${c.jobTitle} ${c.customTag}") ||
-                    c.numbers.any { ArabicPhoneUtils.matchesQuery(query, "", it.number) })
+    val filtered by produceState(
+        initialValue = emptyList<ContactEntry>(),
+        contacts,
+        callCounts,
+        query,
+        selectedTag,
+        showArchived,
+    ) {
+        value = withContext(Dispatchers.Default) {
+            val hasQuery = query.isNotBlank()
+            val base = ArrayList<ContactEntry>(minOf(contacts.size, 256))
+            for (i in contacts.indices) {
+                if ((i and 1023) == 0) coroutineContext.ensureActive()
+                val c = contacts[i]
+                if (c.isVaulted) continue
+                if (showArchived != c.isArchived) continue
+                if (selectedTag.isNotBlank() && c.customTag != selectedTag) continue
+                if (hasQuery) {
+                    val extra = "${c.notes} ${c.organization} ${c.jobTitle} ${c.customTag}"
+                    val matched = ArabicPhoneUtils.matchesQuery(query, c.displayName, c.primaryNumber, extra) ||
+                        c.numbers.any { ArabicPhoneUtils.matchesQuery(query, "", it.number) }
+                    if (!matched) continue
+                }
+                base.add(c)
+            }
+            if (hasQuery) {
+                base.sortedWith(
+                    compareByDescending<ContactEntry> { contactCallCount(it, callCounts) }
+                        .thenBy { it.displayName }
+                )
+            } else base
         }
-        if (query.isNotBlank()) {
-            base.sortedWith(
-                compareByDescending<ContactEntry> { contactCallCount(it, callCounts) }
-                    .thenBy { it.displayName }
-            )
-        } else base
     }
 
     val letterIndexMap = remember(filtered) {
@@ -220,7 +244,7 @@ fun ContactsScreen(
                     colors = chipColors,
                 )
             }
-            item {
+            item(key = "export_vcf") {
                 FilterChip(
                     selected = false,
                     onClick = onExportVcf,
@@ -275,7 +299,7 @@ fun ContactsScreen(
                         )
                         val summary = settings.myCardName.ifBlank { "أضف معلوماتك الشخصية" }
                         Text(
-                            text = if (settings.myCardPhone.isNotBlank() && settings.myCardName.isNotBlank()) "$summary • ${settings.myCardPhone}" else summary,
+                            text = if (settings.myCardPhone.isNotBlank() && settings.myCardName.isNotBlank()) "$summary • \u2066${settings.myCardPhone}\u2069" else summary,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.82f),
                             maxLines = 1,
@@ -366,6 +390,7 @@ fun ContactsScreen(
                             .fillMaxHeight()
                             .width(22.dp)
                             .padding(end = 4.dp, top = 4.dp, bottom = 4.dp)
+                            .semantics { contentDescription = "فهرس الحروف العربية للتنقل السريع" }
                             .pointerInput(Unit) {
                                 detectTapGestures { offset ->
                                     jumpToOffset(offset.y, size.height.toFloat())

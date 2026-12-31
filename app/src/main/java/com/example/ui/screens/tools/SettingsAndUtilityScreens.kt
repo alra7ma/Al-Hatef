@@ -211,7 +211,7 @@ fun SmartModesScreen(
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("تنبيه مدة المكالمة (اهتزاز كل X دقيقة)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            items(listOf(0, 1, 3, 5, 10, 15)) { m ->
+                            items(listOf(0, 1, 3, 5, 10, 15), key = { it }) { m ->
                                 FilterChip(
                                     selected = settings.callTimerAlertMin == m,
                                     onClick = { onUpdateSettings { it.copy(callTimerAlertMin = m) } },
@@ -221,7 +221,7 @@ fun SmartModesScreen(
                         }
                         Text("عدد محاولات إعادة الاتصال التلقائي", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            items(listOf(0, 1, 2, 3, 5, 10)) { n ->
+                            items(listOf(0, 1, 2, 3, 5, 10), key = { it }) { n ->
                                 FilterChip(
                                     selected = settings.autoRedialAttempts == n,
                                     onClick = { onUpdateSettings { it.copy(autoRedialAttempts = n) } },
@@ -231,7 +231,7 @@ fun SmartModesScreen(
                         }
                         Text("فاصل إعادة الاتصال التلقائي", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            items(listOf(5, 10, 15, 30)) { sec ->
+                            items(listOf(5, 10, 15, 30), key = { it }) { sec ->
                                 FilterChip(
                                     selected = settings.autoRedialIntervalSec == sec,
                                     onClick = { onUpdateSettings { it.copy(autoRedialIntervalSec = sec) } },

@@ -16,6 +16,7 @@ object PinSecurityHelper {
     private const val PREFS_NAME = "alhatef_pin_guard"
     private const val KEY_FAILED_ATTEMPTS = "failed_attempts"
     private const val KEY_LOCKOUT_UNTIL_MS = "lockout_until_ms"
+    private const val MAX_LOCKOUT_MS = 300_000L
 
     private val secureRandom = SecureRandom()
 
@@ -53,10 +54,11 @@ object PinSecurityHelper {
         else -> 0L
     }
 
+    @Synchronized
     fun remainingLockoutSec(context: Context, nowMs: Long = System.currentTimeMillis()): Int {
         val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val untilMs = prefs.getLong(KEY_LOCKOUT_UNTIL_MS, 0L)
-        val remainingMs = (untilMs - nowMs).coerceAtLeast(0L)
+        val remainingMs = (untilMs - nowMs).coerceIn(0L, MAX_LOCKOUT_MS)
         return if (remainingMs == 0L) 0 else ceil(remainingMs / 1000.0).toInt()
     }
 
@@ -69,7 +71,7 @@ object PinSecurityHelper {
         if (lockMs > 0L) {
             editor.putLong(KEY_LOCKOUT_UNTIL_MS, nowMs + lockMs)
         }
-        editor.apply()
+        editor.commit()
         return if (lockMs > 0L) ceil(lockMs / 1000.0).toInt() else 0
     }
 
@@ -79,7 +81,7 @@ object PinSecurityHelper {
             .edit()
             .remove(KEY_FAILED_ATTEMPTS)
             .remove(KEY_LOCKOUT_UNTIL_MS)
-            .apply()
+            .commit()
     }
 
     private fun pbkdf2(pin: String, salt: ByteArray, iterations: Int, keyBits: Int): ByteArray {

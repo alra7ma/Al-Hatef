@@ -26,7 +26,10 @@ import com.example.data.model.CrmStage
 import com.example.data.model.PhoneNumberItem
 import com.example.util.ArabicPhoneUtils
 import com.example.util.TelecomHelper
+import com.example.util.suspendRunCatching
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.util.Calendar
 
@@ -91,7 +94,8 @@ class PhoneRepository(
     suspend fun loadSystemContacts(): List<ContactEntry> = withContext(Dispatchers.IO) {
         if (!telecomHelper.hasContactsPermission()) return@withContext emptyList()
         val map = LinkedHashMap<Long, MutableContactBuilder>()
-        runCatching {
+        val ctx = currentCoroutineContext()
+        suspendRunCatching {
             val uri = ContactsContract.CommonDataKinds.Phone.CONTENT_URI
             val projection = arrayOf(
                 ContactsContract.CommonDataKinds.Phone.CONTACT_ID,
@@ -116,7 +120,9 @@ class PhoneRepository(
                 val photoCol = cursor.getColumnIndexOrThrow(ContactsContract.CommonDataKinds.Phone.PHOTO_URI)
                 val thumbCol = cursor.getColumnIndexOrThrow(ContactsContract.CommonDataKinds.Phone.PHOTO_THUMBNAIL_URI)
                 val starCol = cursor.getColumnIndexOrThrow(ContactsContract.CommonDataKinds.Phone.STARRED)
+                var rowIdx = 0
                 while (cursor.moveToNext()) {
+                    if ((++rowIdx and 255) == 0) ctx.ensureActive()
                     val cid = cursor.getLong(idCol)
                     val name = cursor.getString(nameCol).orEmpty().ifBlank { "بدون اسم" }
                     val num = cursor.getString(numCol).orEmpty()
@@ -163,8 +169,9 @@ class PhoneRepository(
         var result = ArrayList<CallLogEntry>(0)
         val sims = telecomHelper.getSimCards()
         val simSlotCache = HashMap<String, Int>(8)
-        val countryCache = HashMap<String, com.example.data.model.CountryCodeEntry?>(512)
-        runCatching {
+        val countryCache = HashMap<String, com.example.data.model.CountryCodeEntry>(512)
+        val ctx = currentCoroutineContext()
+        suspendRunCatching {
             val projection = arrayOf(
                 CallLog.Calls._ID,
                 CallLog.Calls.NUMBER,
@@ -181,7 +188,7 @@ class PhoneRepository(
                 null,
                 "${CallLog.Calls.DATE} DESC"
             )?.use { cursor ->
-                result = ArrayList(cursor.count.coerceIn(0, MAX_CALL_LOG_ENTRIES))
+                result = ArrayList(1024)
                 val idCol = cursor.getColumnIndexOrThrow(CallLog.Calls._ID)
                 val numCol = cursor.getColumnIndexOrThrow(CallLog.Calls.NUMBER)
                 val nameCol = cursor.getColumnIndexOrThrow(CallLog.Calls.CACHED_NAME)
@@ -192,6 +199,7 @@ class PhoneRepository(
                 var count = 0
                 while (cursor.moveToNext() && count < MAX_CALL_LOG_ENTRIES) {
                     count++
+                    if ((count and 1023) == 0) ctx.ensureActive()
                     val id = cursor.getLong(idCol)
                     val num = cursor.getString(numCol).orEmpty()
                     val name = cursor.getString(nameCol)
@@ -216,11 +224,12 @@ class PhoneRepository(
                         CallLog.Calls.ANSWERED_EXTERNALLY_TYPE -> CallDirection.INCOMING
                         else -> CallDirection.INCOMING
                     }
-                    val country = if (countryCache.containsKey(num)) {
-                        countryCache[num]
-                    } else {
-                        ArabicPhoneUtils.detectCountry(num).also {
-                            if (countryCache.size < 4096) countryCache[num] = it
+                    val cachedCountry = countryCache[num]
+                    val country = when {
+                        cachedCountry === NO_COUNTRY_SENTINEL -> null
+                        cachedCountry != null -> cachedCountry
+                        else -> ArabicPhoneUtils.detectCountry(num).also { detected ->
+                            if (countryCache.size < 4096) countryCache[num] = detected ?: NO_COUNTRY_SENTINEL
                         }
                     }
                     result.add(
@@ -478,5 +487,6 @@ class PhoneRepository(
 
     companion object {
         const val MAX_CALL_LOG_ENTRIES = 100_000
+        private val NO_COUNTRY_SENTINEL = com.example.data.model.CountryCodeEntry("", "", "", 0.0, "")
     }
 }

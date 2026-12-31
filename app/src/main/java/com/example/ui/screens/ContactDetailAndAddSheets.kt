@@ -304,7 +304,7 @@ fun ContactDetailSheet(
 
             Text("تذكير بالتواصل الدوري", style = MaterialTheme.typography.labelLarge)
             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                items(listOf(0 to "بدون", 3 to "كل 3 أيام", 7 to "أسبوعياً", 14 to "كل أسبوعين", 30 to "شهرياً")) { (d, lbl) ->
+                items(listOf(0 to "بدون", 3 to "كل 3 أيام", 7 to "أسبوعياً", 14 to "كل أسبوعين", 30 to "شهرياً"), key = { it.first }) { (d, lbl) ->
                     FilterChip(selected = periodicDays == d, onClick = { periodicDays = d }, label = { Text(lbl) })
                 }
             }

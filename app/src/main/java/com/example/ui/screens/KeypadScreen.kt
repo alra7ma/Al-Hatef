@@ -60,6 +60,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -322,6 +323,10 @@ fun KeypadScreen(
                         .size(48.dp)
                         .clip(CircleShape)
                         .combinedClickable(
+                            enabled = input.isNotEmpty(),
+                            role = Role.Button,
+                            onClickLabel = "حذف رقم",
+                            onLongClickLabel = "مسح الرقم بالكامل",
                             onClick = { onDelete() },
                             onLongClick = { onClear() },
                         ),
@@ -353,7 +358,7 @@ fun KeypadScreen(
                                 append(carrier)
                             }
                             if (localTime != null) {
-                                append(" • ${localTime.first}")
+                                append(" • \u2066${localTime.first}\u2069")
                                 if (localTime.second) append(" (ليل)")
                             }
                         },

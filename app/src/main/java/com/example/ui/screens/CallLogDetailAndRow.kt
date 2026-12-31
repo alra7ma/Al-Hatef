@@ -49,14 +49,18 @@ import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -252,21 +256,26 @@ internal fun SwipeableCallLogRow(
     onClick: () -> Unit,
     onCallClick: () -> Unit,
 ) {
-    val dismissState = rememberSwipeToDismissBoxState(
-        confirmValueChange = { value ->
-            when (value) {
-                SwipeToDismissBoxValue.StartToEnd -> {
-                    if (settings.swipeRightAction != SwipeAction.NONE) onAction(settings.swipeRightAction)
-                    false
+    val dismissState = rememberSwipeToDismissBoxState()
+    val latestOnAction by rememberUpdatedState(onAction)
+    val latestSettings by rememberUpdatedState(settings)
+    LaunchedEffect(dismissState.currentValue) {
+        when (dismissState.currentValue) {
+            SwipeToDismissBoxValue.StartToEnd -> {
+                if (latestSettings.swipeRightAction != SwipeAction.NONE) {
+                    latestOnAction(latestSettings.swipeRightAction)
                 }
-                SwipeToDismissBoxValue.EndToStart -> {
-                    if (settings.swipeLeftAction != SwipeAction.NONE) onAction(settings.swipeLeftAction)
-                    false
-                }
-                SwipeToDismissBoxValue.Settled -> false
+                dismissState.snapTo(SwipeToDismissBoxValue.Settled)
             }
+            SwipeToDismissBoxValue.EndToStart -> {
+                if (latestSettings.swipeLeftAction != SwipeAction.NONE) {
+                    latestOnAction(latestSettings.swipeLeftAction)
+                }
+                dismissState.snapTo(SwipeToDismissBoxValue.Settled)
+            }
+            SwipeToDismissBoxValue.Settled -> Unit
         }
-    )
+    }
 
     val allowStart = settings.swipeRightAction != SwipeAction.NONE &&
         (settings.swipeRightAction != SwipeAction.CALL || settings.swipeCallBackEnabled)
@@ -340,8 +349,13 @@ internal fun SwipeableCallLogRow(
                         if (log.isPinned) {
                             Icon(Icons.Default.PushPin, contentDescription = "مثبت", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(13.dp))
                         }
+                        val displayTitle = if (rawName != null) {
+                            rawName + countSuffix
+                        } else {
+                            "\u2066${log.number}\u2069$countSuffix"
+                        }
                         CopyableText(
-                            text = (rawName ?: log.number) + countSuffix,
+                            text = displayTitle,
                             style = MaterialTheme.typography.titleMedium.copy(
                                 fontWeight = if (settings.recentsLighterNames) FontWeight.Normal else FontWeight.Medium
                             ),
@@ -357,12 +371,21 @@ internal fun SwipeableCallLogRow(
                             CallDirection.MISSED -> Icons.AutoMirrored.Filled.CallMissed to CallMissedRed
                             CallDirection.REJECTED, CallDirection.BLOCKED -> Icons.Default.Block to CallBlockedAmber
                         }
-                        Icon(dirIcon, contentDescription = null, tint = dirTint, modifier = Modifier.size(15.dp))
+                        val dirLabel = when (log.direction) {
+                            CallDirection.INCOMING -> "واردة"
+                            CallDirection.OUTGOING -> "صادرة"
+                            CallDirection.MISSED -> "فائتة"
+                            CallDirection.REJECTED -> "مرفوضة"
+                            CallDirection.BLOCKED -> "محظورة"
+                        }
+                        Icon(dirIcon, contentDescription = dirLabel, tint = dirTint, modifier = Modifier.size(15.dp))
                         if (settings.recentsShowSimBadge && log.simSlot in 1..2) {
                             Surface(
                                 shape = RoundedCornerShape(topStart = 2.dp, topEnd = 5.dp, bottomStart = 2.dp, bottomEnd = 2.dp),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
-                                modifier = Modifier.size(width = 13.dp, height = 16.dp),
+                                modifier = Modifier
+                                    .size(width = 13.dp, height = 16.dp)
+                                    .semantics(mergeDescendants = true) { contentDescription = "الشريحة ${log.simSlot}" },
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Text(

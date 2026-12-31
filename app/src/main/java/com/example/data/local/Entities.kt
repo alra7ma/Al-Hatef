@@ -4,7 +4,10 @@ import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
 
-@Entity(tableName = "blocked_rules")
+@Entity(
+    tableName = "blocked_rules",
+    indices = [Index(value = ["isEnabled"])],
+)
 data class BlockedRuleEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val pattern: String,
@@ -40,7 +43,7 @@ data class ContactMetaEntity(
 
 @Entity(
     tableName = "call_notes",
-    indices = [Index(value = ["createdAt"])],
+    indices = [Index(value = ["createdAt"]), Index(value = ["normalizedNumber"])],
 )
 data class CallNoteEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -94,7 +97,10 @@ data class UssdCodeEntity(
     val description: String = "",
 )
 
-@Entity(tableName = "automation_rules")
+@Entity(
+    tableName = "automation_rules",
+    indices = [Index(value = ["isEnabled"])],
+)
 data class AutomationRuleEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val title: String,
@@ -141,7 +147,10 @@ data class EmergencyCardEntity(
     val contact2Phone: String = "",
 )
 
-@Entity(tableName = "local_contacts")
+@Entity(
+    tableName = "local_contacts",
+    indices = [Index(value = ["expiresAt"])],
+)
 data class LocalContactEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val displayName: String,

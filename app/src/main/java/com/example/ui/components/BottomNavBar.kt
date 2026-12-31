@@ -48,6 +48,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected as semanticsSelected
 import androidx.compose.ui.semantics.semantics
@@ -109,13 +111,19 @@ fun AlHatefBottomBar(
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 // In RTL: right arrow moves visually earlier (-1), left arrow moves visually later (+1)
                                 IconButton(
-                                    onClick = { onMoveTab(active, -1) },
+                                    onClick = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        onMoveTab(active, -1)
+                                    },
                                     enabled = idx > 0,
                                 ) {
                                     Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "تحريك لليمين")
                                 }
                                 IconButton(
-                                    onClick = { onMoveTab(active, +1) },
+                                    onClick = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        onMoveTab(active, +1)
+                                    },
                                     enabled = idx in 0 until items.lastIndex,
                                 ) {
                                     Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "تحريك لليسار")
@@ -168,6 +176,12 @@ fun AlHatefBottomBar(
                             .semantics {
                                 role = Role.Tab
                                 semanticsSelected = selected
+                                contentDescription = tab.labelAr
+                                onClick(label = tab.labelAr) {
+                                    if (movingTab != null) movingTab = tab
+                                    else latestOnSelect(tab)
+                                    true
+                                }
                             }
                             .then(
                                 if (isMoving) Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(14.dp))

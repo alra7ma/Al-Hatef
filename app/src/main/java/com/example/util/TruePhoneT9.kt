@@ -57,6 +57,26 @@ object TruePhoneT9 {
     private const val MAX_WORDS = 160
     private const val MAX_DFS_NODES = 8000
     private const val MAX_SOLUTIONS = 32
+    private val OFFSETS_NORMAL = intArrayOf(0)
+    private val OFFSETS_WITH_AL = intArrayOf(0, 2)
+
+    private class ScratchBuffers {
+        val digits = CharArray(96)
+        val alts = CharArray(96)
+        val orig = IntArray(96)
+        val qChars = BooleanArray(10)
+    }
+
+    private val scratchThreadLocal = ThreadLocal<ScratchBuffers>()
+
+    private val candComparator = compareBy<Candidate>(
+        { if (it.token.fieldIndex == 0) 0 else 1 },
+        { it.altHits },
+        { it.offset },
+        { if (it.offset + it.matchLen == it.token.length) 0 else 1 },
+        { it.token.fieldIndex },
+        { it.token.orderInField },
+    )
 
     private class WordToken(
         val id: Int,
@@ -132,15 +152,17 @@ object TruePhoneT9 {
     ): Pair<List<WordToken>, Int> {
         val tokens = ArrayList<WordToken>(24)
         var allMask = 0
-        val qChars = BooleanArray(10)
+        val scratch = scratchThreadLocal.get() ?: ScratchBuffers().also { scratchThreadLocal.set(it) }
+        val qChars = scratch.qChars
+        qChars.fill(false)
         for (ch in qDigits) {
             val d = ch - '0'
             if (d in 0..9) qChars[d] = true
         }
 
-        val dBuf = CharArray(96)
-        val aBuf = CharArray(96)
-        val iBuf = IntArray(96)
+        val dBuf = scratch.digits
+        val aBuf = scratch.alts
+        val iBuf = scratch.orig
 
         fun scanField(text: String, fieldIndex: Int) {
             if (text.isBlank() || tokens.size >= MAX_WORDS) return
@@ -229,7 +251,7 @@ object TruePhoneT9 {
         val prefixAt = Array(qLen) { ArrayList<Candidate>(2) }
 
         for (tok in tokens) {
-            val offsets = if (tok.startsWithAl) intArrayOf(0, 2) else intArrayOf(0)
+            val offsets = if (tok.startsWithAl) OFFSETS_WITH_AL else OFFSETS_NORMAL
             for (offset in offsets) {
                 val availLen = tok.length - offset
                 if (availLen <= 0) continue
@@ -252,15 +274,6 @@ object TruePhoneT9 {
             }
         }
 
-        // Order candidates deterministically so best matches are discovered first
-        val candComparator = compareBy<Candidate>(
-            { if (it.token.fieldIndex == 0) 0 else 1 },
-            { it.altHits },
-            { it.offset },
-            { if (it.offset + it.matchLen == it.token.length) 0 else 1 },
-            { it.token.fieldIndex },
-            { it.token.orderInField },
-        )
         for (pos in 0 until qLen) {
             if (fullAt[pos].size > 1) fullAt[pos].sortWith(candComparator)
             if (prefixAt[pos].size > 1) prefixAt[pos].sortWith(candComparator)
@@ -273,15 +286,24 @@ object TruePhoneT9 {
 
         fun evaluateAndRecord(picks: List<Candidate>) {
             solutionsFound++
-            val allInName = picks.all { it.token.fieldIndex == 0 }
-            val nameCount = picks.count { it.token.fieldIndex == 0 }
-            val altHits = picks.sumOf { it.altHits }
-            val strippedCount = picks.count { it.offset > 0 }
-            val sameField = picks.all { it.token.fieldIndex == picks[0].token.fieldIndex }
-            val adjacentInOrder = sameField && picks.zipWithNext().all { (a, b) ->
-                b.token.orderInField == a.token.orderInField + 1
+            var allInName = true
+            var nameCount = 0
+            var altHits = 0
+            var strippedCount = 0
+            val firstField = picks[0].token.fieldIndex
+            var sameField = true
+            var adjacentInOrder = true
+            var exactAllWords = true
+            for (i in picks.indices) {
+                val p = picks[i]
+                if (p.token.fieldIndex == 0) nameCount++ else allInName = false
+                if (p.token.fieldIndex != firstField) sameField = false
+                if (i > 0 && p.token.orderInField != picks[i - 1].token.orderInField + 1) adjacentInOrder = false
+                if (p.offset + p.matchLen != p.token.length) exactAllWords = false
+                altHits += p.altHits
+                if (p.offset > 0) strippedCount++
             }
-            val exactAllWords = picks.all { it.offset + it.matchLen == it.token.length }
+            adjacentInOrder = sameField && adjacentInOrder
             val isContiguous = allInName && (picks.size == 1 || adjacentInOrder)
             val startsAtFirstNameWord = picks[0].token.fieldIndex == 0 && picks[0].token.orderInField == 0
 
@@ -310,13 +332,17 @@ object TruePhoneT9 {
             nodesVisited++
 
             // Final segment: match a prefix (or exact word) reaching end of query
+            val prevPick = currentPicks.lastOrNull()
             for (cand in prefixAt[pos]) {
                 val id = cand.token.id
                 if (used[id]) continue
                 currentPicks.add(cand)
                 evaluateAndRecord(currentPicks)
                 currentPicks.removeAt(currentPicks.lastIndex)
-                break // prefixAt[pos] is already sorted best-first for the terminal word
+                if (prevPick == null) break
+                val isAdj = cand.token.fieldIndex == prevPick.token.fieldIndex &&
+                    cand.token.orderInField == prevPick.token.orderInField + 1
+                if (isAdj || solutionsFound >= MAX_SOLUTIONS) break
             }
 
             if (solutionsFound >= MAX_SOLUTIONS) return

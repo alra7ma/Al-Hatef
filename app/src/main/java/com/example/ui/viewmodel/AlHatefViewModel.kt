@@ -32,6 +32,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -196,8 +197,11 @@ class AlHatefViewModel(application: Application) : AndroidViewModel(application)
     }.flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    val stats: StateFlow<CallStats> = combine(allCallLogs, settings) { logs, s ->
-        repo.computeStats(logs, s.homeCountryCode)
+    val stats: StateFlow<CallStats> = combine(
+        allCallLogs,
+        settings.map { it.homeCountryCode }.distinctUntilChanged(),
+    ) { logs, homeCode ->
+        repo.computeStats(logs, homeCode)
     }.flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), CallStats())
 
@@ -217,7 +221,7 @@ class AlHatefViewModel(application: Application) : AndroidViewModel(application)
 
     init {
         viewModelScope.launch {
-            repo.seedDefaultsIfEmpty()
+            launch(Dispatchers.IO) { repo.seedDefaultsIfEmpty() }
             val cur = prefs.current()
             if (!appliedInitialStartTab) {
                 appliedInitialStartTab = true
@@ -238,10 +242,10 @@ class AlHatefViewModel(application: Application) : AndroidViewModel(application)
                 _hasContactsPerm.value = telecom.hasContactsPermission()
                 _hasCallLogPerm.value = telecom.hasCallLogPermission()
                 _sims.value = telecom.getSimCards()
-                smsRolesHelper.refreshRolesAndSms()
                 coroutineScope {
                     val contactsDeferred = async { repo.loadSystemContacts() }
                     val logsDeferred = async { repo.loadSystemCallLogs() }
+                    launch { smsRolesHelper.refreshRolesAndSms() }
                     val newContacts = contactsDeferred.await()
                     val newLogs = logsDeferred.await()
                     _rawSystemContacts.value = newContacts
@@ -327,7 +331,7 @@ class AlHatefViewModel(application: Application) : AndroidViewModel(application)
 
     fun unlockContactWithPin(pin: String): Boolean {
         val target = _lockedContactPrompt.value ?: return false
-        val ok = ArabicPhoneUtils.sha256(pin) == settings.value.appPinHash
+        val ok = pinSecurityHelper.verifyMainPin(pin)
         if (ok) {
             _lockedContactPrompt.value = null
             _selectedContact.value = target

@@ -151,8 +151,16 @@ jobs:
       - name: Copy APK to Easy Download Name
         run: |
           mkdir -p apk-output
-          cp app/build/outputs/apk/release/app-release.apk "apk-output/AlHatef-v1.0.${{ github.run_number }}-release.apk"
+          OUT_APK="apk-output/AlHatef-v1.0.${{ github.run_number }}-release.apk"
+          cp app/build/outputs/apk/release/app-release.apk "$OUT_APK"
+          APK_BYTES=$(stat -c%s "$OUT_APK")
+          echo "Release APK size: ${APK_BYTES} bytes"
           ls -lh apk-output/
+          if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+            echo "### Release APK" >> "$GITHUB_STEP_SUMMARY"
+            echo "- File: \`AlHatef-v1.0.${{ github.run_number }}-release.apk\`" >> "$GITHUB_STEP_SUMMARY"
+            echo "- Size: ${APK_BYTES} bytes ($(ls -lh "$OUT_APK" | awk '{print $5}'))" >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v7

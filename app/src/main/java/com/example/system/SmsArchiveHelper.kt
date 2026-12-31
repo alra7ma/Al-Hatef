@@ -5,6 +5,7 @@ import android.provider.Telephony
 import com.example.data.prefs.smsThreadKey
 import com.example.util.ArabicPhoneUtils
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -35,6 +36,7 @@ object SmsArchiveHelper {
                     val bodyCol = cursor.getColumnIndexOrThrow(Telephony.Sms.BODY)
                     var scanned = 0
                     while (cursor.moveToNext() && scanned < MAX_SEARCH_SCAN) {
+                        if ((scanned and 255) == 0) coroutineContext.ensureActive()
                         scanned++
                         val body = cursor.getString(bodyCol).orEmpty()
                         if (body.isBlank()) continue
@@ -81,6 +83,7 @@ object SmsArchiveHelper {
                 val subCol = cursor.getColumnIndex(Telephony.Sms.SUBSCRIPTION_ID)
                 var count = 0
                 while (cursor.moveToNext() && count < MAX_BACKUP_SCAN) {
+                    if ((count and 255) == 0) coroutineContext.ensureActive()
                     count++
                     messagesArr.put(
                         JSONObject().apply {

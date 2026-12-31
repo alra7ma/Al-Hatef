@@ -15,6 +15,7 @@ import javax.crypto.spec.SecretKeySpec
  * Writes V2 (100,000 iterations) and seamlessly decrypts legacy V1 (10,000 iterations).
  */
 object BackupCryptoUtils {
+    private const val MAGIC_PREFIX = "ALHATEF_ENC_V"
     private const val MAGIC_V1 = "ALHATEF_ENC_V1:"
     private const val MAGIC_V2 = "ALHATEF_ENC_V2:"
     private const val SALT_LEN = 16
@@ -29,20 +30,29 @@ object BackupCryptoUtils {
         val rng = SecureRandom()
         val salt = ByteArray(SALT_LEN).also { rng.nextBytes(it) }
         val iv = ByteArray(IV_LEN).also { rng.nextBytes(it) }
-        val key = deriveKey(password, salt, ITERATIONS_V2)
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.ENCRYPT_MODE, key, GCMParameterSpec(128, iv))
-        val ciphertext = cipher.doFinal(plainText.toByteArray(Charsets.UTF_8))
-        val combined = ByteArray(SALT_LEN + IV_LEN + ciphertext.size)
-        System.arraycopy(salt, 0, combined, 0, SALT_LEN)
-        System.arraycopy(iv, 0, combined, SALT_LEN, IV_LEN)
-        System.arraycopy(ciphertext, 0, combined, SALT_LEN + IV_LEN, ciphertext.size)
-        return MAGIC_V2 + Base64.encodeToString(combined, Base64.NO_WRAP)
+        var ciphertext: ByteArray? = null
+        var combined: ByteArray? = null
+        return try {
+            val key = deriveKey(password, salt, ITERATIONS_V2)
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.ENCRYPT_MODE, key, GCMParameterSpec(128, iv))
+            ciphertext = cipher.doFinal(plainText.toByteArray(Charsets.UTF_8))
+            combined = ByteArray(SALT_LEN + IV_LEN + ciphertext.size)
+            System.arraycopy(salt, 0, combined, 0, SALT_LEN)
+            System.arraycopy(iv, 0, combined, SALT_LEN, IV_LEN)
+            System.arraycopy(ciphertext, 0, combined, SALT_LEN + IV_LEN, ciphertext.size)
+            MAGIC_V2 + Base64.encodeToString(combined, Base64.NO_WRAP)
+        } finally {
+            salt.fill(0)
+            iv.fill(0)
+            ciphertext?.fill(0)
+            combined?.fill(0)
+        }
     }
 
     fun isEncrypted(content: String): Boolean {
         val t = content.trimStart()
-        return t.startsWith(MAGIC_V2) || t.startsWith(MAGIC_V1)
+        return t.startsWith(MAGIC_PREFIX)
     }
 
     fun decrypt(payload: String, password: String): String {
@@ -50,6 +60,7 @@ object BackupCryptoUtils {
         val (encoded, iterations) = when {
             trimmed.startsWith(MAGIC_V2) -> trimmed.removePrefix(MAGIC_V2) to ITERATIONS_V2
             trimmed.startsWith(MAGIC_V1) -> trimmed.removePrefix(MAGIC_V1) to ITERATIONS_V1
+            trimmed.startsWith(MAGIC_PREFIX) -> throw IllegalArgumentException("إصدار التشفير غير مدعوم في هذه النسخة")
             else -> return trimmed
         }
         require(password.isNotBlank()) { "أدخل كلمة مرور فك التشفير" }

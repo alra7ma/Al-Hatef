@@ -45,9 +45,13 @@ internal fun enrichCallLogs(
         }
     }
     val flagMap = flags.associateBy { it.callKey }
-    val noteMap = notes
-        .mapNotNull { n -> ArabicPhoneUtils.digitsOnly(n.normalizedNumber).takeLast(9).takeIf { it.isNotEmpty() }?.let { it to n } }
-        .groupBy({ it.first }, { it.second })
+    val noteMap = HashMap<String, String>(minOf(notes.size, 512))
+    for (n in notes) {
+        val noteKey = ArabicPhoneUtils.digitsOnly(n.normalizedNumber).takeLast(9)
+        if (noteKey.isNotEmpty() && n.note.isNotEmpty()) {
+            noteMap.putIfAbsent(noteKey, n.note)
+        }
+    }
     val suffixCache = HashMap<String, String>(512)
     val shortMatchCache = HashMap<String, ContactEntry?>(64)
     val out = ArrayList<CallLogEntry>(logs.size)
@@ -67,7 +71,7 @@ internal fun enrichCallLogs(
             }
         }
         val flag = if (key.isNotEmpty()) flagMap[key] else (flagMap["id_${log.id}"] ?: flagMap[log.id.toString()])
-        val latestNote = if (key.isNotEmpty()) noteMap[key]?.firstOrNull()?.note.orEmpty() else ""
+        val latestNote = if (key.isNotEmpty()) noteMap[key].orEmpty() else ""
         if (matched == null && flag == null && latestNote.isEmpty() &&
             !log.isSaved && !log.isPinned && !log.isStarred && !log.callbackDone && log.note.isEmpty()
         ) {
@@ -146,31 +150,37 @@ internal fun matchKeypadItems(
 
     for (c in contacts) {
         if (c.isArchived || c.isVaulted) continue
-        val secondaryFields = buildList {
-            if (c.organization.isNotBlank()) add(c.organization)
-            if (c.jobTitle.isNotBlank()) add(c.jobTitle)
-            if (c.notes.isNotBlank()) add(c.notes)
-            if (c.email.isNotBlank()) add(c.email)
-            if (c.address.isNotBlank()) add(c.address)
-            if (c.customTag.isNotBlank()) add(c.customTag)
-            for (n in c.numbers) {
-                if (n.typeLabel.isNotBlank() && !contains(n.typeLabel)) add(n.typeLabel)
-            }
-            if (c.birthday.isNotBlank()) add(c.birthday)
-            if (c.accountName.isNotBlank()) add(c.accountName)
-            if (c.dealValue.isNotBlank()) add(c.dealValue)
-        }
-        val defaultHint = c.organization.ifBlank { c.customTag }
-
         val numMatched = qDigits.isNotEmpty() && (
             ArabicPhoneUtils.digitsOnly(c.primaryNumber).contains(qDigits) ||
                 c.numbers.any { ArabicPhoneUtils.digitsOnly(it.number).contains(qDigits) }
             )
+        val hasSecondary = c.organization.isNotBlank() || c.jobTitle.isNotBlank() || c.notes.isNotBlank() ||
+            c.email.isNotBlank() || c.address.isNotBlank() || c.customTag.isNotBlank() ||
+            c.birthday.isNotBlank() || c.accountName.isNotBlank() || c.dealValue.isNotBlank() ||
+            c.numbers.any { it.typeLabel.isNotBlank() }
+        val secondaryFields = if (hasSecondary) {
+            ArrayList<String>(8).apply {
+                if (c.organization.isNotBlank()) add(c.organization)
+                if (c.jobTitle.isNotBlank()) add(c.jobTitle)
+                if (c.notes.isNotBlank()) add(c.notes)
+                if (c.email.isNotBlank()) add(c.email)
+                if (c.address.isNotBlank()) add(c.address)
+                if (c.customTag.isNotBlank()) add(c.customTag)
+                for (n in c.numbers) {
+                    if (n.typeLabel.isNotBlank() && !contains(n.typeLabel)) add(n.typeLabel)
+                }
+                if (c.birthday.isNotBlank()) add(c.birthday)
+                if (c.accountName.isNotBlank()) add(c.accountName)
+                if (c.dealValue.isNotBlank()) add(c.dealValue)
+            }
+        } else emptyList()
+        val defaultHint = c.organization.ifBlank { c.customTag }
+
         val t9Match = if (isDigitQuery) {
             com.example.util.TruePhoneT9.matchContactFields(c.displayName, secondaryFields, qDigits)
         } else null
         val textMatched = if (!isDigitQuery && !numMatched) {
-            val extra = secondaryFields.joinToString(" ")
+            val extra = if (secondaryFields.isNotEmpty()) secondaryFields.joinToString(" ") else ""
             ArabicPhoneUtils.matchesQuery(cleanQ, c.displayName, c.primaryNumber, extra)
         } else false
 

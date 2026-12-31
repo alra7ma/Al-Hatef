@@ -312,7 +312,13 @@ class InCallActivity : ComponentActivity(), SensorEventListener {
         restoreRingMuteIfNeeded()
         if (!CallManager.state.value.hasCall) {
             InCallBubbleOverlay.hide()
-            SpeakerCallRecorder.stopRecording(applicationContext)
+            if (SpeakerCallRecorder.isRecording.value) {
+                val appCtx = applicationContext
+                Thread({ runCatching { SpeakerCallRecorder.stopRecording(appCtx) } }, "alhatef-stop-rec").apply {
+                    isDaemon = true
+                    start()
+                }
+            }
         }
         super.onDestroy()
     }

@@ -149,7 +149,8 @@ fun BlocklistScreen(
                                     "SA_PROMO" to "ترويج السعودية",
                                     "UAE_PROMO" to "مبيعات الإمارات",
                                     "INTL_SCAM" to "دولي مشبوه",
-                                )
+                                ),
+                                key = { it.first },
                             ) { (key, label) ->
                                 FilterChip(selected = false, onClick = { onAddSpamPack(key) }, label = { Text("+ $label") })
                             }

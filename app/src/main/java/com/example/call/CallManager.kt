@@ -3,13 +3,19 @@ package com.example.call
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.OutcomeReceiver
 import android.telecom.Call
 import android.telecom.CallAudioState
+import android.telecom.CallEndpoint
+import android.telecom.CallEndpointException
 import android.telecom.InCallService
+import androidx.annotation.RequiresApi
+import androidx.core.content.ContextCompat
 import com.example.util.ArabicPhoneUtils
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import java.lang.ref.WeakReference
 import java.util.concurrent.CopyOnWriteArrayList
 
@@ -44,6 +50,8 @@ object CallManager {
     private val mainHandler = Handler(Looper.getMainLooper())
     private var pendingStopDtmf: Runnable? = null
     private var dtmfCallRef: WeakReference<Call>? = null
+    private var primaryCallRef: WeakReference<Call>? = null
+    @Volatile private var availableEndpoints: List<Any> = emptyList()
     @Volatile private var lastCallRejectedByUser = false
     @Volatile private var resolvedNumber: String = ""
     @Volatile private var resolvedName: String = ""
@@ -61,6 +69,24 @@ object CallManager {
 
     fun attachService(inCallService: InCallService?) {
         serviceRef = inCallService?.let { WeakReference(it) }
+        if (inCallService == null) {
+            availableEndpoints = emptyList()
+        }
+    }
+
+    @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    fun onAvailableEndpointsChanged(endpoints: List<CallEndpoint>) {
+        availableEndpoints = endpoints
+    }
+
+    @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    fun onEndpointChanged(endpoint: CallEndpoint) {
+        _state.update {
+            it.copy(
+                isSpeaker = endpoint.endpointType == CallEndpoint.TYPE_SPEAKER,
+                isBluetooth = endpoint.endpointType == CallEndpoint.TYPE_BLUETOOTH,
+            )
+        }
     }
 
     fun onCallAdded(call: Call) {
@@ -98,11 +124,11 @@ object CallManager {
             resolvedName = cleanName
             resolvedPhotoUri = photoUri?.takeIf { it.isNotBlank() }
         }
-        val cur = _state.value
-        val matchesActive = cur.hasCall && (cur.number == cleanNum || ArabicPhoneUtils.numbersMatch(cur.number, cleanNum))
-        val matchesEnded = cur.endedSummaryNumber != null && (cur.endedSummaryNumber == cleanNum || ArabicPhoneUtils.numbersMatch(cur.endedSummaryNumber, cleanNum))
-        if (matchesActive || matchesEnded) {
-            _state.value = cur.copy(
+        _state.update { cur ->
+            val matchesActive = cur.hasCall && (cur.number == cleanNum || ArabicPhoneUtils.numbersMatch(cur.number, cleanNum))
+            val matchesEnded = cur.endedSummaryNumber != null && (cur.endedSummaryNumber == cleanNum || ArabicPhoneUtils.numbersMatch(cur.endedSummaryNumber, cleanNum))
+            if (!matchesActive && !matchesEnded) cur
+            else cur.copy(
                 callerName = if (matchesActive && cleanName.isNotBlank()) cleanName else cur.callerName,
                 callerPhotoUri = if (matchesActive && !photoUri.isNullOrBlank()) photoUri else cur.callerPhotoUri,
                 endedSummaryName = if (matchesEnded && cleanName.isNotBlank()) cleanName else cur.endedSummaryName,
@@ -112,18 +138,19 @@ object CallManager {
 
     fun updateSimSlot(slot: Int) {
         if (slot !in 0..2) return
-        val cur = _state.value
-        if (cur.hasCall && cur.simSlot != slot) {
-            _state.value = cur.copy(simSlot = slot)
+        _state.update { cur ->
+            if (cur.hasCall && cur.simSlot != slot) cur.copy(simSlot = slot) else cur
         }
     }
 
     fun onAudioStateChanged(audioState: CallAudioState) {
-        _state.value = _state.value.copy(
-            isMuted = audioState.isMuted,
-            isSpeaker = audioState.route == CallAudioState.ROUTE_SPEAKER,
-            isBluetooth = audioState.route == CallAudioState.ROUTE_BLUETOOTH,
-        )
+        _state.update { cur ->
+            cur.copy(
+                isMuted = audioState.isMuted,
+                isSpeaker = audioState.route == CallAudioState.ROUTE_SPEAKER,
+                isBluetooth = audioState.route == CallAudioState.ROUTE_BLUETOOTH,
+            )
+        }
     }
 
     fun answer() {
@@ -168,9 +195,29 @@ object CallManager {
 
     fun setSpeaker(enabled: Boolean) {
         if (!_state.value.hasCall || _state.value.isBluetooth || _state.value.isSpeaker == enabled) return
+        val svc = service ?: return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            val desiredType = if (enabled) CallEndpoint.TYPE_SPEAKER else CallEndpoint.TYPE_EARPIECE
+            val typed = availableEndpoints.filterIsInstance<CallEndpoint>()
+            val endpoint = typed.firstOrNull { it.endpointType == desiredType }
+                ?: if (!enabled) typed.firstOrNull { it.endpointType == CallEndpoint.TYPE_WIRED_HEADSET } else null
+            if (endpoint != null) {
+                runCatching {
+                    svc.requestCallEndpointChange(
+                        endpoint,
+                        ContextCompat.getMainExecutor(svc),
+                        object : OutcomeReceiver<Void, CallEndpointException> {
+                            override fun onResult(result: Void?) = Unit
+                            override fun onError(error: CallEndpointException) = Unit
+                        },
+                    )
+                }
+                return
+            }
+        }
         val target = if (enabled) CallAudioState.ROUTE_SPEAKER else CallAudioState.ROUTE_EARPIECE
         @Suppress("DEPRECATION")
-        runCatching { service?.setAudioRoute(target) }
+        runCatching { svc.setAudioRoute(target) }
     }
 
     fun toggleHold() {
@@ -199,8 +246,9 @@ object CallManager {
             it.run()
         }
         runCatching { c.playDtmfTone(digit) }
-        dtmfCallRef = WeakReference(c)
-        val stopTask = Runnable { runCatching { c.stopDtmfTone() } }
+        val ref = WeakReference(c)
+        dtmfCallRef = ref
+        val stopTask = Runnable { runCatching { ref.get()?.stopDtmfTone() } }
         pendingStopDtmf = stopTask
         mainHandler.postDelayed(stopTask, 120L)
     }
@@ -211,7 +259,7 @@ object CallManager {
             resolvedName = ""
             resolvedPhotoUri = null
         }
-        _state.value = _state.value.copy(endedSummaryNumber = null, endedSummaryName = null, endedDurationSec = 0L)
+        _state.update { it.copy(endedSummaryNumber = null, endedSummaryName = null, endedDurationSec = 0L) }
     }
 
     private fun liveCallsList(): List<Call> = calls.filter {
@@ -245,6 +293,8 @@ object CallManager {
     private fun syncState(endedCall: Call? = null, fallbackNum: String = "", fallbackName: String = "", fallbackDur: Long = 0L) {
         val primary = primaryCall()
         if (primary == null) {
+            primaryCallRef = null
+            availableEndpoints = emptyList()
             val endNum = fallbackNum.ifBlank { runCatching { endedCall?.details?.handle?.schemeSpecificPart.orEmpty() }.getOrDefault("") }
             val (resName, _) = matchResolved(endNum)
             val endName = fallbackName
@@ -258,6 +308,8 @@ object CallManager {
             )
             return
         }
+        val primaryChanged = primaryCallRef?.get() !== primary
+        primaryCallRef = WeakReference(primary)
         val details = runCatching { primary.details }.getOrNull()
         val st = stateOf(primary)
         val rawNum = details?.handle?.schemeSpecificPart.orEmpty()
@@ -267,19 +319,22 @@ object CallManager {
         val liveCalls = liveCallsList()
         val other = liveCalls.firstOrNull { it != primary }
         val canMerge = liveCalls.size >= 2 && (details?.can(Call.Details.CAPABILITY_MERGE_CONFERENCE) == true)
-        _state.value = _state.value.copy(
-            hasCall = true,
-            number = num,
-            callerName = name,
-            callerPhotoUri = resPhoto,
-            callState = st,
-            isIncoming = st == Call.STATE_RINGING,
-            isHeld = st == Call.STATE_HOLDING,
-            connectedAtMillis = details?.connectTimeMillis ?: 0L,
-            callCount = liveCalls.size,
-            secondaryNumber = runCatching { other?.details?.handle?.schemeSpecificPart.orEmpty() }.getOrDefault(""),
-            canConference = canMerge,
-            endedSummaryNumber = null,
-        )
+        _state.update { cur ->
+            cur.copy(
+                hasCall = true,
+                number = num,
+                callerName = name,
+                callerPhotoUri = resPhoto,
+                callState = st,
+                isIncoming = st == Call.STATE_RINGING,
+                isHeld = st == Call.STATE_HOLDING,
+                simSlot = if (primaryChanged) 0 else cur.simSlot,
+                connectedAtMillis = details?.connectTimeMillis ?: 0L,
+                callCount = liveCalls.size,
+                secondaryNumber = runCatching { other?.details?.handle?.schemeSpecificPart.orEmpty() }.getOrDefault(""),
+                canConference = canMerge,
+                endedSummaryNumber = null,
+            )
+        }
     }
 }

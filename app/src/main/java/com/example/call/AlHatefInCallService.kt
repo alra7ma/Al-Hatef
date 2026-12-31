@@ -7,7 +7,9 @@ import android.content.Intent
 import android.os.Build
 import android.telecom.Call
 import android.telecom.CallAudioState
+import android.telecom.CallEndpoint
 import android.telecom.InCallService
+import androidx.annotation.RequiresApi
 import androidx.core.app.NotificationCompat
 import com.example.AlHatefApp
 import com.example.R
@@ -19,6 +21,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -145,16 +148,17 @@ class AlHatefInCallService : InCallService() {
         }.getOrDefault(Call.STATE_NEW)
 
         val app = application as? AlHatefApp
-        if (rawNumber.isNotBlank()) {
+        val lookupDeferred = if (rawNumber.isNotBlank()) {
             lastLookedUpNumber = rawNumber
-            serviceScope.launch(Dispatchers.IO) {
+            serviceScope.async(Dispatchers.IO) {
                 val resolved = resolveCallerInfo(this@AlHatefInCallService, app, rawNumber)
                 val finalName = resolved.name.ifBlank { systemDisplayName }
                 if (finalName.isNotBlank()) {
                     CallManager.updateResolvedCaller(rawNumber, finalName, resolved.photoUri)
                 }
+                resolved
             }
-        }
+        } else null
         if (app != null) {
             serviceScope.launch(Dispatchers.IO) {
                 val s = suspendRunCatching { app.preferences.current() }.getOrNull()
@@ -178,11 +182,8 @@ class AlHatefInCallService : InCallService() {
             ringingAlertJob = serviceScope.launch(Dispatchers.IO) {
                 val settings = suspendRunCatching { app.preferences.current() }.getOrNull() ?: return@launch
                 hideOnLockscreen = settings.hideCallerOnLockscreen
-                val resolved = if (rawNumber.isNotBlank()) resolveCallerInfo(this@AlHatefInCallService, app, rawNumber) else ResolvedCallerInfo()
+                val resolved = suspendRunCatching { lookupDeferred?.await() }.getOrNull() ?: ResolvedCallerInfo()
                 val callerName = resolved.name.ifBlank { systemDisplayName }.ifBlank { number }
-                if (resolved.name.isNotBlank()) {
-                    CallManager.updateResolvedCaller(rawNumber, resolved.name, resolved.photoUri)
-                }
                 val callerDigits = ArabicPhoneUtils.digitsOnly(number)
                 val callerMeta = if (callerDigits.isNotBlank()) suspendRunCatching {
                     app.database.dao().getContactMeta(callerDigits.takeLast(9))
@@ -238,6 +239,7 @@ class AlHatefInCallService : InCallService() {
                             isSavedContact = isSavedContact,
                             callerNumber = rawNumber,
                             contactTag = callerMeta?.customTag.orEmpty(),
+                            isEmergencyAllowed = callerMeta?.isEmergencyAllowed == true,
                         )
                         if (!phrase.isNullOrBlank()) {
                             val delayMs = settings.announceDelaySec.coerceIn(0, 5) * 1000L
@@ -284,17 +286,19 @@ class AlHatefInCallService : InCallService() {
             if (wasIncomingBefore && !wasRejected && after.endedDurationSec == 0L && callerNum.isNotBlank() && app != null) {
                 serviceScope.launch(Dispatchers.IO) {
                     withContext(NonCancellable) {
-                        val s = suspendRunCatching { app.preferences.current() }.getOrNull()
-                        if (s?.missedCallReminder60Min == true) {
-                            val resolved = resolveCallerInfo(this@AlHatefInCallService, app, callerNum)
-                            val entity = com.example.data.local.ReminderEntity(
-                                contactName = resolved.name.ifBlank { callerName }.ifBlank { callerNum },
-                                phoneNumber = callerNum,
-                                title = "تذكير بمكالمة فائتة",
-                                dueAt = System.currentTimeMillis() + 60 * 60_000L,
-                            )
-                            val id = app.database.dao().upsertReminder(entity)
-                            com.example.system.CallReminderScheduler.schedule(app, entity.copy(id = id))
+                        suspendRunCatching {
+                            val s = app.preferences.current()
+                            if (s.missedCallReminder60Min) {
+                                val resolved = resolveCallerInfo(this@AlHatefInCallService, app, callerNum)
+                                val entity = com.example.data.local.ReminderEntity(
+                                    contactName = resolved.name.ifBlank { callerName }.ifBlank { callerNum },
+                                    phoneNumber = callerNum,
+                                    title = "تذكير بمكالمة فائتة",
+                                    dueAt = System.currentTimeMillis() + 60 * 60_000L,
+                                )
+                                val id = app.database.dao().upsertReminder(entity)
+                                com.example.system.CallReminderScheduler.schedule(app, entity.copy(id = id))
+                            }
                         }
                     }
                 }
@@ -318,6 +322,18 @@ class AlHatefInCallService : InCallService() {
         @Suppress("DEPRECATION")
         super.onCallAudioStateChanged(audioState)
         CallManager.onAudioStateChanged(audioState)
+    }
+
+    @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    override fun onAvailableCallEndpointsChanged(availableEndpoints: List<CallEndpoint>) {
+        super.onAvailableCallEndpointsChanged(availableEndpoints)
+        CallManager.onAvailableEndpointsChanged(availableEndpoints)
+    }
+
+    @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    override fun onCallEndpointChanged(callEndpoint: CallEndpoint) {
+        super.onCallEndpointChanged(callEndpoint)
+        CallManager.onEndpointChanged(callEndpoint)
     }
 
     override fun onDestroy() {
@@ -400,7 +416,6 @@ class AlHatefInCallService : InCallService() {
         }
 
         runCatching {
-            val nm = getSystemService(NotificationManager::class.java)
             nm?.notify(NOTIFICATION_ID, builder.build())
         }
     }

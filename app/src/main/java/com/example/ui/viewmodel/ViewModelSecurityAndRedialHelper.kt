@@ -53,6 +53,29 @@ internal class ViewModelPinSecurityHelper(
         return false
     }
 
+    fun verifyMainPin(pin: String): Boolean {
+        val s = settingsProvider()
+        if (s.appPinHash.isBlank()) return true
+        val lockRem = PinSecurityHelper.remainingLockoutSec(app)
+        if (lockRem > 0) {
+            onMessage("محاولات خاطئة متكررة — انتظر $lockRem ثانية")
+            return false
+        }
+        val ok = PinSecurityHelper.verifyPinHash(pin, s.appPinHash)
+        if (ok) {
+            PinSecurityHelper.resetGuard(app)
+            if (PinSecurityHelper.needsUpgrade(s.appPinHash)) {
+                onUpdateSettings { it.copy(appPinHash = PinSecurityHelper.hashPin(pin)) }
+            }
+            return true
+        }
+        val nextLock = PinSecurityHelper.recordFailure(app)
+        if (nextLock > 0) {
+            onMessage("محاولات خاطئة متكررة — انتظر $nextLock ثانية")
+        }
+        return false
+    }
+
     fun lockNow() {
         val s = settingsProvider()
         if (s.pinEnabled && s.appPinHash.isNotBlank()) {

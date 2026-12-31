@@ -62,7 +62,7 @@ object SafFolderHelper {
         mimeType: String,
         content: String,
     ): Uri? {
-        if (!hasPersistedPermission(context, treeUriString)) return null
+        if (fileName.isBlank() || !hasPersistedPermission(context, treeUriString)) return null
         val treeUri = runCatching { Uri.parse(treeUriString) }.getOrNull() ?: return null
         return runCatching {
             val docId = DocumentsContract.getTreeDocumentId(treeUri)
@@ -91,7 +91,7 @@ object SafFolderHelper {
         mimeType: String,
         sourceFile: File,
     ): Uri? {
-        if (!sourceFile.exists() || !hasPersistedPermission(context, treeUriString)) return null
+        if (fileName.isBlank() || !sourceFile.exists() || !sourceFile.canRead() || !hasPersistedPermission(context, treeUriString)) return null
         val treeUri = runCatching { Uri.parse(treeUriString) }.getOrNull() ?: return null
         return runCatching {
             val docId = DocumentsContract.getTreeDocumentId(treeUri)

@@ -180,7 +180,7 @@ fun GroupsAndScriptsScreen(
                                 OutlinedTextField(value = scriptTitle, onValueChange = { scriptTitle = it }, label = { Text("العنوان") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                                 OutlinedTextField(value = scriptBody, onValueChange = { scriptBody = it }, label = { Text("نقاط المحادثة التي تظهر أثناء المكالمة") }, modifier = Modifier.fillMaxWidth())
                                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    items(listOf("مبيعات", "دعم فني", "تنظيم", "متابعة")) { cat ->
+                                    items(listOf("مبيعات", "دعم فني", "تنظيم", "متابعة"), key = { it }) { cat ->
                                         FilterChip(selected = scriptCat == cat, onClick = { scriptCat = cat }, label = { Text(cat) })
                                     }
                                 }

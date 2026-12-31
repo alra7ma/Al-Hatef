@@ -132,8 +132,13 @@ internal object JsonBackupCodec {
         dao: AlHatefDao,
         json: String,
         onReminderRestored: ((ReminderEntity) -> Unit)? = null,
+    ): Int = importJsonObject(dao, JSONObject(json), onReminderRestored)
+
+    suspend fun importJsonObject(
+        dao: AlHatefDao,
+        root: JSONObject,
+        onReminderRestored: ((ReminderEntity) -> Unit)? = null,
     ): Int {
-        val root = JSONObject(json)
         if (root.optString("app") != "الهاتف" && !root.has("blockedRules")) {
             throw IllegalArgumentException("ملف النسخة الاحتياطية غير صالح")
         }
@@ -195,10 +200,10 @@ internal object JsonBackupCodec {
                         normalizedNumber = norm,
                         customTag = o.optString("customTag", ""),
                         notes = o.optString("notes", ""),
-                        preferredSim = o.optInt("preferredSim", 0),
+                        preferredSim = o.optInt("preferredSim", 0).coerceIn(0, 2),
                         crmStage = o.optString("crmStage", "NONE"),
                         dealValue = o.optString("dealValue", ""),
-                        rating = o.optInt("rating", 0),
+                        rating = o.optInt("rating", 0).coerceIn(0, 5),
                         company = o.optString("company", ""),
                         jobTitle = o.optString("jobTitle", ""),
                         birthday = o.optString("birthday", ""),
@@ -206,7 +211,7 @@ internal object JsonBackupCodec {
                         isVaulted = o.optBoolean("isVaulted", false),
                         isEmergencyAllowed = o.optBoolean("isEmergencyAllowed", false),
                         isLocked = o.optBoolean("isLocked", false),
-                        periodicContactDays = o.optInt("periodicContactDays", 0),
+                        periodicContactDays = o.optInt("periodicContactDays", 0).coerceIn(0, 365),
                     )
                 )
                 count++
@@ -225,7 +230,7 @@ internal object JsonBackupCodec {
                     CustomGroupEntity(
                         name = name,
                         colorHex = o.optString("colorHex", "#EE8164"),
-                        preferredSim = o.optInt("preferredSim", 0),
+                        preferredSim = o.optInt("preferredSim", 0).coerceIn(0, 2),
                     )
                 )
                 count++
@@ -289,7 +294,8 @@ internal object JsonBackupCodec {
         arr.forEachObject { o ->
             val phone = o.optString("phoneNumber", "").trim()
             val title = o.optString("title", "").trim()
-            val dueAt = o.optLong("dueAt", now)
+            val rawDueAt = o.optLong("dueAt", now)
+            val dueAt = if (rawDueAt > 0L) rawDueAt else now
             if ((phone.isNotBlank() || title.isNotBlank()) && existing.add("$phone|$title|$dueAt")) {
                 val entity = ReminderEntity(
                     contactName = o.optString("contactName", ""),
@@ -318,8 +324,8 @@ internal object JsonBackupCodec {
                 dao.upsertSpeedDial(
                     SpeedDialEntity(
                         slotKey = slotKey,
-                        page = o.optInt("page", 1),
-                        slot = o.optInt("slot", 0),
+                        page = o.optInt("page", 1).coerceIn(1, 10),
+                        slot = o.optInt("slot", 0).coerceIn(0, 99),
                         label = o.optString("label", ""),
                         phoneNumber = phone,
                     )

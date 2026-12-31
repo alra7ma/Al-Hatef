@@ -8,6 +8,7 @@ import android.content.Intent
 import com.example.AlHatefApp
 import com.example.util.JsonBackupFullExtras
 import com.example.util.SafFolderHelper
+import com.example.util.suspendRunCatching
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -57,7 +58,7 @@ object AutoBackupRunner {
     private const val MAX_INTERNAL_BACKUPS = 5
 
     suspend fun runNow(context: Context): Result<BackupWriteResult> = withContext(Dispatchers.IO) {
-        runCatching {
+        suspendRunCatching {
             val app = context.applicationContext as AlHatefApp
             val settings = app.preferences.current()
             val contacts = app.repository.loadSystemContacts()

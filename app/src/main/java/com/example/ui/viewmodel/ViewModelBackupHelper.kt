@@ -37,47 +37,53 @@ internal class ViewModelBackupHelper(
     fun mergeDuplicateGroup(group: List<ContactEntry>, localContacts: List<LocalContactEntity>) {
         if (deniedInDecoy() || group.size < 2) return
         scope.launch {
-            val primary = group.first()
-            val key = ArabicPhoneUtils.digitsOnly(primary.primaryNumber).takeLast(9)
-            if (key.isEmpty()) return@launch
-            val mergedNote = group.mapNotNull { it.notes.takeIf(String::isNotBlank) }.distinct().joinToString(" | ")
-            val mergedEmail = group.firstOrNull { it.email.isNotBlank() }?.email.orEmpty()
-            val mergedTag = group.firstOrNull { it.customTag.isNotBlank() }?.customTag.orEmpty()
-            val mergedOrg = group.firstOrNull { it.organization.isNotBlank() }?.organization.orEmpty()
-            val mergedJob = group.firstOrNull { it.jobTitle.isNotBlank() }?.jobTitle.orEmpty()
-            val mergedAddr = group.firstOrNull { it.address.isNotBlank() }?.address.orEmpty()
-            val mergedBday = group.firstOrNull { it.birthday.isNotBlank() }?.birthday.orEmpty()
-            val prev = dao.getContactMeta(key) ?: ContactMetaEntity(normalizedNumber = key)
-            dao.upsertContactMeta(
-                prev.copy(
-                    notes = mergedNote.ifBlank { prev.notes },
-                    customTag = mergedTag.ifBlank { prev.customTag },
-                    company = mergedOrg.ifBlank { prev.company },
-                    jobTitle = mergedJob.ifBlank { prev.jobTitle },
-                    birthday = mergedBday.ifBlank { prev.birthday },
-                    updatedAt = System.currentTimeMillis(),
-                )
-            )
-            group.drop(1).filter { it.isLocalOnly }.forEach { extra ->
-                dao.deleteLocalContact(-extra.id)
-            }
-            if (primary.isLocalOnly) {
-                val existingLocal = localContacts.firstOrNull { it.id == -primary.id }
-                if (existingLocal != null) {
-                    dao.upsertLocalContact(
-                        existingLocal.copy(
-                            email = mergedEmail.ifBlank { existingLocal.email },
-                            organization = mergedOrg.ifBlank { existingLocal.organization },
-                            jobTitle = mergedJob.ifBlank { existingLocal.jobTitle },
-                            address = mergedAddr.ifBlank { existingLocal.address },
-                            birthday = mergedBday.ifBlank { existingLocal.birthday },
-                            notes = mergedNote.ifBlank { existingLocal.notes },
-                            tag = mergedTag.ifBlank { existingLocal.tag },
+            suspendRunCatching {
+                withContext(Dispatchers.IO) {
+                    val primary = group.first()
+                    val key = ArabicPhoneUtils.digitsOnly(primary.primaryNumber).takeLast(9)
+                    if (key.isEmpty()) return@withContext false
+                    val mergedNote = group.mapNotNull { it.notes.takeIf(String::isNotBlank) }.distinct().joinToString(" | ")
+                    val mergedEmail = group.firstOrNull { it.email.isNotBlank() }?.email.orEmpty()
+                    val mergedTag = group.firstOrNull { it.customTag.isNotBlank() }?.customTag.orEmpty()
+                    val mergedOrg = group.firstOrNull { it.organization.isNotBlank() }?.organization.orEmpty()
+                    val mergedJob = group.firstOrNull { it.jobTitle.isNotBlank() }?.jobTitle.orEmpty()
+                    val mergedAddr = group.firstOrNull { it.address.isNotBlank() }?.address.orEmpty()
+                    val mergedBday = group.firstOrNull { it.birthday.isNotBlank() }?.birthday.orEmpty()
+                    val prev = dao.getContactMeta(key) ?: ContactMetaEntity(normalizedNumber = key)
+                    dao.upsertContactMeta(
+                        prev.copy(
+                            notes = mergedNote.ifBlank { prev.notes },
+                            customTag = mergedTag.ifBlank { prev.customTag },
+                            company = mergedOrg.ifBlank { prev.company },
+                            jobTitle = mergedJob.ifBlank { prev.jobTitle },
+                            birthday = mergedBday.ifBlank { prev.birthday },
+                            updatedAt = System.currentTimeMillis(),
                         )
                     )
+                    group.drop(1).filter { it.isLocalOnly }.forEach { extra ->
+                        dao.deleteLocalContact(-extra.id)
+                    }
+                    if (primary.isLocalOnly) {
+                        val existingLocal = localContacts.firstOrNull { it.id == -primary.id }
+                        if (existingLocal != null) {
+                            dao.upsertLocalContact(
+                                existingLocal.copy(
+                                    email = mergedEmail.ifBlank { existingLocal.email },
+                                    organization = mergedOrg.ifBlank { existingLocal.organization },
+                                    jobTitle = mergedJob.ifBlank { existingLocal.jobTitle },
+                                    address = mergedAddr.ifBlank { existingLocal.address },
+                                    birthday = mergedBday.ifBlank { existingLocal.birthday },
+                                    notes = mergedNote.ifBlank { existingLocal.notes },
+                                    tag = mergedTag.ifBlank { existingLocal.tag },
+                                )
+                            )
+                        }
+                    }
+                    true
                 }
             }
-            onMessage("تم دمج بيانات ${group.size} جهات اتصال بنجاح")
+                .onSuccess { merged -> if (merged) onMessage("تم دمج بيانات ${group.size} جهات اتصال بنجاح") }
+                .onFailure { onMessage("تعذر دمج جهات الاتصال المكررة") }
         }
     }
 
@@ -100,10 +106,13 @@ internal class ViewModelBackupHelper(
     fun importContactsCsv(content: String) {
         if (deniedInDecoy()) return
         scope.launch {
-            val added = withContext(Dispatchers.IO) {
-                insertUniqueLocalContacts(VcfCsvBackupUtils.parseContactsCsv(content))
+            suspendRunCatching {
+                withContext(Dispatchers.IO) {
+                    insertUniqueLocalContacts(VcfCsvBackupUtils.parseContactsCsv(content))
+                }
             }
-            onMessage("تم استيراد $added عميل جديد من CSV")
+                .onSuccess { added -> onMessage("تم استيراد $added عميل جديد من CSV") }
+                .onFailure { onMessage("تعذر استيراد ملف CSV: تأكد من تنسيق الملف") }
         }
     }
 
@@ -148,10 +157,13 @@ internal class ViewModelBackupHelper(
     fun importVcf(content: String) {
         if (deniedInDecoy()) return
         scope.launch {
-            val added = withContext(Dispatchers.IO) {
-                insertUniqueLocalContacts(VcfCsvBackupUtils.parseVcf(content))
+            suspendRunCatching {
+                withContext(Dispatchers.IO) {
+                    insertUniqueLocalContacts(VcfCsvBackupUtils.parseVcf(content))
+                }
             }
-            onMessage("تم استيراد $added جهة اتصال جديدة")
+                .onSuccess { added -> onMessage("تم استيراد $added جهة اتصال جديدة") }
+                .onFailure { onMessage("تعذر استيراد ملف VCF: تأكد من سلامة الملف") }
         }
     }
 
@@ -169,18 +181,23 @@ internal class ViewModelBackupHelper(
     fun clearLocalExtras() {
         if (deniedInDecoy()) return
         scope.launch {
-            dao.dumpReminders().forEach { onCancelReminder(it.id) }
-            dao.clearBlockedRules()
-            dao.clearBlockedEvents()
-            dao.clearContactMeta()
-            dao.clearCallNotes()
-            dao.clearReminders()
-            dao.clearSpeedDial()
-            dao.clearCampaignItems()
-            dao.clearLocalContacts()
-            dao.clearCustomGroups()
-            dao.clearCallScripts()
-            onMessage("تم مسح البيانات المحلية بنجاح")
+            suspendRunCatching {
+                withContext(Dispatchers.IO) {
+                    dao.dumpReminders().forEach { onCancelReminder(it.id) }
+                    dao.clearBlockedRules()
+                    dao.clearBlockedEvents()
+                    dao.clearContactMeta()
+                    dao.clearCallNotes()
+                    dao.clearReminders()
+                    dao.clearSpeedDial()
+                    dao.clearCampaignItems()
+                    dao.clearLocalContacts()
+                    dao.clearCustomGroups()
+                    dao.clearCallScripts()
+                }
+            }
+                .onSuccess { onMessage("تم مسح البيانات المحلية بنجاح") }
+                .onFailure { onMessage("تعذر مسح بعض البيانات المحلية") }
         }
     }
 }

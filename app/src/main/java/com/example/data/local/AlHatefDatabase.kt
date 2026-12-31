@@ -25,14 +25,14 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         CustomGroupEntity::class,
         CallScriptEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = false,
 )
 abstract class AlHatefDatabase : RoomDatabase() {
     abstract fun dao(): AlHatefDao
 
     companion object {
-        private val MIGRATION_1_2 = object : Migration(1, 2) {
+        internal val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL(
                     """
@@ -67,6 +67,15 @@ abstract class AlHatefDatabase : RoomDatabase() {
             }
         }
 
+        internal val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_blocked_rules_isEnabled` ON `blocked_rules` (`isEnabled`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_call_notes_normalizedNumber` ON `call_notes` (`normalizedNumber`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_automation_rules_isEnabled` ON `automation_rules` (`isEnabled`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_local_contacts_expiresAt` ON `local_contacts` (`expiresAt`)")
+            }
+        }
+
         @Volatile
         private var INSTANCE: AlHatefDatabase? = null
 
@@ -77,7 +86,7 @@ abstract class AlHatefDatabase : RoomDatabase() {
                     AlHatefDatabase::class.java,
                     "alhatef_database.db",
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                     .fallbackToDestructiveMigration(false)
                     .build()
                     .also { INSTANCE = it }

@@ -73,8 +73,9 @@ class ScheduledSmsStore(context: Context) {
     fun loadAll(): List<ScheduledSmsItem> =
         decodeScheduledSmsJson(prefs.getString(KEY_ITEMS, null))
 
-    fun saveAll(items: List<ScheduledSmsItem>) {
-        prefs.edit().putString(KEY_ITEMS, encodeScheduledSmsJson(items.sortedBy { it.scheduledAtMs })).apply()
+    fun saveAll(items: List<ScheduledSmsItem>, sync: Boolean = false) {
+        val editor = prefs.edit().putString(KEY_ITEMS, encodeScheduledSmsJson(items.sortedBy { it.scheduledAtMs }))
+        if (sync) editor.commit() else editor.apply()
     }
 
     fun add(address: String, body: String, scheduledAtMs: Long, simSlot: Int): ScheduledSmsItem {
@@ -94,10 +95,10 @@ class ScheduledSmsStore(context: Context) {
 
     fun findById(id: Long): ScheduledSmsItem? = loadAll().firstOrNull { it.id == id }
 
-    fun remove(id: Long): ScheduledSmsItem? {
+    fun remove(id: Long, sync: Boolean = false): ScheduledSmsItem? {
         val all = loadAll()
         val found = all.firstOrNull { it.id == id } ?: return null
-        saveAll(all.filterNot { it.id == id })
+        saveAll(all.filterNot { it.id == id }, sync = sync)
         return found
     }
 
@@ -111,17 +112,18 @@ object ScheduledSmsScheduler {
     const val ACTION_SEND_SCHEDULED_SMS = "com.example.ACTION_SEND_SCHEDULED_SMS"
     const val EXTRA_ID = "extra_scheduled_sms_id"
 
-    fun schedule(context: Context, item: ScheduledSmsItem) {
-        val am = context.getSystemService(AlarmManager::class.java) ?: return
+    fun schedule(context: Context, item: ScheduledSmsItem): Boolean {
+        val am = context.getSystemService(AlarmManager::class.java) ?: return false
         val pi = pendingIntentFor(context, item.id)
         val triggerAt = item.scheduledAtMs.coerceAtLeast(System.currentTimeMillis() + 5_000L)
-        runCatching {
+        return runCatching {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                 am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi)
             } else {
                 am.set(AlarmManager.RTC_WAKEUP, triggerAt, pi)
             }
-        }
+            true
+        }.getOrDefault(false)
     }
 
     fun cancel(context: Context, id: Long) {
@@ -177,7 +179,7 @@ class ScheduledSmsReceiver : BroadcastReceiver() {
                                 SmsRepository.sendSmsDirect(appCtx, item.address, item.body, item.simSlot)
                             } else false
                             if (sent) {
-                                store.remove(id)
+                                store.remove(id, sync = true)
                             }
                             postResultNotification(appCtx, item, sent)
                         }
