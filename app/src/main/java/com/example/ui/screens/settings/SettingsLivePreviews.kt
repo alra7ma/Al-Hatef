@@ -16,13 +16,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Call
-import androidx.compose.material.icons.filled.CallEnd
-import androidx.compose.material.icons.filled.EditNote
-import androidx.compose.material.icons.filled.FlashlightOn
-import androidx.compose.material.icons.filled.MicOff
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -40,15 +34,12 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.model.AppSettings
 import com.example.system.FloatingPreviewData
 import com.example.ui.theme.AvatarColors
-import com.example.ui.theme.CallMissedRed
-import com.example.ui.theme.SalmonPrimary
 
 @Composable
 private fun MiniPhoneFrame(
@@ -160,115 +151,6 @@ private fun MiniPhoneFrame(
                             .background(if (isDarkScreen) Color.White.copy(alpha = 0.45f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.28f)),
                     )
                 }
-            }
-        }
-    }
-}
-
-@Composable
-fun LiveKeypadPreview(
-    settings: AppSettings,
-    scale: Float = 1f,
-    showLabel: Boolean = true,
-) {
-    VivoV25eKeypadPreview(
-        settings = settings,
-        scale = scale,
-        interactive = false,
-        showLabel = showLabel,
-    )
-}
-
-@Composable
-fun LiveInCallPreview(
-    settings: AppSettings,
-    scale: Float = 1f,
-    showLabel: Boolean = true,
-) {
-    val s = scale.coerceIn(0.5f, 1.7f)
-    val bgColors = com.example.call.resolveCallBgColors(settings.inCallIncomingBgStyle.ifBlank { settings.inCallBgStyle }, settings.inCallBgStyle)
-    val bgBrush = Brush.verticalGradient(bgColors)
-    val screenBg = bgColors.last()
-    val avatarSize = ((settings.inCallAvatarSizeDp * 0.48f).coerceIn(36f, 70f) * s).dp
-    val nameSp = ((settings.inCallNameSizeSp * 0.42f).coerceIn(9f, 17f) * s).sp
-    val numSp = ((settings.inCallNumberSizeSp * 0.50f).coerceIn(7f, 12f) * s).sp
-    val btnSize = ((settings.inCallButtonSizeDp * 0.44f).coerceIn(22f, 34f) * s).dp
-    val endSize = ((settings.inCallEndButtonSizeDp * 0.44f).coerceIn(26f, 40f) * s).dp
-
-    MiniPhoneFrame(
-        label = "معاينة حية لشاشة المكالمة",
-        screenColor = screenBg,
-        scale = s,
-        showLabel = showLabel,
-        isDarkScreen = true,
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape((18f * s).dp))
-                .background(bgBrush)
-                .padding(vertical = (12f * s).dp, horizontal = (8f * s).dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy((5f * s).dp),
-        ) {
-            if (settings.inCallShowCountryBadge) {
-                Surface(shape = CircleShape, color = Color.White.copy(alpha = 0.14f)) {
-                    Text(
-                        "مصر",
-                        fontSize = (7f * s).sp,
-                        color = Color.White,
-                        modifier = Modifier.padding(horizontal = (8f * s).dp, vertical = (2f * s).dp),
-                    )
-                }
-            }
-            Box(
-                modifier = Modifier.size(avatarSize).clip(CircleShape).background(SalmonPrimary.copy(alpha = 0.3f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(Icons.Default.Person, contentDescription = null, tint = Color.White, modifier = Modifier.size(avatarSize * 0.55f))
-            }
-            val realLogs by FloatingPreviewData.callLogs.collectAsState()
-            val realContacts by FloatingPreviewData.contacts.collectAsState()
-            val (sampleName, sampleNum, _) = remember(realLogs, realContacts) {
-                FloatingPreviewData.pickCallerSample(realLogs, realContacts)
-            }
-            Text(
-                text = sampleName,
-                fontSize = nameSp,
-                fontWeight = FontWeight.Bold,
-                color = Color.White,
-                textAlign = TextAlign.Center,
-                maxLines = 2,
-                lineHeight = nameSp * 1.25f,
-            )
-            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                Text(sampleNum, fontSize = numSp, color = Color.White.copy(alpha = 0.8f))
-            }
-            if (settings.inCallShowTimer) {
-                Text("00:42", fontSize = (8f * s).sp, color = Color.White.copy(alpha = 0.7f))
-            }
-            Spacer(Modifier.height((4f * s).dp))
-            Row(horizontalArrangement = Arrangement.spacedBy((8f * s).dp), verticalAlignment = Alignment.CenterVertically) {
-                listOfNotNull(
-                    Icons.Default.MicOff,
-                    Icons.AutoMirrored.Filled.VolumeUp,
-                    if (settings.inCallShowNoteButton) Icons.Default.EditNote else null,
-                    if (settings.inCallShowTorchButton) Icons.Default.FlashlightOn else null,
-                ).forEach { ic ->
-                    Box(
-                        modifier = Modifier.size(btnSize).clip(CircleShape).background(Color.White.copy(alpha = 0.14f)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(ic, contentDescription = null, tint = Color.White, modifier = Modifier.size(btnSize * 0.5f))
-                    }
-                }
-            }
-            Spacer(Modifier.height((6f * s).dp))
-            Box(
-                modifier = Modifier.size(endSize).clip(CircleShape).background(CallMissedRed),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(Icons.Default.CallEnd, contentDescription = null, tint = Color.White, modifier = Modifier.size(endSize * 0.5f))
             }
         }
     }

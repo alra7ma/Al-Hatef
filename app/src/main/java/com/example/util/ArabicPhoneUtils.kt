@@ -298,9 +298,6 @@ object ArabicPhoneUtils {
         return qi >= q.length - 1
     }
 
-    fun fuzzyMatches(query: String, target: String): Boolean =
-        fuzzyMatchesNormalized(normalizeArabicText(query), normalizeArabicText(target))
-
     private fun parseTimeTokenMin(token: String): Int? {
         val hm = token.trim().split(":")
         if (hm.size !in 1..2) return null

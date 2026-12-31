@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Label
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Headset
 import androidx.compose.material.icons.filled.NotificationsOff
 import androidx.compose.material.icons.filled.PersonOff
@@ -31,7 +32,6 @@ import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.SimCard
 import androidx.compose.material.icons.filled.Stop
-import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -174,7 +174,7 @@ fun CallerAnnouncementScreen(
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         // Preview & Live Test Card
-                        AnnounceCard(title = "معاينة وتجربة النطق", icon = Icons.Default.VolumeUp) {
+                        AnnounceCard(title = "معاينة وتجربة النطق", icon = Icons.AutoMirrored.Filled.VolumeUp) {
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
                                 color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.65f),
@@ -339,7 +339,7 @@ fun CallerAnnouncementScreen(
                         // Voice Tuning Card
                         AnnounceCard(
                             title = "سرعة ونبرة الصوت",
-                            icon = Icons.Default.VolumeUp,
+                            icon = Icons.AutoMirrored.Filled.VolumeUp,
                             trailing = {
                                 TextButton(
                                     onClick = {

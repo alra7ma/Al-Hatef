@@ -26,11 +26,6 @@ object PrayerModeHelper {
     private const val NOTIF_ID = 5509
     private const val REQ_RESTORE = 5510
 
-    fun hasDndAccess(context: Context): Boolean {
-        val nm = context.getSystemService(NotificationManager::class.java) ?: return false
-        return nm.isNotificationPolicyAccessGranted
-    }
-
     fun openDndAccessSettings(context: Context) {
         runCatching {
             val i = Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS).apply {

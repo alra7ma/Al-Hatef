@@ -23,7 +23,6 @@ import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.SimCard
-import androidx.compose.material.icons.filled.Swipe
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
@@ -53,7 +52,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.data.model.AppSettings
 import com.example.data.model.AppThemeMode
-import com.example.data.model.SwipeAction
 import com.example.ui.components.SIM_COLOR_OPTIONS
 import com.example.ui.components.SIM_ICON_OPTIONS
 import com.example.ui.components.simColorFor
@@ -272,102 +270,6 @@ private fun SimStylePicker(
                         selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary,
                     ),
                 )
-            }
-        }
-    }
-}
-
-@Composable
-internal fun SettingsSwipeCard(
-    settings: AppSettings,
-    cornerDp: Dp,
-    expanded: Boolean? = null,
-    onExpandedChange: ((Boolean) -> Unit)? = null,
-    onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
-    showHeader: Boolean = true,
-) {
-    SettingsSectionCard(
-        title = "السحب في السجل ووضع الصلاة",
-        subtitle = "تحكم في سحب المكالمات يميناً ويساراً وتفعيل الصامت المؤقت عند الضغط المطول على #.",
-        cornerDp = cornerDp,
-        icon = Icons.Default.Swipe,
-        expanded = expanded,
-        onExpandedChange = onExpandedChange,
-        showHeader = showHeader,
-    ) {
-        Text("إجراءات السحب", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = settingsAccent())
-        Text("عند السحب لليمين (بداية السطر):", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            items(SwipeAction.entries) { action ->
-                val sel = settings.swipeRightAction == action
-                FilterChip(
-                    selected = sel,
-                    onClick = { onUpdateSettings { it.copy(swipeRightAction = action) } },
-                    label = { Text(action.labelAr, fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium) },
-                    shape = RoundedCornerShape(50),
-                    border = null,
-                    colors = FilterChipDefaults.filterChipColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        selectedContainerColor = settingsAccent(),
-                        selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-                    ),
-                )
-            }
-        }
-        Text("عند السحب لليسار (نهاية السطر):", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            items(SwipeAction.entries) { action ->
-                val sel = settings.swipeLeftAction == action
-                FilterChip(
-                    selected = sel,
-                    onClick = { onUpdateSettings { it.copy(swipeLeftAction = action) } },
-                    label = { Text(action.labelAr, fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium) },
-                    shape = RoundedCornerShape(50),
-                    border = null,
-                    colors = FilterChipDefaults.filterChipColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        selectedContainerColor = settingsAccent(),
-                        selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-                    ),
-                )
-            }
-        }
-        OutlinedButton(
-            onClick = { onUpdateSettings { it.copy(swipeRightAction = SwipeAction.NONE, swipeLeftAction = SwipeAction.NONE) } },
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text("إيقاف السحب نهائياً")
-        }
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
-        Text("التجميع ووضع الصلاة", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = settingsAccent())
-        SettingsSwitchRow("تجميع المكالمات المتكررة في نفس اليوم", settings.groupCallLog) { v ->
-            onUpdateSettings { it.copy(groupCallLog = v) }
-        }
-        SettingsSwitchRow(
-            label = "وضع الصلاة بالضغط المطول على # (ثانيتان)",
-            subtitle = "يكتم صوت الهاتف مؤقتاً ويعيده تلقائياً بعد انتهاء المدة.",
-            checked = settings.prayerModeOnHashLongPress,
-        ) { v ->
-            onUpdateSettings { it.copy(prayerModeOnHashLongPress = v) }
-        }
-        if (settings.prayerModeOnHashLongPress) {
-            Text("مدة وضع الصلاة:", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                items(listOf(0 to "اسأل كل مرة", 15 to "15 د", 20 to "20 د", 30 to "30 د", 45 to "45 د", 60 to "60 د", 90 to "90 د")) { (mins, label) ->
-                    val sel = settings.prayerModeDurationMin == mins
-                    FilterChip(
-                        selected = sel,
-                        onClick = { onUpdateSettings { it.copy(prayerModeDurationMin = mins) } },
-                        label = { Text(label, fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium) },
-                        shape = RoundedCornerShape(50),
-                        border = null,
-                        colors = FilterChipDefaults.filterChipColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            selectedContainerColor = settingsAccent(),
-                            selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-                        ),
-                    )
-                }
             }
         }
     }

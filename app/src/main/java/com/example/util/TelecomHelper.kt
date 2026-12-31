@@ -29,7 +29,6 @@ class TelecomHelper(private val context: Context) {
     fun hasContactsPermission(): Boolean = hasPermission(Manifest.permission.READ_CONTACTS)
     fun hasCallLogPermission(): Boolean = hasPermission(Manifest.permission.READ_CALL_LOG)
     fun hasCallPhonePermission(): Boolean = hasPermission(Manifest.permission.CALL_PHONE)
-    fun hasCameraPermission(): Boolean = hasPermission(Manifest.permission.CAMERA)
     fun hasNotificationsPermission(): Boolean =
         Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || hasPermission(Manifest.permission.POST_NOTIFICATIONS)
 
@@ -89,9 +88,6 @@ class TelecomHelper(private val context: Context) {
             }
         }
     }
-
-    fun hasSmsPermissions(): Boolean =
-        hasPermission(Manifest.permission.READ_SMS) && hasPermission(Manifest.permission.SEND_SMS)
 
     fun isIgnoringBatteryOptimizations(): Boolean {
         val pm = context.getSystemService(PowerManager::class.java) ?: return true
@@ -317,14 +313,6 @@ class TelecomHelper(private val context: Context) {
     fun copyToClipboard(label: String, text: String) {
         val cm = context.getSystemService(ClipboardManager::class.java) ?: return
         cm.setPrimaryClip(ClipData.newPlainText(label, text))
-    }
-
-    fun readClipboardPhone(): String? {
-        val cm = context.getSystemService(ClipboardManager::class.java) ?: return null
-        val clip = cm.primaryClip ?: return null
-        if (clip.itemCount == 0) return null
-        val text = clip.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
-        return ArabicPhoneUtils.looksLikePhoneNumber(text)
     }
 
     fun readAllClipboardPhones(): List<String> {

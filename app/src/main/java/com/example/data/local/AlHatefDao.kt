@@ -48,9 +48,6 @@ interface AlHatefDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertContactMeta(meta: ContactMetaEntity)
 
-    @Query("DELETE FROM contact_meta WHERE normalizedNumber = :num")
-    suspend fun deleteContactMeta(num: String)
-
     @Query("UPDATE contact_meta SET customTag = :newTag WHERE customTag = :oldTag")
     suspend fun renameTagInMeta(oldTag: String, newTag: String)
 
@@ -60,9 +57,6 @@ interface AlHatefDao {
     // Call Notes
     @Query("SELECT * FROM call_notes ORDER BY createdAt DESC")
     fun observeAllCallNotes(): Flow<List<CallNoteEntity>>
-
-    @Query("SELECT * FROM call_notes WHERE normalizedNumber = :num ORDER BY createdAt DESC")
-    fun observeNotesForNumber(num: String): Flow<List<CallNoteEntity>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertCallNote(note: CallNoteEntity): Long

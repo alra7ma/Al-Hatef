@@ -82,6 +82,8 @@ android {
         "META-INF/LICENSE*",
         "META-INF/NOTICE*",
         "META-INF/*.md",
+        "META-INF/*.version",
+        "kotlin/**",
         "kotlin-tooling-metadata.json",
         "DebugProbesKt.bin",
       )
