@@ -20,43 +20,17 @@ import androidx.core.content.ContextCompat
 import com.example.MainActivity
 import com.example.R
 import com.example.util.ArabicPhoneUtils
+import com.example.util.goAsyncBounded
+import com.example.util.suspendRunCatching
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.atomic.AtomicInteger
-
-data class SmsThreadSummary(
-    val threadId: Long,
-    val address: String,
-    val lastBody: String,
-    val lastDate: Long,
-    val messageCount: Int,
-    val unreadCount: Int,
-    val isOutgoingLast: Boolean,
-    val lastSimSlot: Int = 0,
-)
-
-data class SmsMessageItem(
-    val id: Long,
-    val address: String,
-    val body: String,
-    val date: Long,
-    val isOutgoing: Boolean,
-    val read: Boolean,
-    val simSlot: Int = 0,
-)
-
-object SmsEvents {
-    private val _refresh = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
-    val refresh = _refresh.asSharedFlow()
-    fun notifyChanged() { _refresh.tryEmit(Unit) }
-}
 
 class SmsDeliverReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -80,32 +54,25 @@ class SmsDeliverReceiver : BroadcastReceiver() {
         }
         val subId = intent.getIntExtra("subscription", -1)
             .takeIf { it >= 0 } ?: intent.getIntExtra("android.telephony.extra.SUBSCRIPTION_INDEX", -1)
-        val pendingResult = goAsync()
         val appContext = context.applicationContext
-        CoroutineScope(Dispatchers.IO).launch {
-            try {
-                withTimeoutOrNull(8_500L) {
-                    grouped.forEach { (address, entry) ->
-                        val body = entry.first.toString()
-                        val msgTimestamp = entry.second
-                        runCatching {
-                            val values = ContentValues().apply {
-                                put(Telephony.Sms.ADDRESS, address)
-                                put(Telephony.Sms.BODY, body)
-                                put(Telephony.Sms.DATE, msgTimestamp)
-                                put(Telephony.Sms.READ, 0)
-                                put(Telephony.Sms.TYPE, Telephony.Sms.MESSAGE_TYPE_INBOX)
-                                if (subId >= 0) put(Telephony.Sms.SUBSCRIPTION_ID, subId)
-                            }
-                            appContext.contentResolver.insert(Telephony.Sms.Inbox.CONTENT_URI, values)
-                        }
-                        showIncomingSmsNotification(appContext, address, body)
+        goAsyncBounded {
+            grouped.forEach { (address, entry) ->
+                val body = entry.first.toString()
+                val msgTimestamp = entry.second
+                runCatching {
+                    val values = ContentValues().apply {
+                        put(Telephony.Sms.ADDRESS, address)
+                        put(Telephony.Sms.BODY, body)
+                        put(Telephony.Sms.DATE, msgTimestamp)
+                        put(Telephony.Sms.READ, 0)
+                        put(Telephony.Sms.TYPE, Telephony.Sms.MESSAGE_TYPE_INBOX)
+                        if (subId >= 0) put(Telephony.Sms.SUBSCRIPTION_ID, subId)
                     }
-                    SmsEvents.notifyChanged()
+                    appContext.contentResolver.insert(Telephony.Sms.Inbox.CONTENT_URI, values)
                 }
-            } finally {
-                pendingResult.finish()
+                showIncomingSmsNotification(appContext, address, body)
             }
+            SmsEvents.notifyChanged()
         }
     }
 
@@ -128,7 +95,7 @@ class SmsDeliverReceiver : BroadcastReceiver() {
             openIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val useChatStyle = runCatching {
+        val useChatStyle = suspendRunCatching {
             (context.applicationContext as? com.example.AlHatefApp)?.preferences?.current()?.smsChatBubbleNotifs
         }.getOrNull() ?: false
         val style = if (useChatStyle) {
@@ -140,7 +107,7 @@ class SmsDeliverReceiver : BroadcastReceiver() {
         }
         val notif = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_phone)
-            .setContentTitle(address)
+            .setContentTitle(ArabicPhoneUtils.formatLtr(address))
             .setContentText(body)
             .setStyle(style)
             .setCategory(if (useChatStyle) NotificationCompat.CATEGORY_MESSAGE else null)
@@ -226,7 +193,7 @@ object SmsRepository {
         val subMap = loadSubToSlotMap(context)
         val byKey = LinkedHashMap<String, MutableList<SmsMessageItem>>()
         val threadIds = HashMap<String, Long>()
-        runCatching {
+        suspendRunCatching {
             val projection = arrayOf(
                 Telephony.Sms._ID, Telephony.Sms.THREAD_ID, Telephony.Sms.ADDRESS,
                 Telephony.Sms.BODY, Telephony.Sms.DATE, Telephony.Sms.TYPE, Telephony.Sms.READ,
@@ -242,20 +209,24 @@ object SmsRepository {
                 val readCol = cursor.getColumnIndexOrThrow(Telephony.Sms.READ)
                 val subCol = cursor.getColumnIndex(Telephony.Sms.SUBSCRIPTION_ID)
                 var count = 0
+                val ctx = currentCoroutineContext()
                 while (cursor.moveToNext() && count < MAX_CONVERSATION_SCAN) {
+                    if ((count and 255) == 0) ctx.ensureActive()
                     count++
                     val addr = cursor.getString(addrCol).orEmpty().trim()
                     if (addr.isBlank()) continue
                     val normKey = smsAddressKey(addr)
                     val subId = if (subCol >= 0) cursor.getInt(subCol) else -1
+                    val msgType = cursor.getInt(typeCol)
                     val item = SmsMessageItem(
                         id = cursor.getLong(idCol),
                         address = addr,
                         body = cursor.getString(bodyCol).orEmpty(),
                         date = cursor.getLong(dateCol),
-                        isOutgoing = cursor.getInt(typeCol) != Telephony.Sms.MESSAGE_TYPE_INBOX,
+                        isOutgoing = msgType != Telephony.Sms.MESSAGE_TYPE_INBOX,
                         read = cursor.getInt(readCol) == 1,
                         simSlot = subMap[subId] ?: 0,
+                        messageType = msgType,
                     )
                     threadIds.putIfAbsent(normKey, cursor.getLong(threadCol))
                     byKey.getOrPut(normKey) { mutableListOf() }.add(item)
@@ -273,6 +244,7 @@ object SmsRepository {
                 unreadCount = list.count { !it.read && !it.isOutgoing },
                 isOutgoingLast = latest.isOutgoing,
                 lastSimSlot = latest.simSlot,
+                isLastFailed = latest.isFailed,
             )
         }.sortedByDescending { it.lastDate }
     }
@@ -284,7 +256,7 @@ object SmsRepository {
             val targetKey = smsAddressKey(address)
             val result = mutableListOf<SmsMessageItem>()
             val unreadIds = mutableListOf<String>()
-            runCatching {
+            suspendRunCatching {
                 val projection = arrayOf(
                     Telephony.Sms._ID, Telephony.Sms.ADDRESS, Telephony.Sms.BODY,
                     Telephony.Sms.DATE, Telephony.Sms.TYPE, Telephony.Sms.READ, Telephony.Sms.SUBSCRIPTION_ID,
@@ -298,13 +270,16 @@ object SmsRepository {
                     val readCol = cursor.getColumnIndexOrThrow(Telephony.Sms.READ)
                     val subCol = cursor.getColumnIndex(Telephony.Sms.SUBSCRIPTION_ID)
                     var scanned = 0
+                    val ctx = currentCoroutineContext()
                     while (cursor.moveToNext() && result.size < MAX_THREAD_MESSAGES && scanned < MAX_THREAD_SCAN) {
+                        if ((scanned and 255) == 0) ctx.ensureActive()
                         scanned++
                         val rowAddr = cursor.getString(addrCol).orEmpty().trim()
                         val rowKey = smsAddressKey(rowAddr)
                         if (rowKey == targetKey) {
                             val id = cursor.getLong(idCol)
-                            val isOutgoing = cursor.getInt(typeCol) != Telephony.Sms.MESSAGE_TYPE_INBOX
+                            val msgType = cursor.getInt(typeCol)
+                            val isOutgoing = msgType != Telephony.Sms.MESSAGE_TYPE_INBOX
                             val isRead = cursor.getInt(readCol) == 1
                             val subId = if (subCol >= 0) cursor.getInt(subCol) else -1
                             if (!isOutgoing && !isRead) unreadIds.add(id.toString())
@@ -316,6 +291,7 @@ object SmsRepository {
                                 isOutgoing = isOutgoing,
                                 read = isRead,
                                 simSlot = subMap[subId] ?: 0,
+                                messageType = msgType,
                             )
                         }
                     }
@@ -339,12 +315,16 @@ object SmsRepository {
             if (!hasReadSms(context) || addresses.isEmpty()) return@withContext emptyList()
             val targetKeys = addresses.map { smsAddressKey(it) }.toSet()
             val ids = ArrayList<Long>()
-            runCatching {
+            suspendRunCatching {
                 val proj = arrayOf(Telephony.Sms._ID, Telephony.Sms.ADDRESS)
                 context.contentResolver.query(Telephony.Sms.CONTENT_URI, proj, null, null, null)?.use { c ->
                     val idCol = c.getColumnIndexOrThrow(Telephony.Sms._ID)
                     val addrCol = c.getColumnIndexOrThrow(Telephony.Sms.ADDRESS)
+                    val ctx = currentCoroutineContext()
+                    var scanned = 0
                     while (c.moveToNext()) {
+                        if ((scanned and 255) == 0) ctx.ensureActive()
+                        scanned++
                         val rowAddr = c.getString(addrCol).orEmpty().trim()
                         val rowKey = smsAddressKey(rowAddr)
                         if (rowKey in targetKeys) ids.add(c.getLong(idCol))
@@ -370,13 +350,17 @@ object SmsRepository {
     suspend fun markThreadUnread(context: Context, address: String): Boolean = withContext(Dispatchers.IO) {
         val targetKey = smsAddressKey(address)
         var latestInId: Long? = null
-        runCatching {
+        suspendRunCatching {
             val proj = arrayOf(Telephony.Sms._ID, Telephony.Sms.ADDRESS, Telephony.Sms.TYPE)
             context.contentResolver.query(Telephony.Sms.CONTENT_URI, proj, null, null, "${Telephony.Sms.DATE} DESC")?.use { c ->
                 val idCol = c.getColumnIndexOrThrow(Telephony.Sms._ID)
                 val addrCol = c.getColumnIndexOrThrow(Telephony.Sms.ADDRESS)
                 val typeCol = c.getColumnIndexOrThrow(Telephony.Sms.TYPE)
+                val ctx = currentCoroutineContext()
+                var scanned = 0
                 while (c.moveToNext()) {
+                    if ((scanned and 255) == 0) ctx.ensureActive()
+                    scanned++
                     val rowAddr = c.getString(addrCol).orEmpty().trim()
                     val rowKey = smsAddressKey(rowAddr)
                     if (rowKey == targetKey && c.getInt(typeCol) == Telephony.Sms.MESSAGE_TYPE_INBOX) {

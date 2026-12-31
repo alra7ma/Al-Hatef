@@ -23,9 +23,15 @@ import com.example.util.ArabicPhoneUtils
 import com.example.util.BackupCryptoUtils
 import com.example.util.JsonBackupCodec
 import com.example.util.PinSecurityHelper
+import com.example.data.model.formatLastNameFirst
+import com.example.ui.screens.settings.buildSettingsSearchIndex
+import com.example.ui.screens.settings.filterSettingsSearchEntries
 import com.example.util.SafFolderHelper
+import com.example.util.SettingsJsonCodec
 import com.example.util.TruePhoneT9
+import com.example.util.VcfCsvBackupUtils
 import java.io.File
+import java.util.Locale
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
@@ -338,5 +344,56 @@ class ProductionHardeningTest {
         }
         cancelled.cancel(CancellationException("stop"))
         assertTrue(cancelled.isCancelled)
+    }
+
+    @Test
+    fun settingsJsonCodec_rejectsNaNAndInfinityInTtsFields() {
+        val base = AppSettings(announceSpeechRate = 1.05f, announcePitch = 1.0f)
+        val corrupt = JSONObject().apply {
+            put("announceSpeechRate", "NaN")
+            put("announcePitch", "Infinity")
+        }
+        val decoded = SettingsJsonCodec.decode(corrupt, base)
+        assertTrue(decoded.announceSpeechRate.isFinite())
+        assertTrue(decoded.announcePitch.isFinite())
+        assertEquals(base.announceSpeechRate, decoded.announceSpeechRate, 0.001f)
+        assertEquals(base.announcePitch, decoded.announcePitch, 0.001f)
+    }
+
+    @Test
+    fun vcfCsvBackupUtils_decodesMixedQuotedPrintableArabicAndStripsUtf8Bom() {
+        val bomVcf = "\uFEFFBEGIN:VCARD\r\nVERSION:2.1\r\nFN;CHARSET=UTF-8;ENCODING=QUOTED-PRINTABLE:=D8=A3=D8=AD=D9=85=D8=AF علي\r\nTEL:0501234567\r\nEND:VCARD"
+        val parsedVcf = VcfCsvBackupUtils.parseVcf(bomVcf)
+        assertEquals(1, parsedVcf.size)
+        assertEquals("أحمد علي", parsedVcf.single().displayName)
+        assertEquals("0501234567", parsedVcf.single().phoneNumber)
+
+        val bomCsv = "\uFEFFالاسم,الرقم\nمنى سالم,0559876543\n"
+        val parsedCsv = VcfCsvBackupUtils.parseContactsCsv(bomCsv)
+        assertEquals(1, parsedCsv.size)
+        assertEquals("منى سالم", parsedCsv.single().displayName)
+        assertEquals("0559876543", parsedCsv.single().phoneNumber)
+    }
+
+    @Test
+    fun settingsSearchIndex_normalizesArabicAndTurkishLocaleSafely() {
+        val prev = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.forLanguageTag("tr"))
+            val entries = buildSettingsSearchIndex()
+            val hits = filterSettingsSearchEntries(entries, "  SIM   1  ")
+            assertTrue(hits.isNotEmpty())
+            val arHits = filterSettingsSearchEntries(entries, "  نغمه  شريحه ")
+            assertTrue(arHits.isNotEmpty())
+            assertTrue(filterSettingsSearchEntries(entries, "   ").isEmpty())
+        } finally {
+            Locale.setDefault(prev)
+        }
+    }
+
+    @Test
+    fun formatLastNameFirst_handlesMultiWhitespaceAndSingleWord() {
+        assertEquals("علي أحمد محمد", formatLastNameFirst("  أحمد\t محمد   علي  "))
+        assertEquals("سارة", formatLastNameFirst("  سارة "))
     }
 }

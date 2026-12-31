@@ -132,10 +132,13 @@ internal fun SmsScheduledDialog(
                             return@Button
                         }
                         val created = store.add(cleanNum, body, computeTargetTimeMs(), simSlot)
-                        ScheduledSmsScheduler.schedule(context, created)
+                        val scheduled = ScheduledSmsScheduler.schedule(context, created)
                         items = store.loadAll()
                         body = ""
-                        onShowMessage("تمت جدولة الرسالة بنجاح")
+                        onShowMessage(
+                            if (scheduled) "تمت جدولة الرسالة بنجاح"
+                            else "حُفظت الرسالة لكن تعذر ضبط المنبّه — تحقّق من الأذونات وإعدادات البطارية",
+                        )
                     },
                     modifier = Modifier.fillMaxWidth().testTag("scheduled_sms_add_btn"),
                 ) {
@@ -161,7 +164,7 @@ internal fun SmsScheduledDialog(
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
-                                        Text(item.address, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                                        Text(ArabicPhoneUtils.formatLtr(item.address), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                                         Text(item.body, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         Text(
                                             ArabicPhoneUtils.formatDateTime(item.scheduledAtMs),

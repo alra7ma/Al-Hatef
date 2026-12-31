@@ -7,4 +7,6 @@
     <exclude domain="sharedpref" path="alhatef_prayer_mode.xml" />
     <exclude domain="sharedpref" path="alhatef_scheduled_sms.xml" />
     <exclude domain="sharedpref" path="alhatef_pin_guard.xml" />
+    <exclude domain="sharedpref" path="alhatef_contact_ringtones.xml" />
+    <exclude domain="sharedpref" path="alhatef_sms_thread_sim.xml" />
 </full-backup-content>

@@ -35,9 +35,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -346,8 +346,8 @@ private fun VivoConnectedCallViewport(
         "BOTTOM" -> 0.dp
         else -> 18.dp
     }
-    val realLogs by FloatingPreviewData.callLogs.collectAsState()
-    val realContacts by FloatingPreviewData.contacts.collectAsState()
+    val realLogs by FloatingPreviewData.callLogs.collectAsStateWithLifecycle()
+    val realContacts by FloatingPreviewData.contacts.collectAsStateWithLifecycle()
     val (callerName, callerNumber, _) = remember(realLogs, realContacts) {
         FloatingPreviewData.pickCallerSample(realLogs, realContacts)
     }

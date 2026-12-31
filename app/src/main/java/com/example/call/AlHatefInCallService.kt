@@ -205,13 +205,12 @@ class AlHatefInCallService : InCallService() {
                     isFamilyOrEmergency = isFamilyOrEmergency,
                 )
                 if (!quietActive) {
-                    val simCustomUri = when (incomingSimSlot) {
-                        1 -> settings.sim1RingtoneUri
-                        2 -> settings.sim2RingtoneUri
-                        else -> ""
-                    }
-                    if (simCustomUri.isNotBlank() && CallManager.state.value.isIncoming) {
-                        SimRingtonePlayer.startIncoming(this@AlHatefInCallService, simCustomUri)
+                    val perContactUri = if (rawNumber.isNotBlank()) {
+                        com.example.data.prefs.ContactRingtoneStore.getRingtoneUri(this@AlHatefInCallService, rawNumber)
+                    } else ""
+                    val incomingRingtoneUri = resolveIncomingRingtoneUri(perContactUri, incomingSimSlot, settings)
+                    if (incomingRingtoneUri.isNotBlank() && CallManager.state.value.isIncoming) {
+                        SimRingtonePlayer.startIncoming(this@AlHatefInCallService, incomingRingtoneUri)
                     }
                     if (settings.flashAlertEnabled) {
                         launch { app.telecomHelper.blinkFlash(times = 4) }
@@ -376,7 +375,12 @@ class AlHatefInCallService : InCallService() {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
 
-        val title = st.callerName.ifBlank { st.number.ifBlank { "مكالمة" } }
+        val displayNum = when {
+            st.number.isBlank() -> "مكالمة"
+            st.number == "رقم مخفي" -> st.number
+            else -> ArabicPhoneUtils.formatLtr(st.number)
+        }
+        val title = st.callerName.ifBlank { displayNum }
         val statusText = when {
             st.isIncoming -> "مكالمة واردة"
             st.isHeld -> "المكالمة معلّقة"

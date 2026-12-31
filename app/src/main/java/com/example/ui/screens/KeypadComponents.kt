@@ -449,7 +449,12 @@ internal fun KeypadDualSimCallRow(
     onCallSim: (Int) -> Unit,
 ) {
     val slots = if (settings.simButtonsSwapped) listOf(2, 1) else listOf(1, 2)
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    val rowWidthMod = if (settings.simButtonsAlign == "RIGHT" || settings.simButtonsAlign == "LEFT") {
+        Modifier.fillMaxWidth(0.84f)
+    } else {
+        Modifier.fillMaxWidth()
+    }
+    Row(modifier = rowWidthMod, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         slots.forEach { slot ->
             val c = simColorFor(if (slot == 1) settings.sim1ColorHex else settings.sim2ColorHex, slot)
             val icon = simIconFor(if (slot == 1) settings.sim1IconName else settings.sim2IconName)

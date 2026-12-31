@@ -96,9 +96,9 @@ fun BlocklistScreen(
             val intl = settings.blockInternational && ArabicPhoneUtils.isInternationalNumber(clean, settings.homeCountryCode)
             val blk = enabled.firstOrNull { !it.isWhitelist && ArabicPhoneUtils.evaluateRuleMatch(it.pattern, it.ruleType, clean) }
             when {
-                wl != null -> true to "مسموح (موجود في القائمة البيضاء: ${wl.pattern})"
+                wl != null -> true to "مسموح (موجود في القائمة البيضاء: ${ArabicPhoneUtils.formatLtr(wl.pattern)})"
                 intl -> false to "سيُحظر (مكالمة دولية غير مستثناة)"
-                blk != null -> false to "سيُحظر (${blk.category} — قاعدة: ${blk.pattern})"
+                blk != null -> false to "سيُحظر (${blk.category} — قاعدة: ${ArabicPhoneUtils.formatLtr(blk.pattern)})"
                 else -> true to "مسموح (لا توجد قاعدة حظر مطابقة)"
             }
         }
@@ -193,7 +193,7 @@ fun BlocklistScreen(
                 Card(shape = AppCardShape, border = appCardBorder(alpha = 0.45f), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("إضافة قاعدة حظر أو استثناء", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                        OutlinedTextField(value = pattern, onValueChange = { pattern = it }, label = { Text("الرقم أو البادئة (مثل 010 أو +971)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = pattern, onValueChange = { pattern = it }, label = { Text("الرقم أو البادئة (مثل ${ArabicPhoneUtils.formatLtr("010")} أو ${ArabicPhoneUtils.formatLtr("+971")})") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             items(BlockRuleType.entries, key = { it.name }) { rt ->
                                 FilterChip(selected = ruleType == rt, onClick = { ruleType = rt }, label = { Text(rt.labelAr) })

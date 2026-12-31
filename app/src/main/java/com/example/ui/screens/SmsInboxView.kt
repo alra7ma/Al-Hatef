@@ -116,20 +116,21 @@ internal fun SmsInboxThreadsList(
     }
     val displayedThreads = remember(threads, contactByKey, extras.archivedThreadKeys, pinnedRank, showArchived, searchQuery, bodyMatchedKeys) {
         val q = searchQuery.trim()
-        threads
-            .filter { (smsThreadKey(it.address) in extras.archivedThreadKeys) == showArchived }
-            .filter { t ->
-                if (q.isBlank()) true
-                else {
-                    val key = smsThreadKey(t.address)
-                    val name = contactByKey[key]?.displayName.orEmpty()
-                    ArabicPhoneUtils.matchesQuery(q, name, t.address, t.lastBody) || key in bodyMatchedKeys
-                }
+        val paired = ArrayList<Pair<String, SmsThreadSummary>>(threads.size)
+        for (t in threads) {
+            val key = smsThreadKey(t.address)
+            if ((key in extras.archivedThreadKeys) != showArchived) continue
+            if (q.isNotBlank()) {
+                val name = contactByKey[key]?.displayName.orEmpty()
+                if (!ArabicPhoneUtils.matchesQuery(q, name, t.address, t.lastBody) && key !in bodyMatchedKeys) continue
             }
-            .sortedWith(
-                compareBy<SmsThreadSummary> { pinnedRank[smsThreadKey(it.address)] ?: Int.MAX_VALUE }
-                    .thenByDescending { it.lastDate },
-            )
+            paired.add(key to t)
+        }
+        paired.sortWith(
+            compareBy<Pair<String, SmsThreadSummary>> { pinnedRank[it.first] ?: Int.MAX_VALUE }
+                .thenByDescending { it.second.lastDate },
+        )
+        paired.map { it.second }
     }
 
     fun toggleSelect(key: String) {
@@ -210,7 +211,7 @@ internal fun SmsInboxThreadsList(
                 val isPinned = threadKey in pinnedRank
                 val isUnread = thread.unreadCount > 0 || threadKey in extras.unreadOverrideKeys
                 val matched = contactByKey[threadKey]
-                val title = matched?.displayName ?: thread.address
+                val title = matched?.displayName ?: ArabicPhoneUtils.formatLtr(thread.address)
                 val bgColor = when {
                     isSelected -> MaterialTheme.colorScheme.secondaryContainer
                     isUnread -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
@@ -284,9 +285,13 @@ internal fun SmsInboxThreadsList(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
                                 Text(
-                                    text = if (thread.isOutgoingLast) "أنت: ${thread.lastBody}" else thread.lastBody,
+                                    text = when {
+                                        thread.isLastFailed -> "فشل الإرسال: ${thread.lastBody}"
+                                        thread.isOutgoingLast -> "أنت: ${thread.lastBody}"
+                                        else -> thread.lastBody
+                                    },
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = if (thread.isLastFailed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f),

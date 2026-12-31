@@ -11,10 +11,8 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import com.example.MainActivity
 import com.example.R
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
+import com.example.util.ArabicPhoneUtils
+import com.example.util.goAsyncBounded
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -154,38 +152,22 @@ class ScheduledSmsReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val appCtx = context.applicationContext
         when (intent.action) {
-            Intent.ACTION_BOOT_COMPLETED -> {
-                val pending = goAsync()
-                CoroutineScope(Dispatchers.IO).launch {
-                    try {
-                        withTimeoutOrNull(8_500L) {
-                            ScheduledSmsScheduler.rescheduleAll(appCtx)
-                        }
-                    } finally {
-                        pending.finish()
-                    }
-                }
+            Intent.ACTION_BOOT_COMPLETED -> goAsyncBounded {
+                ScheduledSmsScheduler.rescheduleAll(appCtx)
             }
             ScheduledSmsScheduler.ACTION_SEND_SCHEDULED_SMS -> {
                 val id = intent.getLongExtra(ScheduledSmsScheduler.EXTRA_ID, -1L)
                 if (id <= 0L) return
-                val pending = goAsync()
-                CoroutineScope(Dispatchers.IO).launch {
-                    try {
-                        withTimeoutOrNull(8_500L) {
-                            val store = ScheduledSmsStore(appCtx)
-                            val item = store.findById(id) ?: return@withTimeoutOrNull
-                            val sent = if (SmsRepository.hasSendSms(appCtx)) {
-                                SmsRepository.sendSmsDirect(appCtx, item.address, item.body, item.simSlot)
-                            } else false
-                            if (sent) {
-                                store.remove(id, sync = true)
-                            }
-                            postResultNotification(appCtx, item, sent)
-                        }
-                    } finally {
-                        pending.finish()
+                goAsyncBounded {
+                    val store = ScheduledSmsStore(appCtx)
+                    val item = store.findById(id) ?: return@goAsyncBounded
+                    val sent = if (SmsRepository.hasSendSms(appCtx)) {
+                        SmsRepository.sendSmsDirect(appCtx, item.address, item.body, item.simSlot)
+                    } else false
+                    if (sent) {
+                        store.remove(id, sync = true)
                     }
+                    postResultNotification(appCtx, item, sent)
                 }
             }
         }
@@ -210,7 +192,8 @@ class ScheduledSmsReceiver : BroadcastReceiver() {
             openIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val title = if (sent) "تم تسليم الرسالة المجدولة للشبكة: ${item.address}" else "لم تُرسل الرسالة المجدولة — محفوظة للمحاولة: ${item.address}"
+        val safeAddress = ArabicPhoneUtils.formatLtr(item.address)
+        val title = if (sent) "تم تسليم الرسالة المجدولة للشبكة: $safeAddress" else "لم تُرسل الرسالة المجدولة — محفوظة للمحاولة: $safeAddress"
         val notif = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_phone)
             .setContentTitle(title)

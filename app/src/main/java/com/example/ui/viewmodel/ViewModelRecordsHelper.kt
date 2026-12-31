@@ -23,7 +23,12 @@ import com.example.data.repository.PhoneRepository
 import com.example.util.ArabicPhoneUtils
 import com.example.util.TelecomHelper
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 internal class ViewModelRecordsHelper(
     private val scope: CoroutineScope,
@@ -253,14 +258,18 @@ internal class ViewModelRecordsHelper(
 
     fun markAllMissedDone(currentLogs: List<CallLogEntry>) {
         scope.launch {
-            val seenKeys = HashSet<String>()
-            val now = System.currentTimeMillis()
-            for (log in currentLogs) {
-                if (log.direction != CallDirection.MISSED || log.callbackDone) continue
-                val key = ArabicPhoneUtils.digitsOnly(log.number).takeLast(9)
-                if (key.isNotEmpty() && seenKeys.add(key)) {
-                    val cur = dao.getCallLogFlag(key) ?: CallLogFlagEntity(key)
-                    dao.upsertCallLogFlag(cur.copy(callbackDone = true, updatedAt = now))
+            withContext(Dispatchers.IO) {
+                val seenKeys = HashSet<String>()
+                val now = System.currentTimeMillis()
+                val ctx = currentCoroutineContext()
+                currentLogs.forEachIndexed { idx, log ->
+                    if ((idx and 255) == 0) ctx.ensureActive()
+                    if (log.direction != CallDirection.MISSED || log.callbackDone) return@forEachIndexed
+                    val key = ArabicPhoneUtils.digitsOnly(log.number).takeLast(9)
+                    if (key.isNotEmpty() && seenKeys.add(key)) {
+                        val cur = dao.getCallLogFlag(key) ?: CallLogFlagEntity(key)
+                        dao.upsertCallLogFlag(cur.copy(callbackDone = true, updatedAt = now))
+                    }
                 }
             }
             onMessage("تم تحديد كل المكالمات الفائتة كمقروءة")
@@ -369,16 +378,16 @@ internal class ViewModelRecordsHelper(
 
     fun deleteSpeedDialPage(pageToDelete: Int) {
         scope.launch {
-            val existing = dao.dumpSpeedDial()
-            dao.clearSpeedDial()
-            existing.forEach { entry ->
-                when {
-                    entry.page < pageToDelete -> dao.upsertSpeedDial(entry)
-                    entry.page > pageToDelete -> {
-                        val nextPage = entry.page - 1
-                        dao.upsertSpeedDial(entry.copy(slotKey = "${nextPage}_${entry.slot}", page = nextPage))
+            withContext(Dispatchers.IO + NonCancellable) {
+                val shifted = dao.dumpSpeedDial().mapNotNull { entry ->
+                    when {
+                        entry.page < pageToDelete -> entry
+                        entry.page > pageToDelete -> (entry.page - 1).let { p -> entry.copy(slotKey = "${p}_${entry.slot}", page = p) }
+                        else -> null
                     }
                 }
+                dao.clearSpeedDial()
+                shifted.forEach { dao.upsertSpeedDial(it) }
             }
         }
     }

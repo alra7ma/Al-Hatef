@@ -45,8 +45,9 @@ suspend fun resolveCallerInfo(
     }
 
     if (app != null) {
+        val lookupSuffix = digits.takeLast(minOf(digits.length, 7))
         val localMatch = suspendRunCatching {
-            app.database.dao().dumpLocalContacts().firstOrNull { lc ->
+            app.database.dao().findLocalContactsBySuffix(lookupSuffix).firstOrNull { lc ->
                 ArabicPhoneUtils.numbersMatch(lc.phoneNumber, cleaned) ||
                     (lc.secondaryNumber.isNotBlank() && ArabicPhoneUtils.numbersMatch(lc.secondaryNumber, cleaned))
             }

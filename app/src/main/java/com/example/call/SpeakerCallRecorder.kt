@@ -41,6 +41,10 @@ data class SavedRecordingResult(
 object SpeakerCallRecorder {
     private const val DIR_NAME = "call_recordings"
     private const val MIN_FREE_RECORDING_BYTES = 2L * 1024L * 1024L
+    private val SAFE_LABEL_REGEX = Regex("[^\\p{L}\\p{N}_-]")
+    private val STAMP_FORMAT = object : ThreadLocal<SimpleDateFormat>() {
+        override fun initialValue() = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US)
+    }
     private val playbackHandler = android.os.Handler(android.os.Looper.getMainLooper())
     private var recorder: MediaRecorder? = null
     private var activeFile: File? = null
@@ -111,8 +115,8 @@ object SpeakerCallRecorder {
             _lastError.value = "مساحة التخزين غير كافية لبدء التسجيل"
             return false
         }
-        val safeLabel = label.replace(Regex("[^\\p{L}\\p{N}_-]"), "_").take(24).ifBlank { "call" }
-        val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+        val safeLabel = label.replace(SAFE_LABEL_REGEX, "_").take(24).ifBlank { "call" }
+        val stamp = (STAMP_FORMAT.get() ?: SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US)).format(Date())
 
         var startedRecorder: MediaRecorder? = null
         var startedFile: File? = null

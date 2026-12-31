@@ -188,8 +188,10 @@ internal object SettingsJsonExtras {
         announceDelaySec = o.optInt("announceDelaySec", base.announceDelaySec).coerceIn(0, 5),
         announceRepeatIntervalSec = o.optInt("announceRepeatIntervalSec", base.announceRepeatIntervalSec).coerceIn(2, 6),
         announcePrefix = o.optString("announcePrefix", base.announcePrefix),
-        announceSpeechRate = o.optDouble("announceSpeechRate", base.announceSpeechRate.toDouble()).toFloat().coerceIn(0.7f, 1.4f),
-        announcePitch = o.optDouble("announcePitch", base.announcePitch.toDouble()).toFloat().coerceIn(0.8f, 1.3f),
+        announceSpeechRate = o.optDouble("announceSpeechRate", base.announceSpeechRate.toDouble())
+            .toFloat().takeIf { it.isFinite() }?.coerceIn(0.7f, 1.4f) ?: base.announceSpeechRate,
+        announcePitch = o.optDouble("announcePitch", base.announcePitch.toDouble())
+            .toFloat().takeIf { it.isFinite() }?.coerceIn(0.8f, 1.3f) ?: base.announcePitch,
         announceUnknownCallers = o.optBoolean("announceUnknownCallers", base.announceUnknownCallers),
         announceRespectSilent = o.optBoolean("announceRespectSilent", base.announceRespectSilent),
         announceHeadsetOnly = o.optBoolean("announceHeadsetOnly", base.announceHeadsetOnly),

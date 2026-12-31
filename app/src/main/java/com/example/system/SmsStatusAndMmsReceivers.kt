@@ -16,10 +16,7 @@ import androidx.core.app.NotificationCompat
 import com.example.MainActivity
 import com.example.R
 import com.example.util.ArabicPhoneUtils
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
+import com.example.util.goAsyncBounded
 import java.util.Locale
 
 internal fun smsAddressKey(address: String): String {
@@ -90,32 +87,25 @@ class SmsSentStatusReceiver : BroadcastReceiver() {
         val body = intent.getStringExtra(EXTRA_SMS_BODY).orEmpty()
         val isLastPart = intent.getBooleanExtra(EXTRA_IS_LAST_PART, true)
         val appCtx = context.applicationContext
-        val pending = goAsync()
-        CoroutineScope(Dispatchers.IO).launch {
-            try {
-                withTimeoutOrNull(8_500L) {
-                    val uri = uriString.takeIf { it.isNotBlank() }?.let { runCatching { Uri.parse(it) }.getOrNull() }
-                    if (status == Activity.RESULT_OK) {
-                        if (isLastPart && uri != null) {
-                            runCatching {
-                                val cv = ContentValues().apply { put(Telephony.Sms.TYPE, Telephony.Sms.MESSAGE_TYPE_SENT) }
-                                appCtx.contentResolver.update(uri, cv, null, null)
-                            }
-                            SmsEvents.notifyChanged()
-                        }
-                    } else {
-                        if (uri != null) {
-                            runCatching {
-                                val cv = ContentValues().apply { put(Telephony.Sms.TYPE, Telephony.Sms.MESSAGE_TYPE_FAILED) }
-                                appCtx.contentResolver.update(uri, cv, null, null)
-                            }
-                        }
-                        showFailedNotification(appCtx, address, body, status)
-                        SmsEvents.notifyChanged()
+        goAsyncBounded {
+            val uri = uriString.takeIf { it.isNotBlank() }?.let { runCatching { Uri.parse(it) }.getOrNull() }
+            if (status == Activity.RESULT_OK) {
+                if (isLastPart && uri != null) {
+                    runCatching {
+                        val cv = ContentValues().apply { put(Telephony.Sms.TYPE, Telephony.Sms.MESSAGE_TYPE_SENT) }
+                        appCtx.contentResolver.update(uri, cv, null, null)
+                    }
+                    SmsEvents.notifyChanged()
+                }
+            } else {
+                if (uri != null) {
+                    runCatching {
+                        val cv = ContentValues().apply { put(Telephony.Sms.TYPE, Telephony.Sms.MESSAGE_TYPE_FAILED) }
+                        appCtx.contentResolver.update(uri, cv, null, null)
                     }
                 }
-            } finally {
-                pending.finish()
+                showFailedNotification(appCtx, address, body, status)
+                SmsEvents.notifyChanged()
             }
         }
     }
@@ -150,7 +140,7 @@ class SmsSentStatusReceiver : BroadcastReceiver() {
             openIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val title = if (address.isNotBlank()) "تعذّر إرسال الرسالة إلى $address" else "تعذّر إرسال الرسالة"
+        val title = if (address.isNotBlank()) "تعذّر إرسال الرسالة إلى ${ArabicPhoneUtils.formatLtr(address)}" else "تعذّر إرسال الرسالة"
         val text = if (body.isNotBlank()) "$reason • $body" else reason
         val notif = NotificationCompat.Builder(context, SmsDeliverReceiver.CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_phone)

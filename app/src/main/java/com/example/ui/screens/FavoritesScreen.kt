@@ -124,13 +124,25 @@ fun FavoritesScreen(
     val dueReconnect = remember(contacts, callLogs) {
         val periodicContacts = contacts.filter { it.periodicDays > 0 }
         if (periodicContacts.isEmpty()) return@remember emptyList()
+        val periodicSuffixes = HashSet<String>(periodicContacts.size * 2)
+        for (c in periodicContacts) {
+            val k = ArabicPhoneUtils.digitsOnly(c.primaryNumber).takeLast(9)
+            if (k.length >= 7) periodicSuffixes.add(k)
+        }
         val now = System.currentTimeMillis()
-        val lastCallBySuffix = HashMap<String, Long>(minOf(callLogs.size, 2048))
-        for (log in callLogs) {
-            val k = ArabicPhoneUtils.digitsOnly(log.number).takeLast(9)
-            if (k.length >= 7) {
-                val prev = lastCallBySuffix[k] ?: 0L
-                if (log.timestamp > prev) lastCallBySuffix[k] = log.timestamp
+        val lastCallBySuffix = HashMap<String, Long>(periodicSuffixes.size * 2)
+        if (periodicSuffixes.isNotEmpty()) {
+            var isDesc = true
+            var prevTs = Long.MAX_VALUE
+            for (log in callLogs) {
+                if (log.timestamp > prevTs) isDesc = false
+                prevTs = log.timestamp
+                val k = ArabicPhoneUtils.digitsOnly(log.number).takeLast(9)
+                if (k.length >= 7 && k in periodicSuffixes) {
+                    val prev = lastCallBySuffix[k] ?: 0L
+                    if (log.timestamp > prev) lastCallBySuffix[k] = log.timestamp
+                    if (isDesc && lastCallBySuffix.size == periodicSuffixes.size) break
+                }
             }
         }
         periodicContacts.filter { c ->
@@ -321,7 +333,7 @@ fun FavoritesScreen(
                         ContactAvatar(c.displayName, c.photoUri, size = 38.dp)
                         Column(modifier = Modifier.weight(1f)) {
                             CopyableText(c.displayName, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text("التاريخ: ${c.birthday}", style = MaterialTheme.typography.bodySmall)
+                            Text("التاريخ: ${ArabicPhoneUtils.formatLtr(c.birthday)}", style = MaterialTheme.typography.bodySmall)
                         }
                         IconButton(onClick = { onCall(c.primaryNumber, c.preferredSim) }) {
                             Icon(Icons.Default.Call, contentDescription = "تهنئة", tint = MaterialTheme.colorScheme.primary)

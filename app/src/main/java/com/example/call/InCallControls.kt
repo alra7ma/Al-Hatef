@@ -43,6 +43,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -151,6 +152,7 @@ fun InCallActiveControls(
     onTogglePanel: (String) -> Unit,
     onToggleTorch: () -> Unit,
     onOpenContacts: () -> Unit = {},
+    onAddCall: () -> Unit = onOpenContacts,
     onToggleMutePreview: () -> Unit = {},
     onToggleSpeakerPreview: () -> Unit = {},
     onToggleHoldPreview: () -> Unit = {},
@@ -195,7 +197,7 @@ fun InCallActiveControls(
                         InCallActionKey.SPEAKER -> InCallActionButton(Icons.AutoMirrored.Filled.VolumeUp, "مكبر", state.isSpeaker, btnSz) {
                             if (isPreview) onToggleSpeakerPreview() else CallManager.toggleSpeaker()
                         }
-                        InCallActionKey.ADD -> InCallActionButton(Icons.Default.AddIcCall, "إضافة", false, btnSz) { onOpenContacts() }
+                        InCallActionKey.ADD -> InCallActionButton(Icons.Default.AddIcCall, "إضافة", false, btnSz) { onAddCall() }
                         InCallActionKey.HOLD -> InCallActionButton(if (state.isHeld) Icons.Default.PlayArrow else Icons.Default.Pause, if (state.isHeld) "استئناف" else "تعليق", state.isHeld, btnSz) {
                             if (isPreview) onToggleHoldPreview() else CallManager.toggleHold()
                         }
@@ -222,6 +224,14 @@ fun InCallActiveControls(
                 }
             }
         }
+        val chipColors = FilterChipDefaults.filterChipColors(
+            containerColor = Color.White.copy(alpha = 0.14f),
+            labelColor = Color.White,
+            iconColor = Color.White,
+            selectedContainerColor = Color.White.copy(alpha = 0.30f),
+            selectedLabelColor = Color.White,
+            selectedLeadingIconColor = Color.White,
+        )
         Row(
             modifier = Modifier.horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -229,7 +239,8 @@ fun InCallActiveControls(
             FilterChip(
                 selected = isRecording,
                 onClick = onToggleRecord,
-                label = { Text(if (isRecording) "إيقاف التسجيل" else "تسجيل", color = Color.White) },
+                colors = chipColors,
+                label = { Text(if (isRecording) "إيقاف التسجيل" else "تسجيل") },
                 leadingIcon = {
                     Icon(
                         if (isRecording) Icons.Default.MicOff else Icons.Default.Mic,
@@ -243,7 +254,8 @@ fun InCallActiveControls(
                 FilterChip(
                     selected = showCalc,
                     onClick = { onTogglePanel("calc") },
-                    label = { Text("حاسبة", color = Color.White) },
+                    colors = chipColors,
+                    label = { Text("حاسبة") },
                     leadingIcon = { Icon(Icons.Default.Calculate, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp)) },
                 )
             }
@@ -251,7 +263,8 @@ fun InCallActiveControls(
                 FilterChip(
                     selected = showScript,
                     onClick = { onTogglePanel("script") },
-                    label = { Text("نص المكالمة", color = Color.White) },
+                    colors = chipColors,
+                    label = { Text("نص المكالمة") },
                     leadingIcon = { Icon(Icons.Default.Description, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp)) },
                 )
             }

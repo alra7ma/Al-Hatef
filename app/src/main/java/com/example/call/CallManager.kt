@@ -196,26 +196,32 @@ object CallManager {
     fun setSpeaker(enabled: Boolean) {
         if (!_state.value.hasCall || _state.value.isBluetooth || _state.value.isSpeaker == enabled) return
         val svc = service ?: return
+        val target = if (enabled) CallAudioState.ROUTE_SPEAKER else CallAudioState.ROUTE_EARPIECE
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             val desiredType = if (enabled) CallEndpoint.TYPE_SPEAKER else CallEndpoint.TYPE_EARPIECE
             val typed = availableEndpoints.filterIsInstance<CallEndpoint>()
             val endpoint = typed.firstOrNull { it.endpointType == desiredType }
                 ?: if (!enabled) typed.firstOrNull { it.endpointType == CallEndpoint.TYPE_WIRED_HEADSET } else null
             if (endpoint != null) {
-                runCatching {
+                val dispatched = runCatching {
                     svc.requestCallEndpointChange(
                         endpoint,
                         ContextCompat.getMainExecutor(svc),
                         object : OutcomeReceiver<Void, CallEndpointException> {
                             override fun onResult(result: Void?) = Unit
-                            override fun onError(error: CallEndpointException) = Unit
+                            override fun onError(error: CallEndpointException) {
+                                if (_state.value.hasCall && !_state.value.isBluetooth) {
+                                    @Suppress("DEPRECATION")
+                                    runCatching { svc.setAudioRoute(target) }
+                                }
+                            }
                         },
                     )
-                }
-                return
+                    true
+                }.getOrDefault(false)
+                if (dispatched) return
             }
         }
-        val target = if (enabled) CallAudioState.ROUTE_SPEAKER else CallAudioState.ROUTE_EARPIECE
         @Suppress("DEPRECATION")
         runCatching { svc.setAudioRoute(target) }
     }

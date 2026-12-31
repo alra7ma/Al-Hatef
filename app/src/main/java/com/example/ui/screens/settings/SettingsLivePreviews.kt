@@ -23,9 +23,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -167,7 +167,7 @@ fun LiveContactsPreview(
     val avatarSize = ((settings.avatarSizeDp * 0.52f).coerceIn(18f, 34f) * s).dp
     val basePad = if (settings.compactDensity) settings.listRowPaddingDp * 0.65f else settings.listRowPaddingDp.toFloat()
     val rowPadV = (basePad * 0.42f).coerceIn(3f, 11f) * s
-    val realContacts by FloatingPreviewData.contacts.collectAsState()
+    val realContacts by FloatingPreviewData.contacts.collectAsStateWithLifecycle()
     val samples = remember(realContacts) {
         val tints = AvatarColors.take(4)
         if (realContacts.isNotEmpty()) {

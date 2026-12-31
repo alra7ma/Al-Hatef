@@ -31,12 +31,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -119,7 +120,7 @@ private fun VivoRecentsViewportContent(
     interactive: Boolean,
 ) {
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val realLogs by FloatingPreviewData.callLogs.collectAsState()
+    val realLogs by FloatingPreviewData.callLogs.collectAsStateWithLifecycle()
     val previewSource = remember(realLogs) {
         if (realLogs.isEmpty()) SAMPLE_RECENTS
         else {
@@ -298,8 +299,8 @@ private fun VivoRecentsViewportContent(
                     }
                 }
 
-                // Docked expandable mini keypad replica when enabled
-                if (settings.recentsKeepKeypadOpen) {
+                // Docked expandable mini keypad replica when enabled or toggled via interactive FAB
+                if (settings.recentsKeepKeypadOpen || (interactive && miniPadExpanded)) {
                     Surface(
                         shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
                         color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -317,10 +318,10 @@ private fun VivoRecentsViewportContent(
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.clickable(enabled = interactive) { miniPadExpanded = !miniPadExpanded }.padding(4.dp),
+                                    modifier = Modifier.minimumInteractiveComponentSize().clickable(enabled = interactive) { miniPadExpanded = !miniPadExpanded }.padding(4.dp),
                                 )
                                 if (miniPadInput.isNotBlank()) {
-                                    Text(miniPadInput, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                    Text(ArabicPhoneUtils.formatLtr(miniPadInput), fontSize = 13.sp, fontWeight = FontWeight.Bold)
                                 }
                                 Icon(Icons.Default.Call, contentDescription = null, tint = CallIncomingGreen, modifier = Modifier.size(18.dp))
                             }
@@ -332,7 +333,7 @@ private fun VivoRecentsViewportContent(
                                                 onClick = { if (interactive && miniPadInput.length < 12) miniPadInput += d },
                                                 shape = RoundedCornerShape(10.dp),
                                                 color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                                                modifier = Modifier.weight(1f).height(34.dp),
+                                                modifier = Modifier.weight(1f).height(if (interactive) 48.dp else 34.dp),
                                             ) {
                                                 Box(contentAlignment = Alignment.Center) {
                                                     Text(d.toString(), fontSize = 14.sp, fontWeight = FontWeight.Bold)
@@ -350,11 +351,11 @@ private fun VivoRecentsViewportContent(
             // Floating Dialpad FAB replica
             if (settings.recentsShowKeypadFab && !settings.recentsKeepKeypadOpen) {
                 FloatingActionButton(
-                    onClick = {},
+                    onClick = { if (interactive) miniPadExpanded = !miniPadExpanded },
                     shape = CircleShape,
                     modifier = Modifier.align(Alignment.BottomEnd).padding(14.dp).size(48.dp),
                 ) {
-                    Icon(Icons.Default.Dialpad, contentDescription = null, modifier = Modifier.size(22.dp))
+                    Icon(Icons.Default.Dialpad, contentDescription = "إظهار لوحة الأرقام", modifier = Modifier.size(22.dp))
                 }
             }
         }

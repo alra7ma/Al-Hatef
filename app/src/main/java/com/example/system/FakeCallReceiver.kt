@@ -12,6 +12,7 @@ import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import com.example.R
 import com.example.call.InCallActivity
+import com.example.util.ArabicPhoneUtils
 
 class FakeCallReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -48,7 +49,7 @@ class FakeCallReceiver : BroadcastReceiver() {
             val notif = NotificationCompat.Builder(context, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_stat_phone)
                 .setContentTitle(name)
-                .setContentText(if (phone.isNotBlank()) "مكالمة واردة • $phone" else "مكالمة واردة")
+                .setContentText(if (phone.isNotBlank()) "مكالمة واردة • ${ArabicPhoneUtils.formatLtr(phone)}" else "مكالمة واردة")
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setCategory(NotificationCompat.CATEGORY_CALL)
                 .setFullScreenIntent(pi, true)
@@ -91,7 +92,7 @@ class FakeCallReceiver : BroadcastReceiver() {
                     am.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerAt, pi)
                 }
             }.onFailure {
-                am.set(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerAt, pi)
+                runCatching { am.set(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerAt, pi) }
             }
         }
 

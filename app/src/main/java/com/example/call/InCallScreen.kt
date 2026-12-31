@@ -45,8 +45,11 @@ import com.example.MainActivity
 import com.example.data.local.CallNoteEntity
 import com.example.data.local.ReminderEntity
 import com.example.data.model.AppSettings
+import com.example.data.model.AppTab
+import com.example.system.AlHatefWidgetProvider
 import com.example.system.CallReminderScheduler
 import com.example.util.ArabicPhoneUtils
+import com.example.util.suspendRunCatching
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
@@ -163,16 +166,19 @@ fun InCallScreen(
             onAddReminder = {
                 if (endedNum.isNotBlank() && canDialEnded) {
                     scope.launch {
-                        withContext(NonCancellable) {
-                            val entity = ReminderEntity(
-                                contactName = endedNum,
-                                phoneNumber = endedNum,
-                                title = "معاودة الاتصال",
-                                dueAt = System.currentTimeMillis() + 3_600_000L,
-                            )
-                            val newId = app.database.dao().upsertReminder(entity)
-                            CallReminderScheduler.schedule(app, entity.copy(id = newId))
+                        val saved = withContext(NonCancellable) {
+                            suspendRunCatching {
+                                val entity = ReminderEntity(
+                                    contactName = endedNum,
+                                    phoneNumber = endedNum,
+                                    title = "معاودة الاتصال",
+                                    dueAt = System.currentTimeMillis() + 3_600_000L,
+                                )
+                                val newId = app.database.dao().upsertReminder(entity)
+                                CallReminderScheduler.schedule(app, entity.copy(id = newId))
+                            }.isSuccess
                         }
+                        if (!saved) Toast.makeText(context, "تعذر حفظ التذكير", Toast.LENGTH_SHORT).show()
                         onClose()
                     }
                 } else onClose()
@@ -182,9 +188,12 @@ fun InCallScreen(
                 val noteText = quickNote.trim()
                 if (noteText.isNotBlank() && norm.isNotBlank()) {
                     scope.launch {
-                        withContext(NonCancellable) {
-                            app.database.dao().insertCallNote(CallNoteEntity(normalizedNumber = norm, note = noteText))
+                        val saved = withContext(NonCancellable) {
+                            suspendRunCatching {
+                                app.database.dao().insertCallNote(CallNoteEntity(normalizedNumber = norm, note = noteText))
+                            }.isSuccess
                         }
+                        if (!saved) Toast.makeText(context, "تعذر حفظ الملاحظة", Toast.LENGTH_SHORT).show()
                         onClose()
                     }
                 } else onClose()
@@ -298,9 +307,12 @@ fun InCallScreen(
                         if (noteText.isNotBlank() && norm.isNotBlank() && !isFakeCall) {
                             quickNote = ""
                             scope.launch {
-                                withContext(NonCancellable) {
-                                    app.database.dao().insertCallNote(CallNoteEntity(normalizedNumber = norm, note = noteText))
+                                val saved = withContext(NonCancellable) {
+                                    suspendRunCatching {
+                                        app.database.dao().insertCallNote(CallNoteEntity(normalizedNumber = norm, note = noteText))
+                                    }.isSuccess
                                 }
+                                if (!saved) Toast.makeText(context, "تعذر حفظ الملاحظة", Toast.LENGTH_SHORT).show()
                             }
                         }
                         showNote = false
@@ -345,14 +357,16 @@ fun InCallScreen(
                         if (!isFakeCall && targetNum.isNotBlank() && ArabicPhoneUtils.digitsOnly(targetNum).isNotEmpty()) {
                             scope.launch {
                                 withContext(NonCancellable) {
-                                    val entity = ReminderEntity(
-                                        contactName = displayTitle,
-                                        phoneNumber = targetNum,
-                                        title = "تذكير بمعاودة الاتصال",
-                                        dueAt = System.currentTimeMillis() + 30 * 60_000L,
-                                    )
-                                    val newId = app.database.dao().upsertReminder(entity)
-                                    CallReminderScheduler.schedule(app, entity.copy(id = newId))
+                                    suspendRunCatching {
+                                        val entity = ReminderEntity(
+                                            contactName = displayTitle,
+                                            phoneNumber = targetNum,
+                                            title = "تذكير بمعاودة الاتصال",
+                                            dueAt = System.currentTimeMillis() + 30 * 60_000L,
+                                        )
+                                        val newId = app.database.dao().upsertReminder(entity)
+                                        CallReminderScheduler.schedule(app, entity.copy(id = newId))
+                                    }
                                 }
                                 CallManager.rejectOrHangup()
                             }
@@ -421,8 +435,21 @@ fun InCallScreen(
                         if (app.telecomHelper.setTorch(target)) torchOn = target
                     },
                     onOpenContacts = {
-                        runCatching {
-                            context.startActivity(Intent(context, MainActivity::class.java).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) })
+                        if (isPreview || isFakeCall) Toast.makeText(context, "معاينة: فتح جهات الاتصال", Toast.LENGTH_SHORT).show()
+                        else runCatching {
+                            context.startActivity(Intent(context, MainActivity::class.java).apply {
+                                putExtra(AlHatefWidgetProvider.EXTRA_START_TARGET, AppTab.CONTACTS.name)
+                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                            })
+                        }
+                    },
+                    onAddCall = {
+                        if (isPreview || isFakeCall) Toast.makeText(context, "معاينة: إضافة مكالمة عبر لوحة الأرقام", Toast.LENGTH_SHORT).show()
+                        else runCatching {
+                            context.startActivity(Intent(context, MainActivity::class.java).apply {
+                                putExtra(AlHatefWidgetProvider.EXTRA_START_TARGET, AppTab.KEYPAD.name)
+                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                            })
                         }
                     },
                     onEnd = {

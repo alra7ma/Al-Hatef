@@ -230,8 +230,24 @@ object InCallBubbleOverlay {
         val dm = context.resources.displayMetrics
         val viewW = view.width.takeIf { it > 0 } ?: (72f * dm.density).roundToInt()
         val viewH = view.height.takeIf { it > 0 } ?: (72f * dm.density).roundToInt()
-        lp.x = (lp.x + dx.roundToInt()).coerceIn(0, (dm.widthPixels - viewW).coerceAtLeast(0))
-        lp.y = (lp.y + dy.roundToInt()).coerceIn(0, (dm.heightPixels - viewH).coerceAtLeast(0))
+        var minX = 0
+        var minY = 0
+        var maxX = (dm.widthPixels - viewW).coerceAtLeast(0)
+        var maxY = (dm.heightPixels - viewH).coerceAtLeast(0)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            runCatching {
+                val metrics = wm.currentWindowMetrics
+                val insets = metrics.windowInsets.getInsetsIgnoringVisibility(
+                    android.view.WindowInsets.Type.systemBars() or android.view.WindowInsets.Type.displayCutout(),
+                )
+                minX = insets.left
+                minY = insets.top
+                maxX = (metrics.bounds.width() - insets.right - viewW).coerceAtLeast(minX)
+                maxY = (metrics.bounds.height() - insets.bottom - viewH).coerceAtLeast(minY)
+            }
+        }
+        lp.x = (lp.x + dx.roundToInt()).coerceIn(minX, maxX)
+        lp.y = (lp.y + dy.roundToInt()).coerceIn(minY, maxY)
         runCatching { wm.updateViewLayout(view, lp) }
     }
 }
@@ -259,7 +275,11 @@ private fun FloatingCallBubbleContent(
         }
     }
 
-    val title = state.callerName.ifBlank { state.number.ifBlank { "مكالمة" } }
+    val title = when {
+        state.callerName.isNotBlank() -> state.callerName
+        state.number.isNotBlank() -> ArabicPhoneUtils.formatLtr(state.number)
+        else -> "مكالمة"
+    }
     Column(
         modifier = Modifier.pointerInput(Unit) {
             detectDragGestures { change, dragAmount ->

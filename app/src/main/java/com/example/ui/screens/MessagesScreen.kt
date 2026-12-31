@@ -27,6 +27,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -78,6 +79,7 @@ fun MessagesScreen(
     onCall: (String, Int) -> Unit = { _, _ -> },
     onUpdateSmsSim: (Int) -> Unit,
     onSendSms: (number: String, body: String, simSlot: Int) -> Unit,
+    onRetryFailedSms: (failedId: Long, number: String, body: String, simSlot: Int) -> Unit = { _, n, b, s -> onSendSms(n, b, s) },
     onSendGroupSms: (numbers: List<String>, body: String, simSlot: Int) -> Unit,
     onOpenWhatsApp: (number: String, body: String, business: Boolean) -> Unit,
     onOpenTelegram: (number: String) -> Unit,
@@ -127,6 +129,7 @@ fun MessagesScreen(
             onBack = { onOpenThread(null) },
             onCall = { onCall(it, settings.defaultSim) },
             onSend = onSendSms,
+            onRetryFailed = onRetryFailedSms,
             onToggleStarMessage = onToggleStarMessage,
             onSetStarredForMessages = onSetStarredForMessages,
             onDeleteMessages = onDeleteMessages,
@@ -216,7 +219,7 @@ fun MessagesScreen(
                     else -> MaterialTheme.colorScheme.surfaceContainerHigh
                 },
                 onClick = { onUpdateSmsSim((settings.defaultSmsSim + 1) % 3) },
-                modifier = Modifier.testTag("messages_sim_switcher"),
+                modifier = Modifier.minimumInteractiveComponentSize().testTag("messages_sim_switcher"),
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),

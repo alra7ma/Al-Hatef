@@ -54,6 +54,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -393,25 +394,32 @@ fun KeypadScreen(
         Spacer(Modifier.height(12.dp))
 
         val latestCallNum = lastCallLogNumber.ifBlank { settings.lastCallNumber }
-        if (settings.keypadDualSimCallButtons) {
-            KeypadDualSimCallRow(
-                hasInput = input.isNotBlank(), lastCallNumber = latestCallNum,
-                heightDp = settings.callButtonHeightDp, settings = settings,
-                onCallSim = { simSlot ->
-                    val target = input.ifBlank { latestCallNum }
-                    if (target.isNotBlank()) { if (input.isBlank()) onReplaceInput(target) else onCall(target, simSlot) }
-                },
-            )
-        } else {
-            KeypadCallActionButton(
-                hasInput = input.isNotBlank(), lastCallNumber = latestCallNum,
-                heightDp = settings.callButtonHeightDp, widthPercent = settings.callButtonWidthPercent,
-                activeSim = activeSim, settings = settings,
-                onClick = {
-                    val target = input.ifBlank { latestCallNum }
-                    if (target.isNotBlank()) { if (input.isBlank()) onReplaceInput(target) else onCall(target, activeSim) }
-                },
-            )
+        val callBtnAlign = when (settings.simButtonsAlign) {
+            "RIGHT" -> AbsoluteAlignment.CenterRight
+            "LEFT" -> AbsoluteAlignment.CenterLeft
+            else -> Alignment.Center
+        }
+        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = callBtnAlign) {
+            if (settings.keypadDualSimCallButtons) {
+                KeypadDualSimCallRow(
+                    hasInput = input.isNotBlank(), lastCallNumber = latestCallNum,
+                    heightDp = settings.callButtonHeightDp, settings = settings,
+                    onCallSim = { simSlot ->
+                        val target = input.ifBlank { latestCallNum }
+                        if (target.isNotBlank()) { if (input.isBlank()) onReplaceInput(target) else onCall(target, simSlot) }
+                    },
+                )
+            } else {
+                KeypadCallActionButton(
+                    hasInput = input.isNotBlank(), lastCallNumber = latestCallNum,
+                    heightDp = settings.callButtonHeightDp, widthPercent = settings.callButtonWidthPercent,
+                    activeSim = activeSim, settings = settings,
+                    onClick = {
+                        val target = input.ifBlank { latestCallNum }
+                        if (target.isNotBlank()) { if (input.isBlank()) onReplaceInput(target) else onCall(target, activeSim) }
+                    },
+                )
+            }
         }
     }
 

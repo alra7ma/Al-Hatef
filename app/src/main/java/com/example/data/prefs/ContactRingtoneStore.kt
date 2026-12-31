@@ -8,9 +8,13 @@ import android.net.Uri
 import android.provider.ContactsContract
 import androidx.core.content.ContextCompat
 import com.example.util.ArabicPhoneUtils
+import java.util.concurrent.Executors
 
 object ContactRingtoneStore {
     private const val PREFS_NAME = "alhatef_contact_ringtones"
+    private val syncExecutor = Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "contact-ringtone-sync").apply { isDaemon = true }
+    }
 
     private fun keyFor(phoneNumber: String): String {
         val digits = ArabicPhoneUtils.digitsOnly(phoneNumber)
@@ -32,7 +36,7 @@ object ContactRingtoneStore {
         } else {
             prefs.edit().putString(keyFor(phoneNumber), uri).apply()
         }
-        Thread({ syncToSystemContact(appCtx, phoneNumber, uri) }, "contact-ringtone-sync").start()
+        syncExecutor.execute { syncToSystemContact(appCtx, phoneNumber, uri) }
     }
 
     private fun syncToSystemContact(context: Context, phoneNumber: String, uri: String) {

@@ -112,6 +112,33 @@ class ViewModelSmsAndRolesHelper(
         }
     }
 
+    fun retryFailedSms(failedId: Long, address: String, body: String, simSlot: Int) {
+        if (address.isBlank() || body.isBlank()) return
+        if (!ArabicPhoneUtils.isSmsReplyableAddress(address)) {
+            onMessage("لا يمكن إعادة الإرسال لهذا المرسل")
+            return
+        }
+        if (SmsRepository.hasSendSms(app) && telecom.isDefaultSmsApp()) {
+            scope.launch {
+                val ok = withContext(Dispatchers.IO) {
+                    val sent = SmsRepository.sendSmsDirect(app, address, body, simSlot)
+                    if (sent && failedId > 0L) SmsRepository.deleteMessages(app, listOf(failedId))
+                    sent
+                }
+                if (ok) {
+                    onMessage("جارٍ إعادة إرسال الرسالة")
+                    val openAddr = _activeThreadAddress.value
+                    if (!openAddr.isNullOrBlank()) openThread(openAddr) else refreshSms()
+                } else {
+                    onMessage("تعذر إعادة الإرسال — جارٍ الفتح عبر تطبيق الرسائل")
+                    telecom.openSms(address, body, simSlot)
+                }
+            }
+        } else {
+            telecom.openSms(address, body, simSlot)
+        }
+    }
+
     fun toggleStarMessage(messageId: Long) {
         val starred = extrasStore.toggleStar(messageId)
         onMessage(if (starred) "تم تمييز الرسالة بنجمة" else "تمت إزالة النجمة")

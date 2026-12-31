@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.example.data.model.ToolsDestination
 import com.example.util.ArabicPhoneUtils
+import java.util.Locale
 
 internal data class SettingsSearchEntry(
     val title: String,
@@ -121,23 +122,27 @@ internal fun buildSettingsSearchIndex(): List<SettingsSearchEntry> = listOf(
     SettingsSearchEntry("إعادة ضبط الإعدادات", "النظام", "إرجاع جميع الإعدادات إلى الوضع الافتراضي دون حذف الأسماء", "إعادة ضبط افتراضي reset", SettingsRoute.SYSTEM, Icons.Default.Restore, SettingsBadgeColors.Red),
 )
 
+private val SETTINGS_SEARCH_WS_REGEX = Regex("\\s+")
+
 internal fun filterSettingsSearchEntries(
     entries: List<SettingsSearchEntry>,
     rawQuery: String,
 ): List<SettingsSearchEntry> {
-    val normQ = ArabicPhoneUtils.normalizeArabicText(rawQuery.trim().lowercase())
+    val normQ = ArabicPhoneUtils.normalizeArabicText(rawQuery.trim().lowercase(Locale.ROOT))
     if (normQ.isBlank()) return emptyList()
-    val tokens = normQ.split(Regex("\\s+")).filter { it.isNotBlank() }
-    return entries.filter { e ->
-        val haystack = ArabicPhoneUtils.normalizeArabicText("${e.title} ${e.category} ${e.subtitle} ${e.keywords}".lowercase())
-        tokens.all { haystack.contains(it) }
-    }.sortedByDescending { e ->
-        val titleNorm = ArabicPhoneUtils.normalizeArabicText(e.title.lowercase())
-        when {
+    val tokens = normQ.split(SETTINGS_SEARCH_WS_REGEX).filter { it.isNotBlank() }
+    val scored = ArrayList<Pair<SettingsSearchEntry, Int>>()
+    for (e in entries) {
+        val haystack = ArabicPhoneUtils.normalizeArabicText("${e.title} ${e.category} ${e.subtitle} ${e.keywords}".lowercase(Locale.ROOT))
+        if (!tokens.all { haystack.contains(it) }) continue
+        val titleNorm = ArabicPhoneUtils.normalizeArabicText(e.title.lowercase(Locale.ROOT))
+        val score = when {
             titleNorm == normQ -> 4
             titleNorm.startsWith(normQ) -> 3
             titleNorm.contains(normQ) -> 2
             else -> 1
         }
+        scored.add(e to score)
     }
+    return scored.sortedByDescending { it.second }.map { it.first }
 }

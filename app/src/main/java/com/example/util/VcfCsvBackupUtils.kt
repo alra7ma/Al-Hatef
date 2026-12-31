@@ -11,6 +11,10 @@ import java.util.Locale
 
 object VcfCsvBackupUtils {
 
+    private val CSV_DATE_FORMAT = object : ThreadLocal<SimpleDateFormat>() {
+        override fun initialValue() = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US)
+    }
+
     private fun sanitizeLine(value: String): String =
         value.replace("\r", " ").replace("\n", " ").trim()
 
@@ -68,7 +72,12 @@ object VcfCsvBackupUtils {
                     continue
                 }
             }
-            bytes.write(cleaned[i].code)
+            val ch = cleaned[i]
+            if (ch.code <= 0x7F) {
+                bytes.write(ch.code)
+            } else {
+                bytes.write(ch.toString().toByteArray(Charsets.UTF_8))
+            }
             i++
         }
         return bytes.toString("UTF-8")
@@ -128,7 +137,8 @@ object VcfCsvBackupUtils {
 
     fun parseVcf(content: String): List<LocalContactEntity> {
         val result = mutableListOf<LocalContactEntity>()
-        val cards = content.split("BEGIN:VCARD", ignoreCase = true)
+        val normalized = content.removePrefix("\uFEFF")
+        val cards = normalized.split("BEGIN:VCARD", ignoreCase = true)
         for (card in cards) {
             if (!card.contains("END:VCARD", ignoreCase = true)) continue
             var name = ""
@@ -177,7 +187,7 @@ object VcfCsvBackupUtils {
     }
 
     fun buildCallLogCsv(logs: List<CallLogEntry>): String {
-        val sdf = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US)
+        val sdf = CSV_DATE_FORMAT.get() ?: SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US)
         return buildString {
             appendLine("الاسم,الرقم,النوع,التاريخ,المدة_ثانية,الشريحة,ملاحظة")
             logs.forEach { log ->
@@ -198,7 +208,7 @@ object VcfCsvBackupUtils {
 
     fun parseContactsCsv(content: String): List<LocalContactEntity> {
         val result = mutableListOf<LocalContactEntity>()
-        val lines = content.lineSequence().map { it.trim() }.filter { it.isNotBlank() }.toList()
+        val lines = content.removePrefix("\uFEFF").lineSequence().map { it.trim() }.filter { it.isNotBlank() }.toList()
         val dataLines = if (lines.isNotEmpty()) {
             val firstPhone = ArabicPhoneUtils.cleanDialInput(
                 parseCsvRow(lines.first()).getOrNull(1).orEmpty()

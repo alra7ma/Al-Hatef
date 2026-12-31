@@ -24,6 +24,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.StarOutline
@@ -33,8 +34,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -75,6 +78,7 @@ internal fun SmsConversationThreadScreen(
     onBack: () -> Unit,
     onCall: (String) -> Unit,
     onSend: (address: String, body: String, simSlot: Int) -> Unit,
+    onRetryFailed: (failedId: Long, address: String, body: String, simSlot: Int) -> Unit = { _, a, b, s -> onSend(a, b, s) },
     onToggleStarMessage: (Long) -> Unit,
     onSetStarredForMessages: (Collection<Long>, Boolean) -> Unit,
     onDeleteMessages: (Collection<Long>) -> Unit,
@@ -129,11 +133,17 @@ internal fun SmsConversationThreadScreen(
         if (id in selectedIds) selectedIds.remove(id) else selectedIds.add(id)
     }
 
-    val selectedBodies = remember(selectedIds.toList(), orderedMessages) {
-        val idSet = selectedIds.toSet()
-        orderedMessages.filter { it.id in idSet }.joinToString("\n\n") { it.body }
+    val selectedBodies by remember(orderedMessages) {
+        derivedStateOf {
+            if (selectedIds.isEmpty()) "" else {
+                val idSet = selectedIds.toSet()
+                orderedMessages.filter { it.id in idSet }.joinToString("\n\n") { it.body }
+            }
+        }
     }
-    val allSelectedStarred = selectedIds.isNotEmpty() && selectedIds.all { it in starredIds }
+    val allSelectedStarred by remember(starredIds) {
+        derivedStateOf { selectedIds.isNotEmpty() && selectedIds.all { it in starredIds } }
+    }
 
     if (showStarredDeleteDialog) {
         val plan = planStarredDeletion(selectedIds, starredIds)
@@ -173,7 +183,7 @@ internal fun SmsConversationThreadScreen(
                 }
                 ContactAvatar(contactName ?: address, photoUri, size = 38.dp)
                 Column(modifier = Modifier.weight(1f)) {
-                    CopyableText(contactName ?: address, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1)
+                    CopyableText(contactName ?: ArabicPhoneUtils.formatLtr(address), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1)
                     if (contactName != null) {
                         LtrPhoneText(address, style = MaterialTheme.typography.labelSmall)
                     }
@@ -296,6 +306,23 @@ internal fun SmsConversationThreadScreen(
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
+                                if (msg.isPending) {
+                                    Text("• جارٍ الإرسال", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                                }
+                            }
+                            if (msg.isFailed && canReply) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .clickable { onRetryFailed(msg.id, msg.address, msg.body, threadSim) }
+                                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                                ) {
+                                    Icon(Icons.Default.ErrorOutline, contentDescription = "فشل الإرسال", tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(14.dp))
+                                    Text("فشل الإرسال • إعادة المحاولة", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error)
+                                }
                             }
                         }
                     }

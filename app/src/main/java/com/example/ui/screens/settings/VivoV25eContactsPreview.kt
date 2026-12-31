@@ -37,11 +37,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -81,7 +81,7 @@ internal fun VivoV25eContactsPreview(
     val corner = settings.cardCornerRadiusDp.coerceIn(8, 28).dp
     val avatarSize = settings.avatarSizeDp.coerceIn(32, 60).dp
     val rowPadV = (if (settings.compactDensity) settings.listRowPaddingDp - 3 else settings.listRowPaddingDp).coerceIn(5, 18).dp
-    val realContacts by FloatingPreviewData.contacts.collectAsState()
+    val realContacts by FloatingPreviewData.contacts.collectAsStateWithLifecycle()
     val tags = remember(settings.customTagsCsv) { settings.customTags() }
     var activeTag by remember { mutableStateOf<String?>(null) }
     var feedback by remember { mutableStateOf<String?>(null) }
@@ -258,7 +258,7 @@ internal fun VivoV25eContactsPreview(
                                             Text("بطاقتي", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
                                             val nameLine = settings.myCardName.ifBlank { "أضف معلوماتك الشخصية" }
                                             val sub = if (settings.myCardPhone.isNotBlank() && settings.myCardName.isNotBlank()) {
-                                                "$nameLine • ${settings.myCardPhone}"
+                                                "$nameLine • ${com.example.util.ArabicPhoneUtils.formatLtr(settings.myCardPhone)}"
                                             } else nameLine
                                             Text(
                                                 text = sub,

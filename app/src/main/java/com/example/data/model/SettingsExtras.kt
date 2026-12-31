@@ -67,9 +67,11 @@ fun parseInCallButtonOrder(csv: String): List<InCallActionKey> {
     return parsed
 }
 
+private val WHITESPACE_REGEX = Regex("\\s+")
+
 fun formatLastNameFirst(displayName: String): String {
     val trimmed = displayName.trim()
-    val parts = trimmed.split(Regex("\\s+")).filter { it.isNotBlank() }
+    val parts = trimmed.split(WHITESPACE_REGEX).filter { it.isNotBlank() }
     if (parts.size < 2) return trimmed
     return "${parts.last()} ${parts.dropLast(1).joinToString(" ")}"
 }

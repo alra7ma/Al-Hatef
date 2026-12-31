@@ -115,7 +115,7 @@ class AlHatefCallScreeningService : CallScreeningService() {
 
         if (settings.blockUnknownNumbers && !isHidden && app.telecomHelper.hasContactsPermission()) {
             val suffixKey = digits.takeLast(9)
-            val inLocal = suffixKey.length >= 7 && dao.dumpLocalContacts().any {
+            val inLocal = suffixKey.length >= 7 && dao.findLocalContactsBySuffix(digits.takeLast(7)).any {
                 ArabicPhoneUtils.digitsOnly(it.phoneNumber).takeLast(9) == suffixKey ||
                     (it.secondaryNumber.isNotBlank() && ArabicPhoneUtils.digitsOnly(it.secondaryNumber).takeLast(9) == suffixKey)
             }

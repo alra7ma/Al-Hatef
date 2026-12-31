@@ -224,6 +224,7 @@ internal fun AlHatefTabContent(
             onCall = { num, sim -> viewModel.requestCall(num, sim) },
             onUpdateSmsSim = { slot -> viewModel.updateSettings { it.copy(defaultSmsSim = slot) } },
             onSendSms = { num, body, sim -> viewModel.sendSms(num, body, sim) },
+            onRetryFailedSms = { id, num, body, sim -> viewModel.smsActions.retryFailedSms(id, num, body, sim) },
             onSendGroupSms = { nums, body, sim -> viewModel.telecom.openGroupSms(nums, body, sim) },
             onOpenWhatsApp = { num, body, biz -> viewModel.telecom.openWhatsApp(num, body, biz) },
             onOpenTelegram = { viewModel.telecom.openTelegram(it) },

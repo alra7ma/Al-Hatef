@@ -41,6 +41,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -54,9 +55,12 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import com.example.R
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.R
 import com.example.call.CallRecordingItem
 import com.example.call.SpeakerCallRecorder
 import com.example.data.model.AppSettings
@@ -65,6 +69,7 @@ import com.example.ui.components.appFilterChipColors
 import com.example.util.ArabicPhoneUtils
 import com.example.util.SafFolderHelper
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -93,9 +98,13 @@ internal fun CallRecordingsPage(
     var searchQuery by remember { mutableStateOf("") }
     var dateFilter by remember { mutableStateOf("ALL") }
     var playbackPosMs by remember { mutableLongStateOf(0L) }
+    var resumeTick by remember { mutableIntStateOf(0) }
+    var refreshJob by remember { mutableStateOf<Job?>(null) }
+    val lifecycleOwner = LocalLifecycleOwner.current
 
     fun refreshList() {
-        scope.launch {
+        refreshJob?.cancel()
+        refreshJob = scope.launch {
             recordings = withContext(Dispatchers.IO) {
                 SpeakerCallRecorder.pruneOldRecordings(context, settings.recordingsFolderUri, settings.recordingsRetentionDays)
                 SpeakerCallRecorder.listRecordings(context, settings.recordingsFolderUri)
@@ -125,8 +134,10 @@ internal fun CallRecordingsPage(
         }
         elapsedSec = 0L
     }
-    DisposableEffect(Unit) {
-        onDispose { SpeakerCallRecorder.stopPlayback() }
+    DisposableEffect(lifecycleOwner) {
+        val obs = LifecycleEventObserver { _, e -> if (e == Lifecycle.Event.ON_RESUME) { hasMicPerm = SpeakerCallRecorder.hasRecordPermission(context); resumeTick++ } }
+        lifecycleOwner.lifecycle.addObserver(obs)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(obs); refreshJob?.cancel(); SpeakerCallRecorder.stopPlayback() }
     }
 
     val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
@@ -169,7 +180,7 @@ internal fun CallRecordingsPage(
     val folderLabel = remember(settings.recordingsFolderUri) {
         SafFolderHelper.folderDisplayName(settings.recordingsFolderUri)
     }
-    val hasValidFolder = remember(settings.recordingsFolderUri) {
+    val hasValidFolder = remember(settings.recordingsFolderUri, resumeTick) {
         settings.recordingsFolderUri.isNotBlank() && SafFolderHelper.hasPersistedPermission(context, settings.recordingsFolderUri)
     }
     val sourceOptions = remember {
@@ -218,24 +229,12 @@ internal fun CallRecordingsPage(
                     )
                     if (isRecording && activeSource.isNotBlank()) {
                         Surface(shape = RoundedCornerShape(50), color = SettingsBadgeColors.Red.copy(alpha = 0.14f)) {
-                            Text(
-                                text = "المصدر النشط: $activeSource",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = SettingsBadgeColors.Red,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-                            )
+                            Text("المصدر النشط: $activeSource", style = MaterialTheme.typography.labelMedium, color = SettingsBadgeColors.Red, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
                         }
                     }
                     if (lastError.isNotBlank() && !isRecording) {
                         Surface(shape = RoundedCornerShape(14.dp), color = SettingsBadgeColors.Red.copy(alpha = 0.1f)) {
-                            Text(
-                                text = lastError,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = SettingsBadgeColors.Red,
-                                fontWeight = FontWeight.Medium,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                            )
+                            Text(lastError, style = MaterialTheme.typography.labelMedium, color = SettingsBadgeColors.Red, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
                         }
                     }
                     if (!hasMicPerm) {
@@ -455,21 +454,22 @@ internal fun CallRecordingsPage(
                                     )
                                 }
                                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text(rec.displayName, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(ArabicPhoneUtils.formatLtr(rec.displayName), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     Text(
-                                        "${ArabicPhoneUtils.formatDateTime(rec.timestampMs)} • ${ArabicPhoneUtils.formatDuration(rec.durationSec)} • ${rec.sizeKb} KB • ${if (rec.isExternalFolder) "مجلد مختار" else "داخلي"}",
+                                        "${ArabicPhoneUtils.formatDateTime(rec.timestampMs)} • ${ArabicPhoneUtils.formatDuration(rec.durationSec)} • ${ArabicPhoneUtils.formatLtr("${rec.sizeKb} KB")} • ${if (rec.isExternalFolder) "مجلد مختار" else "داخلي"}",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy((-14).dp)) {
-                                    IconButton(onClick = {
-                                        if (!SpeakerCallRecorder.shareRecording(context, rec)) onShowMessage("تعذر مشاركة التسجيل")
-                                    }) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    IconButton(onClick = { if (!SpeakerCallRecorder.shareRecording(context, rec)) onShowMessage("تعذر مشاركة التسجيل") }) {
                                         Icon(Icons.Default.Share, contentDescription = "مشاركة التسجيل", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
                                     }
                                     IconButton(onClick = {
-                                        SpeakerCallRecorder.deleteRecording(context, rec); refreshList(); onShowMessage("تم حذف التسجيل")
+                                        scope.launch {
+                                            val deleted = withContext(Dispatchers.IO) { SpeakerCallRecorder.deleteRecording(context, rec) }
+                                            if (deleted) { refreshList(); onShowMessage("تم حذف التسجيل") } else onShowMessage("تعذر حذف التسجيل")
+                                        }
                                     }) {
                                         Icon(Icons.Default.Delete, contentDescription = "حذف التسجيل", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
                                     }

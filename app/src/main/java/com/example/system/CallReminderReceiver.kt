@@ -15,11 +15,9 @@ import androidx.core.net.toUri
 import com.example.MainActivity
 import com.example.R
 import com.example.data.local.AlHatefDatabase
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
+import com.example.util.ArabicPhoneUtils
+import com.example.util.goAsyncBounded
+import com.example.util.suspendRunCatching
 
 class CallReminderReceiver : BroadcastReceiver() {
 
@@ -63,8 +61,9 @@ class CallReminderReceiver : BroadcastReceiver() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
-        val label = contactName.ifBlank { phoneNumber }.ifBlank { title }
-        val bodyText = listOf(title, phoneNumber).filter { it.isNotBlank() }.joinToString(" • ")
+        val formattedPhone = if (hasPhone) ArabicPhoneUtils.formatLtr(phoneNumber) else ""
+        val label = contactName.ifBlank { formattedPhone }.ifBlank { title }
+        val bodyText = listOf(title, formattedPhone).filter { it.isNotBlank() }.joinToString(" • ")
 
         val builder = NotificationCompat.Builder(context, CallReminderScheduler.CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_phone)
@@ -89,22 +88,19 @@ class CallReminderReceiver : BroadcastReceiver() {
             builder.addAction(android.R.drawable.ic_menu_call, "اتصال الآن", callPending)
         }
 
-        context.getSystemService(NotificationManager::class.java)?.notify(CallReminderScheduler.reminderReqCode(reminderId), builder.build())
+        runCatching {
+            context.getSystemService(NotificationManager::class.java)?.notify(CallReminderScheduler.reminderReqCode(reminderId), builder.build())
+        }
     }
 
     private fun reschedulePending(context: Context) {
-        val pendingResult = goAsync()
-        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-            try {
-                withTimeoutOrNull(8_500L) {
-                    val dao = AlHatefDatabase.getInstance(context).dao()
-                    val now = System.currentTimeMillis()
-                    dao.dumpReminders().filter { !it.isDone && it.dueAt > now }.forEach {
-                        CallReminderScheduler.schedule(context, it)
-                    }
+        goAsyncBounded {
+            suspendRunCatching {
+                val dao = AlHatefDatabase.getInstance(context).dao()
+                val now = System.currentTimeMillis()
+                dao.getPendingReminders(now).forEach {
+                    CallReminderScheduler.schedule(context, it)
                 }
-            } finally {
-                pendingResult.finish()
             }
         }
     }

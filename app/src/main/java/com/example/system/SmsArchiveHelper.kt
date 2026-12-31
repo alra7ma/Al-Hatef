@@ -4,6 +4,8 @@ import android.content.Context
 import android.provider.Telephony
 import com.example.data.prefs.smsThreadKey
 import com.example.util.ArabicPhoneUtils
+import com.example.util.suspendRunCatching
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -20,10 +22,10 @@ object SmsArchiveHelper {
      */
     suspend fun searchThreadKeysByBody(context: Context, rawQuery: String): Set<String> =
         withContext(Dispatchers.IO) {
-            val normQ = ArabicPhoneUtils.normalizeArabicText(rawQuery.trim().lowercase())
+            val normQ = ArabicPhoneUtils.normalizeArabicText(rawQuery.trim().lowercase(Locale.ROOT))
             if (normQ.length < 2 || !SmsRepository.hasReadSms(context)) return@withContext emptySet()
             val matches = HashSet<String>()
-            runCatching {
+            suspendRunCatching {
                 val projection = arrayOf(Telephony.Sms.ADDRESS, Telephony.Sms.BODY)
                 context.contentResolver.query(
                     Telephony.Sms.CONTENT_URI,
@@ -40,7 +42,7 @@ object SmsArchiveHelper {
                         scanned++
                         val body = cursor.getString(bodyCol).orEmpty()
                         if (body.isBlank()) continue
-                        val normBody = ArabicPhoneUtils.normalizeArabicText(body.lowercase())
+                        val normBody = ArabicPhoneUtils.normalizeArabicText(body.lowercase(Locale.ROOT))
                         if (normBody.contains(normQ)) {
                             val addr = cursor.getString(addrCol).orEmpty().trim()
                             if (addr.isNotBlank()) matches.add(smsThreadKey(addr))
@@ -57,7 +59,7 @@ object SmsArchiveHelper {
     suspend fun exportAllSmsJson(context: Context): String = withContext(Dispatchers.IO) {
         if (!SmsRepository.hasReadSms(context)) return@withContext ""
         val messagesArr = JSONArray()
-        runCatching {
+        suspendRunCatching {
             val projection = arrayOf(
                 Telephony.Sms._ID,
                 Telephony.Sms.ADDRESS,

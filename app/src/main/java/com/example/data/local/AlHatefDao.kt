@@ -68,6 +68,9 @@ interface AlHatefDao {
     @Query("SELECT * FROM reminders ORDER BY isDone ASC, dueAt ASC")
     fun observeReminders(): Flow<List<ReminderEntity>>
 
+    @Query("SELECT * FROM reminders WHERE isDone = 0 AND dueAt > :now ORDER BY dueAt ASC")
+    suspend fun getPendingReminders(now: Long): List<ReminderEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertReminder(reminder: ReminderEntity): Long
 
@@ -174,6 +177,17 @@ interface AlHatefDao {
 
     @Query("SELECT * FROM local_contacts WHERE id = :id LIMIT 1")
     suspend fun getLocalContactById(id: Long): LocalContactEntity?
+
+    @Query(
+        """
+        SELECT * FROM local_contacts
+        WHERE REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(phoneNumber, ' ', ''), '-', ''), '(', ''), ')', ''), '+', ''), '.', ''), '/', '') LIKE '%' || :suffix
+           OR (secondaryNumber != '' AND REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(secondaryNumber, ' ', ''), '-', ''), '(', ''), ')', ''), '+', ''), '.', ''), '/', '') LIKE '%' || :suffix)
+           OR phoneNumber GLOB '*[٠-٩۰-۹]*'
+           OR (secondaryNumber != '' AND secondaryNumber GLOB '*[٠-٩۰-۹]*')
+        """
+    )
+    suspend fun findLocalContactsBySuffix(suffix: String): List<LocalContactEntity>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertLocalContact(contact: LocalContactEntity): Long

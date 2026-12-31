@@ -31,9 +31,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -74,8 +74,8 @@ internal fun VivoCallHeader(
     val nameSp = (if (compact) rawNameSp.coerceAtMost(26) else rawNameSp).sp
     val rawNumSp = settings.inCallNumberSizeSp.coerceIn(13, 26)
     val numSp = (if (compact) rawNumSp.coerceAtMost(15) else rawNumSp).sp
-    val realLogs by FloatingPreviewData.callLogs.collectAsState()
-    val realContacts by FloatingPreviewData.contacts.collectAsState()
+    val realLogs by FloatingPreviewData.callLogs.collectAsStateWithLifecycle()
+    val realContacts by FloatingPreviewData.contacts.collectAsStateWithLifecycle()
     val (callerName, callerNumber, _) = remember(realLogs, realContacts) {
         FloatingPreviewData.pickCallerSample(realLogs, realContacts)
     }

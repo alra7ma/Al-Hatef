@@ -30,9 +30,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -80,8 +80,8 @@ fun VivoV25eKeypadPreview(
     viewportWidthDp: Dp = VIVO_VIEWPORT_W_DP,
     viewportHeightDp: Dp = VIVO_VIEWPORT_H_DP,
 ) {
-    val realLogs by FloatingPreviewData.callLogs.collectAsState()
-    val realContacts by FloatingPreviewData.contacts.collectAsState()
+    val realLogs by FloatingPreviewData.callLogs.collectAsStateWithLifecycle()
+    val realContacts by FloatingPreviewData.contacts.collectAsStateWithLifecycle()
     val sampleNum = remember(realLogs, realContacts) {
         FloatingPreviewData.pickCallerSample(realLogs, realContacts).second
     }

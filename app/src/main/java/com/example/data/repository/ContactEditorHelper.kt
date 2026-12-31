@@ -287,29 +287,28 @@ object ContactEditorHelper {
 
         val existingIds = mutableMapOf<String, Long>()
         var birthdayRowId: Long? = null
-        context.contentResolver.query(
-            ContactsContract.Data.CONTENT_URI,
-            arrayOf(ContactsContract.Data._ID, ContactsContract.Data.MIMETYPE, ContactsContract.Data.DATA2),
-            "${ContactsContract.Data.RAW_CONTACT_ID} = ?",
-            arrayOf(rawId.toString()),
-            null,
-        )?.use { cursor ->
-            val idCol = cursor.getColumnIndexOrThrow(ContactsContract.Data._ID)
-            val mimeCol = cursor.getColumnIndexOrThrow(ContactsContract.Data.MIMETYPE)
-            val d2Col = cursor.getColumnIndex(ContactsContract.Data.DATA2)
-            while (cursor.moveToNext()) {
-                val id = cursor.getLong(idCol)
-                val mime = cursor.getString(mimeCol).orEmpty()
-                val d2 = if (d2Col >= 0) cursor.getInt(d2Col) else 0
-                if (mime == ContactsContract.CommonDataKinds.Event.CONTENT_ITEM_TYPE) {
-                    if (d2 == ContactsContract.CommonDataKinds.Event.TYPE_BIRTHDAY && birthdayRowId == null) {
-                        birthdayRowId = id
-                    }
-                } else {
-                    existingIds.putIfAbsent(mime, id)
+        try {
+            context.contentResolver.query(
+                ContactsContract.Data.CONTENT_URI,
+                arrayOf(ContactsContract.Data._ID, ContactsContract.Data.MIMETYPE, ContactsContract.Data.DATA2),
+                "${ContactsContract.Data.RAW_CONTACT_ID} = ?",
+                arrayOf(rawId.toString()),
+                null,
+            )?.use { cursor ->
+                val idCol = cursor.getColumnIndexOrThrow(ContactsContract.Data._ID)
+                val mimeCol = cursor.getColumnIndexOrThrow(ContactsContract.Data.MIMETYPE)
+                val d2Col = cursor.getColumnIndex(ContactsContract.Data.DATA2)
+                while (cursor.moveToNext()) {
+                    val id = cursor.getLong(idCol)
+                    val mime = cursor.getString(mimeCol).orEmpty()
+                    val d2 = if (d2Col >= 0) cursor.getInt(d2Col) else 0
+                    if (mime == ContactsContract.CommonDataKinds.Event.CONTENT_ITEM_TYPE) {
+                        if (d2 == ContactsContract.CommonDataKinds.Event.TYPE_BIRTHDAY && birthdayRowId == null) birthdayRowId = id
+                    } else existingIds.putIfAbsent(mime, id)
                 }
             }
-        }
+        } catch (_: SecurityException) { return@withContext ContactEditResult.PermissionMissing }
+        catch (_: Exception) { return@withContext ContactEditResult.Failed }
 
         val ops = arrayListOf<ContentProviderOperation>()
         val rawIdStr = rawId.toString()
@@ -471,10 +470,13 @@ object ContactEditorHelper {
                 true,
             ).also { if (it !== decoded) decoded.recycle() }
         } else decoded
-        ByteArrayOutputStream().use { out ->
-            finalBmp.compress(Bitmap.CompressFormat.JPEG, 85, out)
+        try {
+            ByteArrayOutputStream().use { out ->
+                finalBmp.compress(Bitmap.CompressFormat.JPEG, 85, out)
+                out.toByteArray()
+            }
+        } finally {
             finalBmp.recycle()
-            out.toByteArray()
         }
     }.getOrNull()
 

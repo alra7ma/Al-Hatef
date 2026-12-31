@@ -8,12 +8,10 @@ import android.content.Intent
 import com.example.AlHatefApp
 import com.example.util.JsonBackupFullExtras
 import com.example.util.SafFolderHelper
+import com.example.util.goAsyncBounded
 import com.example.util.suspendRunCatching
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -56,6 +54,9 @@ object AutoBackupScheduler {
 object AutoBackupRunner {
     private const val BACKUPS_DIR = "backups"
     private const val MAX_INTERNAL_BACKUPS = 5
+    private val BACKUP_STAMP_FORMAT = object : ThreadLocal<SimpleDateFormat>() {
+        override fun initialValue() = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US)
+    }
 
     suspend fun runNow(context: Context): Result<BackupWriteResult> = withContext(Dispatchers.IO) {
         suspendRunCatching {
@@ -70,7 +71,7 @@ object AutoBackupRunner {
                 callLogs = callLogs,
                 includePinHashes = false,
             )
-            val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+            val stamp = (BACKUP_STAMP_FORMAT.get() ?: SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US)).format(Date())
             val fileName = "alhatef_auto_backup_$stamp.json"
             val result = writeBackupFile(app, settings.backupsFolderUri, fileName, json)
             app.preferences.update { it.copy(lastAutoBackupMs = System.currentTimeMillis()) }
@@ -115,30 +116,12 @@ class AutoBackupReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val appCtx = context.applicationContext
         when (intent.action) {
-            Intent.ACTION_BOOT_COMPLETED -> {
-                val pending = goAsync()
-                CoroutineScope(Dispatchers.IO).launch {
-                    try {
-                        withTimeoutOrNull(8_500L) {
-                            val app = appCtx as? AlHatefApp ?: return@withTimeoutOrNull
-                            AutoBackupScheduler.schedule(appCtx, app.preferences.current().autoBackupIntervalDays)
-                        }
-                    } finally {
-                        pending.finish()
-                    }
-                }
+            Intent.ACTION_BOOT_COMPLETED -> goAsyncBounded {
+                val app = appCtx as? AlHatefApp ?: return@goAsyncBounded
+                AutoBackupScheduler.schedule(appCtx, app.preferences.current().autoBackupIntervalDays)
             }
-            AutoBackupScheduler.ACTION_AUTO_BACKUP -> {
-                val pending = goAsync()
-                CoroutineScope(Dispatchers.IO).launch {
-                    try {
-                        withTimeoutOrNull(8_500L) {
-                            AutoBackupRunner.runNow(appCtx)
-                        }
-                    } finally {
-                        pending.finish()
-                    }
-                }
+            AutoBackupScheduler.ACTION_AUTO_BACKUP -> goAsyncBounded {
+                AutoBackupRunner.runNow(appCtx)
             }
         }
     }
