@@ -80,6 +80,13 @@ internal object SettingsJsonExtras {
         o.put("recordingsFolderUri", s.recordingsFolderUri)
         o.put("backupsFolderUri", s.backupsFolderUri)
         o.put("callRecordingSource", s.callRecordingSource)
+        o.put("callRecordingFormat", s.callRecordingFormat)
+        o.put("callRecordingQuality", s.callRecordingQuality)
+        o.put("callRecordingChannels", s.callRecordingChannels)
+        o.put("callRecordingDelaySec", s.callRecordingDelaySec)
+        o.put("autoRecordIncoming", s.autoRecordIncoming)
+        o.put("autoRecordOutgoing", s.autoRecordOutgoing)
+        o.put("recordingFilenamePattern", s.recordingFilenamePattern)
         o.put("autoSpeakerOnRecord", s.autoSpeakerOnRecord)
         o.put("autoCallRecordMode", s.autoCallRecordMode)
         o.put("autoRecordIncludeCsv", s.autoRecordIncludeCsv)
@@ -177,6 +184,16 @@ internal object SettingsJsonExtras {
         backupsFolderUri = o.optString("backupsFolderUri", base.backupsFolderUri),
         callRecordingSource = o.optString("callRecordingSource", base.callRecordingSource)
             .takeIf { it in setOf("AUTO", "VOICE_CALL", "VOICE_COMMUNICATION", "VOICE_RECOGNITION", "MIC") } ?: "AUTO",
+        callRecordingFormat = o.optString("callRecordingFormat", base.callRecordingFormat)
+            .takeIf { it in com.example.call.RecordingFormat.VALID_KEYS } ?: "M4A",
+        callRecordingQuality = o.optString("callRecordingQuality", base.callRecordingQuality)
+            .takeIf { it in com.example.call.RecordingQuality.VALID_KEYS } ?: "HIGH",
+        callRecordingChannels = o.optInt("callRecordingChannels", base.callRecordingChannels).coerceIn(1, 2),
+        callRecordingDelaySec = o.optInt("callRecordingDelaySec", base.callRecordingDelaySec).coerceIn(0, 3),
+        autoRecordIncoming = o.optBoolean("autoRecordIncoming", base.autoRecordIncoming),
+        autoRecordOutgoing = o.optBoolean("autoRecordOutgoing", base.autoRecordOutgoing),
+        recordingFilenamePattern = o.optString("recordingFilenamePattern", base.recordingFilenamePattern)
+            .takeIf { it in com.example.call.RecordingFilenamePattern.VALID_KEYS } ?: "NAME_DATE",
         autoSpeakerOnRecord = o.optBoolean("autoSpeakerOnRecord", base.autoSpeakerOnRecord),
         autoCallRecordMode = o.optString("autoCallRecordMode", base.autoCallRecordMode)
             .takeIf { it in setOf("OFF", "ALL", "ONLY_LISTED", "ALL_EXCEPT") } ?: "OFF",

@@ -156,12 +156,8 @@ fun InCallIncomingControls(
         }
 
         when (settings.answerStyle) {
-            AnswerStyle.BUTTONS, AnswerStyle.CIRCLE_BUTTONS -> {
-                val btnSize = if (settings.answerStyle == AnswerStyle.CIRCLE_BUTTONS) {
-                    (handleSize + 14.dp).coerceAtMost(92.dp)
-                } else {
-                    handleSize.coerceAtMost(78.dp)
-                }
+            AnswerStyle.CIRCLE_BUTTONS -> {
+                val btnSize = (handleSize + 14.dp).coerceAtMost(92.dp)
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -215,20 +211,7 @@ fun InCallIncomingControls(
                     modifier = Modifier.weight(1f),
                 )
             }
-            AnswerStyle.SWIPE_UP_DOWN -> VerticalSwipeAnswerPad(
-                handleSize = handleSize,
-                handleBg = handleBg,
-                handleTint = handleTint,
-                trackAlpha = trackAlpha,
-                showLabels = settings.answerShowLabels,
-                dotted = settings.answerDottedRingTrack,
-                longerDrag = settings.answerLongerCircleDrag,
-                threshold = threshold,
-                glowAlpha = pulseAlpha,
-                onAnswer = onAnswer,
-                onReject = onReject,
-            )
-            AnswerStyle.DUAL_SLIDERS, AnswerStyle.DUAL_TRACKS, AnswerStyle.CENTER_TRACKS -> {
+            AnswerStyle.DUAL_TRACKS, AnswerStyle.CENTER_TRACKS -> {
                 val isSlimTracks = settings.answerStyle == AnswerStyle.DUAL_TRACKS
                 val isCenter = settings.answerStyle == AnswerStyle.CENTER_TRACKS
                 val sliderHeight = if (isSlimTracks) (barHeight - 10.dp).coerceAtLeast(48.dp) else barHeight
@@ -287,9 +270,8 @@ fun InCallIncomingControls(
                     }
                 }
             }
-            AnswerStyle.CIRCLE_DRAG, AnswerStyle.SIDE_SWIPE, AnswerStyle.EMPTY_CIRCLE -> CenterBidirectionalDrag(
+            AnswerStyle.CIRCLE_DRAG, AnswerStyle.EMPTY_CIRCLE -> CenterBidirectionalDrag(
                 emptyRing = settings.answerStyle == AnswerStyle.EMPTY_CIRCLE,
-                sideSwipeBar = settings.answerStyle == AnswerStyle.SIDE_SWIPE,
                 dotted = settings.answerDottedRingTrack,
                 handleSize = handleSize,
                 handleBg = handleBg,

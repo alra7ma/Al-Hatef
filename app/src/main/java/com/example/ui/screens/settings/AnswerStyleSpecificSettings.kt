@@ -158,29 +158,6 @@ internal fun AnswerStyleSpecificSettingsSection(
                 }
             }
 
-            AnswerStyleGroup.VERTICAL_SWIPE -> {
-                HandleSizeSliderRow("حجم مقبض السحب", settings.answerHandleSizeDp, 52..72) { v ->
-                    onUpdateSettings { it.copy(answerHandleSizeDp = v) }
-                }
-                SettingsRowDivider()
-                TrackOpacitySliderRow(settings.answerTrackOpacityPct) { v ->
-                    onUpdateSettings { it.copy(answerTrackOpacityPct = v) }
-                }
-                SettingsRowDivider()
-                SettingsToggleItem("إظهار إشارات السحب ▲ / ▼", icon = Icons.AutoMirrored.Filled.Label, iconColor = SettingsBadgeColors.Blue, checked = settings.answerShowLabels, showDividerAfter = true) { v ->
-                    onUpdateSettings { it.copy(answerShowLabels = v) }
-                }
-                SettingsToggleItem("حلقة منقطة حول المقبض", icon = Icons.Default.RadioButtonChecked, iconColor = SettingsBadgeColors.Coral, checked = settings.answerDottedRingTrack, showDividerAfter = true) { v ->
-                    onUpdateSettings { it.copy(answerDottedRingTrack = v) }
-                }
-                SettingsToggleItem("مسار رأسي أطول", "مسافة إضافية لمنع الرد العرضي", icon = Icons.Default.SwapVert, iconColor = SettingsBadgeColors.Amber, checked = settings.answerLongerCircleDrag, showDividerAfter = true) { v ->
-                    onUpdateSettings { it.copy(answerLongerCircleDrag = v) }
-                }
-                SettingsToggleItem("يجب الوصول لأعلى أو أسفل المسار", icon = Icons.Default.TouchApp, iconColor = SettingsBadgeColors.Teal, checked = settings.answerCircleMustReachBtn, showDividerAfter = false) { v ->
-                    onUpdateSettings { it.copy(answerCircleMustReachBtn = v) }
-                }
-            }
-
             AnswerStyleGroup.CIRCLE_DRAG -> {
                 HandleSizeSliderRow(
                     title = if (style == AnswerStyle.EMPTY_CIRCLE) "حجم الدائرة الفارغة" else "حجم دائرة السحب",
@@ -195,10 +172,8 @@ internal fun AnswerStyleSpecificSettingsSection(
                 SettingsToggleItem("عكس جهة الرد والرفض", "تبديل اليمين واليسار حسب اليد المفضلة", icon = Icons.Default.SwapHoriz, iconColor = SettingsBadgeColors.Purple, checked = settings.answerSwapButtons, showDividerAfter = true) { v ->
                     onUpdateSettings { it.copy(answerSwapButtons = v) }
                 }
-                if (style != AnswerStyle.SIDE_SWIPE) {
-                    SettingsToggleItem("إظهار تسمية «رد» و«رفض»", icon = Icons.AutoMirrored.Filled.Label, iconColor = SettingsBadgeColors.Blue, checked = settings.answerShowLabels, showDividerAfter = true) { v ->
-                        onUpdateSettings { it.copy(answerShowLabels = v) }
-                    }
+                SettingsToggleItem("إظهار تسمية «رد» و«رفض»", icon = Icons.AutoMirrored.Filled.Label, iconColor = SettingsBadgeColors.Blue, checked = settings.answerShowLabels, showDividerAfter = true) { v ->
+                    onUpdateSettings { it.copy(answerShowLabels = v) }
                 }
                 SettingsToggleItem("مسار منقط حول الدائرة", icon = Icons.Default.RadioButtonChecked, iconColor = SettingsBadgeColors.Coral, checked = settings.answerDottedRingTrack, showDividerAfter = true) { v ->
                     onUpdateSettings { it.copy(answerDottedRingTrack = v) }

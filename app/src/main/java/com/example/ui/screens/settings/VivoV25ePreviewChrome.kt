@@ -9,6 +9,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -30,12 +32,21 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
@@ -47,7 +58,9 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.components.LocalContactPhoto
+import kotlin.math.hypot
 import kotlin.math.roundToInt
+import kotlin.math.sqrt
 
 @Composable
 internal fun androidx.compose.foundation.layout.BoxScope.VivoPreviewChromeOverlays(
@@ -261,7 +274,7 @@ internal fun androidx.compose.foundation.layout.BoxScope.VivoPreviewChromeOverla
             color = MaterialTheme.colorScheme.inverseSurface.copy(alpha = 0.80f),
         ) {
             Text(
-                text = "تفاعل داخل الشاشة • اسحب المقبض أو الزاوية",
+                text = "اسحب من أي مكان للتحريك • تفاعل داخل الشاشة",
                 fontSize = 10.sp,
                 color = MaterialTheme.colorScheme.inverseOnSurface,
                 modifier = Modifier.padding(horizontal = 11.dp, vertical = 4.dp),
@@ -299,4 +312,102 @@ internal fun PreviewContactAvatar(
     } else {
         fallback()
     }
+}
+
+/**
+ * Allows dragging a floating preview from anywhere on its surface using the Final pointer pass,
+ * preserving inner taps, list scrolling, answer sliders, and two-finger pinch gestures.
+ */
+internal fun Modifier.previewDragFromAnywhere(
+    enabled: Boolean = true,
+    useScreenCoordinates: Boolean = false,
+    onDragStart: () -> Unit = {},
+    onDragDelta: (dx: Float, dy: Float) -> Unit,
+    onDragEnd: () -> Unit = {},
+): Modifier = composed {
+    if (!enabled) return@composed this
+    val coordsState = remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val currentOnStart by rememberUpdatedState(onDragStart)
+    val currentOnDelta by rememberUpdatedState(onDragDelta)
+    val currentOnEnd by rememberUpdatedState(onDragEnd)
+
+    fun toGlobal(coords: LayoutCoordinates, local: Offset): Offset =
+        if (useScreenCoordinates) coords.localToScreen(local) else coords.localToRoot(local)
+
+    this
+        .onGloballyPositioned { coordsState.value = it }
+        .pointerInput(useScreenCoordinates) {
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Final)
+                var lastGlobal = coordsState.value?.takeIf { it.isAttached }?.let { toGlobal(it, down.position) }
+                var startedDrag = false
+                var accumDx = 0f
+                var accumDy = 0f
+                val slop = viewConfiguration.touchSlop
+                while (true) {
+                    val event = awaitPointerEvent(pass = PointerEventPass.Final)
+                    val pressed = event.changes.filter { it.pressed }
+                    if (pressed.isEmpty() || pressed.size >= 2) break
+                    val change = pressed.firstOrNull { it.id == down.id } ?: pressed.first()
+                    if (change.isConsumed) {
+                        if (!startedDrag) break
+                        continue
+                    }
+                    val curCoords = coordsState.value?.takeIf { it.isAttached } ?: continue
+                    val curGlobal = toGlobal(curCoords, change.position)
+                    val prev = lastGlobal
+                    lastGlobal = curGlobal
+                    if (prev == null) continue
+                    val dx = curGlobal.x - prev.x
+                    val dy = curGlobal.y - prev.y
+                    if (!startedDrag) {
+                        accumDx += dx
+                        accumDy += dy
+                        if (hypot(accumDx, accumDy) > slop) {
+                            startedDrag = true
+                            currentOnStart()
+                            currentOnDelta(accumDx, accumDy)
+                            change.consume()
+                        }
+                    } else {
+                        if (dx != 0f || dy != 0f) currentOnDelta(dx, dy)
+                        change.consume()
+                    }
+                }
+                if (startedDrag) currentOnEnd()
+            }
+        }
+}
+
+/**
+ * Returns the Vivo preview render scale whose visual area equals [areaFraction] of the container,
+ * capped at 54% of either axis so wide/tall screens keep the docked preview compact.
+ */
+internal fun computeQuarterAreaScale(
+    containerWidth: Float,
+    containerHeight: Float,
+    phoneBaseWidth: Float,
+    phoneBaseHeight: Float,
+    areaFraction: Float = 0.25f,
+): Float {
+    val safeW = phoneBaseWidth.coerceAtLeast(1f)
+    val safeH = phoneBaseHeight.coerceAtLeast(1f)
+    val areaScale = sqrt((areaFraction * containerWidth * containerHeight) / (safeW * safeH))
+    return minOf(areaScale, (containerWidth * 0.54f) / safeW, (containerHeight * 0.54f) / safeH)
+}
+
+internal fun computeVivoOverlayMinScale(
+    screenWidthDp: Float,
+    screenHeightDp: Float,
+    defaultOverlayScale: Float,
+    minOverlayScale: Float,
+    maxOverlayScale: Float,
+): Float {
+    val phoneW = VIVO_BASE_SCREEN_W_DP.value + VIVO_FRAME_SIDE_DP.value * 2f
+    val phoneH = VIVO_VIEWPORT_H_DP.value * (VIVO_BASE_SCREEN_W_DP.value / VIVO_VIEWPORT_W_DP.value) +
+        VIVO_FRAME_TOP_DP.value + VIVO_FRAME_CHIN_DP.value
+    val baseRender = (screenWidthDp * 0.56f) / VIVO_BASE_SCREEN_W_DP.value
+    val minRender = computeQuarterAreaScale(screenWidthDp, screenHeightDp, phoneW, phoneH)
+    return (defaultOverlayScale * (minRender / baseRender.coerceAtLeast(0.1f)))
+        .coerceIn(minOverlayScale, maxOverlayScale)
 }

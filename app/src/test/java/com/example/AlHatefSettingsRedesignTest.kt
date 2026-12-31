@@ -49,7 +49,7 @@ class AlHatefSettingsRedesignTest {
     @Test
     fun settingsJsonExtras_roundTripsAllNewFields() {
         val original = AppSettings(
-            answerStyle = AnswerStyle.SWIPE_UP_DOWN,
+            answerStyle = AnswerStyle.CIRCLE_DRAG,
             answerBarSize = "LARGE",
             answerGreenHandle = true,
             answerHuaweiStyle = true,
@@ -124,7 +124,7 @@ class AlHatefSettingsRedesignTest {
         val encoded = SettingsJsonCodec.encode(original)
         val decoded = SettingsJsonCodec.decode(encoded, AppSettings())
 
-        assertEquals(AnswerStyle.SWIPE_UP_DOWN, decoded.answerStyle)
+        assertEquals(AnswerStyle.CIRCLE_DRAG, decoded.answerStyle)
         assertEquals("LARGE", decoded.answerBarSize)
         assertTrue(decoded.answerGreenHandle)
         assertTrue(decoded.answerHuaweiStyle)
@@ -224,22 +224,29 @@ class AlHatefSettingsRedesignTest {
         AnswerStyle.entries.filter { it != AnswerStyle.SLIDE }.forEach { style ->
             assertTrue("Expected built-in reject for $style", style.hasBuiltInReject())
         }
+        assertEquals(7, AnswerStyle.entries.size)
+        assertEquals(
+            listOf(
+                AnswerStyle.CIRCLE_BUTTONS,
+                AnswerStyle.BIG_BUTTONS,
+                AnswerStyle.CIRCLE_DRAG,
+                AnswerStyle.EMPTY_CIRCLE,
+                AnswerStyle.DUAL_TRACKS,
+                AnswerStyle.CENTER_TRACKS,
+                AnswerStyle.SLIDE,
+            ),
+            AnswerStyle.entries,
+        )
         assertEquals(AnswerStyleGroup.SINGLE_SLIDER, AnswerStyle.SLIDE.settingsGroup())
-        assertEquals(AnswerStyleGroup.DUAL_SLIDERS, AnswerStyle.DUAL_SLIDERS.settingsGroup())
         assertEquals(AnswerStyleGroup.DUAL_SLIDERS, AnswerStyle.DUAL_TRACKS.settingsGroup())
         assertEquals(AnswerStyleGroup.DUAL_SLIDERS, AnswerStyle.CENTER_TRACKS.settingsGroup())
-        assertEquals(AnswerStyleGroup.VERTICAL_SWIPE, AnswerStyle.SWIPE_UP_DOWN.settingsGroup())
         assertEquals(AnswerStyleGroup.CIRCLE_DRAG, AnswerStyle.CIRCLE_DRAG.settingsGroup())
-        assertEquals(AnswerStyleGroup.CIRCLE_DRAG, AnswerStyle.SIDE_SWIPE.settingsGroup())
         assertEquals(AnswerStyleGroup.CIRCLE_DRAG, AnswerStyle.EMPTY_CIRCLE.settingsGroup())
-        assertEquals(AnswerStyleGroup.ROUND_BUTTONS, AnswerStyle.BUTTONS.settingsGroup())
         assertEquals(AnswerStyleGroup.ROUND_BUTTONS, AnswerStyle.CIRCLE_BUTTONS.settingsGroup())
         assertEquals(AnswerStyleGroup.BIG_BUTTONS, AnswerStyle.BIG_BUTTONS.settingsGroup())
         assertTrue(AnswerStyle.SLIDE.supportsHandleColor())
-        assertTrue(AnswerStyle.SWIPE_UP_DOWN.supportsHandleColor())
         assertTrue(AnswerStyle.CIRCLE_DRAG.supportsHandleColor())
-        assertTrue(AnswerStyle.SIDE_SWIPE.supportsHandleColor())
-        assertFalse(AnswerStyle.BUTTONS.supportsHandleColor())
+        assertFalse(AnswerStyle.CIRCLE_BUTTONS.supportsHandleColor())
         assertFalse(AnswerStyle.BIG_BUTTONS.supportsHandleColor())
     }
 

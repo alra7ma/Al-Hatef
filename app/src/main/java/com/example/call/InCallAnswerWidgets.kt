@@ -5,7 +5,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,7 +14,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -192,7 +190,6 @@ internal fun SingleHorizontalSlider(
 @Composable
 internal fun CenterBidirectionalDrag(
     emptyRing: Boolean,
-    sideSwipeBar: Boolean,
     dotted: Boolean,
     handleSize: Dp,
     handleBg: Color,
@@ -212,10 +209,7 @@ internal fun CenterBidirectionalDrag(
     var offsetX by remember { mutableFloatStateOf(0f) }
     val clampedHandle = handleSize.coerceIn(52.dp, 74.dp)
     val halfMax = ((widthPx - with(density) { (clampedHandle + 18.dp).toPx() }) / 2f).coerceAtLeast(1f)
-    val trackHeight = if (sideSwipeBar) (clampedHandle + 12.dp) else (clampedHandle + 16.dp)
-
-    val containerBg = if (sideSwipeBar) Color.White.copy(alpha = trackAlpha.coerceIn(0.10f, 0.55f)) else Color.Transparent
-    val containerBorder = if (sideSwipeBar) Color.White.copy(alpha = (trackAlpha + 0.14f).coerceAtMost(0.65f)) else Color.Transparent
+    val trackHeight = clampedHandle + 16.dp
     val startIsAnswer = swapSides
 
     Box(
@@ -224,9 +218,7 @@ internal fun CenterBidirectionalDrag(
             .padding(horizontal = horizontalPad)
             .height(trackHeight)
             .onSizeChanged { widthPx = it.width.toFloat() }
-            .clip(RoundedCornerShape(50))
-            .background(containerBg)
-            .then(if (sideSwipeBar) Modifier.border(1.dp, containerBorder, RoundedCornerShape(50)) else Modifier),
+            .clip(RoundedCornerShape(50)),
         contentAlignment = Alignment.Center,
     ) {
         Row(
@@ -236,14 +228,14 @@ internal fun CenterBidirectionalDrag(
         ) {
             BidirectionalTarget(
                 isAnswer = startIsAnswer,
-                showLabel = showLabels && !sideSwipeBar,
-                filledAlpha = if (sideSwipeBar) 0.22f else trackAlpha.coerceIn(0.18f, 0.55f),
+                showLabel = showLabels,
+                filledAlpha = trackAlpha.coerceIn(0.18f, 0.55f),
                 onClick = if (startIsAnswer) onAnswer else onReject,
             )
             BidirectionalTarget(
                 isAnswer = !startIsAnswer,
-                showLabel = showLabels && !sideSwipeBar,
-                filledAlpha = if (sideSwipeBar) 0.22f else trackAlpha.coerceIn(0.18f, 0.55f),
+                showLabel = showLabels,
+                filledAlpha = trackAlpha.coerceIn(0.18f, 0.55f),
                 onClick = if (startIsAnswer) onReject else onAnswer,
             )
         }
@@ -322,74 +314,6 @@ private fun BidirectionalTarget(
                 fontSize = 10.sp,
                 fontWeight = FontWeight.SemiBold,
             )
-        }
-    }
-}
-
-@Composable
-internal fun VerticalSwipeAnswerPad(
-    handleSize: Dp,
-    handleBg: Color,
-    handleTint: Color,
-    trackAlpha: Float,
-    showLabels: Boolean,
-    dotted: Boolean,
-    longerDrag: Boolean,
-    threshold: Float,
-    glowAlpha: Float,
-    onAnswer: () -> Unit,
-    onReject: () -> Unit,
-) {
-    val density = LocalDensity.current
-    val clampedHandle = handleSize.coerceIn(52.dp, 72.dp)
-    val trackHeight = if (longerDrag) 172.dp else 136.dp
-    val maxPx = with(density) { ((trackHeight - clampedHandle - 12.dp) / 2f).coerceAtLeast(24.dp).toPx() }
-    var offsetY by remember { mutableFloatStateOf(0f) }
-
-    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        if (showLabels) {
-            Text("▲ اسحب لأعلى للرد", color = Color(0xFF86EFAC), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-        }
-        Box(
-            modifier = Modifier
-                .height(trackHeight)
-                .width(clampedHandle + 14.dp)
-                .clip(RoundedCornerShape(50))
-                .background(Color.White.copy(alpha = trackAlpha.coerceIn(0.10f, 0.55f)))
-                .border(1.dp, Color.White.copy(alpha = (trackAlpha + 0.12f).coerceAtMost(0.6f)), RoundedCornerShape(50)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Box(
-                modifier = Modifier
-                    .offset { IntOffset(0, offsetY.roundToInt()) }
-                    .size(clampedHandle)
-                    .pointerInput(maxPx, threshold) {
-                        detectVerticalDragGestures(
-                            onDragEnd = {
-                                if (-offsetY >= maxPx * threshold) onAnswer()
-                                else if (offsetY >= maxPx * threshold) onReject()
-                                offsetY = 0f
-                            },
-                            onDragCancel = { offsetY = 0f },
-                            onVerticalDrag = { _, d -> offsetY = (offsetY + d).coerceIn(-maxPx, maxPx) },
-                        )
-                    }
-                    .clip(CircleShape)
-                    .background(handleBg)
-                    .then(if (glowAlpha > 0f) Modifier.border(3.dp, CallIncomingGreen.copy(alpha = glowAlpha), CircleShape) else Modifier),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (dotted) DottedCircleOverlay(clampedHandle * 0.82f)
-                Icon(
-                    Icons.Default.Call,
-                    contentDescription = "اسحب لأعلى للرد أو لأسفل للرفض",
-                    tint = handleTint,
-                    modifier = Modifier.size((clampedHandle * 0.42f).coerceAtLeast(22.dp)),
-                )
-            }
-        }
-        if (showLabels) {
-            Text("▼ اسحب لأسفل للرفض", color = Color(0xFFFCA5A5), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
         }
     }
 }

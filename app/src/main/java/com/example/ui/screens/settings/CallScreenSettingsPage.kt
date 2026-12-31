@@ -174,7 +174,7 @@ internal fun CallScreenSettingsPage(
             SettingsGroupedCard {
                 SettingsNavRow(
                     title = "نمط الرد على المكالمات",
-                    subtitle = "11 طريقة مختلفة للرد والرفض",
+                    subtitle = "7 طرق مختلفة للرد والرفض",
                     valueText = settings.answerStyle.labelAr,
                     icon = Icons.Default.TouchApp,
                     iconColor = SettingsBadgeColors.Green,

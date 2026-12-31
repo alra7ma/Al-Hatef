@@ -105,11 +105,14 @@ class AlHatefInCallService : InCallService() {
     private fun maybeStartAutoRecording(st: ActiveCallUiState) {
         if (!st.hasCall || autoRecordAttemptedForActiveCall || SpeakerCallRecorder.isRecording.value) return
         val s = latestSettings
-        val shouldRecord = CallRecordingPolicy.shouldAutoRecord(
+        val shouldRecord = CallRecordingPolicy.shouldAutoRecordForCall(
             number = st.number,
+            isIncoming = st.isIncoming,
             modeKey = s.autoCallRecordMode,
             includeRaw = s.autoRecordIncludeCsv,
             excludeRaw = s.autoRecordExcludeCsv,
+            recordIncoming = s.autoRecordIncoming,
+            recordOutgoing = s.autoRecordOutgoing,
         )
         if (!shouldRecord) return
         autoRecordAttemptedForActiveCall = true
@@ -117,19 +120,30 @@ class AlHatefInCallService : InCallService() {
             SpeakerCallRecorder.setLastError("يلزم منح صلاحية الميكروفون للتسجيل التلقائي")
             return
         }
-        val label = st.callerName.ifBlank { st.number }.ifBlank { "مكالمة" }
         val shouldEnableSpeaker = s.autoSpeakerOnRecord && !st.isSpeaker && !st.isBluetooth
+        val delayMs = (s.callRecordingDelaySec.coerceIn(0, 3) * 1000L)
         serviceScope.launch(Dispatchers.IO) {
-            if (shouldEnableSpeaker) {
+            if (delayMs > 0L) delay(delayMs)
+            val latestCall = CallManager.state.value
+            if (!latestCall.hasCall || SpeakerCallRecorder.isRecording.value) return@launch
+            if (shouldEnableSpeaker && !latestCall.isSpeaker && !latestCall.isBluetooth) {
                 withContext(Dispatchers.Main.immediate) { CallManager.setSpeaker(true) }
                 delay(320L)
             }
-            if (!CallManager.state.value.hasCall || SpeakerCallRecorder.isRecording.value) return@launch
+            val currentCall = CallManager.state.value
+            if (!currentCall.hasCall || SpeakerCallRecorder.isRecording.value) return@launch
+            val label = currentCall.callerName.ifBlank { currentCall.number }.ifBlank { "مكالمة" }
             SpeakerCallRecorder.startRecording(
                 context = applicationContext,
                 label = label,
                 preferredSource = s.callRecordingSource,
                 targetFolderUri = s.recordingsFolderUri,
+                preferredFormat = s.callRecordingFormat,
+                preferredQuality = s.callRecordingQuality,
+                preferredChannels = s.callRecordingChannels,
+                filenamePattern = s.recordingFilenamePattern,
+                phoneNumber = currentCall.number,
+                direction = if (currentCall.isIncoming) "INCOMING" else "OUTGOING",
             )
         }
     }

@@ -150,7 +150,7 @@ internal fun VivoIncomingCallViewport(
                     settings = effectiveSettings,
                     showPulse = stage == "RINGING" && settings.incomingCallAnimation,
                     timerText = null,
-                    compact = previewStyle == AnswerStyle.SWIPE_UP_DOWN && settings.answerLongerCircleDrag,
+                    compact = false,
                     callerNameOverride = resolvedName,
                     callerNumberOverride = resolvedNumber,
                     callerPhotoUriOverride = resolvedPhoto,

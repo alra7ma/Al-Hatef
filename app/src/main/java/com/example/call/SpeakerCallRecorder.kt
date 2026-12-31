@@ -2,17 +2,11 @@ package com.example.call
 
 import android.Manifest
 import android.content.Context
-import android.content.Intent
 import android.content.pm.PackageManager
-import android.media.AudioAttributes
-import android.media.AudioFocusRequest
-import android.media.AudioManager
-import android.media.MediaPlayer
 import android.media.MediaRecorder
 import android.net.Uri
 import android.os.Build
 import androidx.core.content.ContextCompat
-import androidx.core.content.FileProvider
 import com.example.util.SafFolderHelper
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -31,71 +25,106 @@ data class CallRecordingItem(
     val durationSec: Long,
     val sizeKb: Long,
     val isExternalFolder: Boolean = false,
+    val extension: String = "m4a",
+    val isStarred: Boolean = false,
+    val note: String = "",
+    val direction: String = "",
+    val qualityKey: String = "",
+    val sourceLabel: String = "",
+    val phoneNumber: String = "",
 )
 
 data class SavedRecordingResult(
     val displayName: String,
     val savedToExternalFolder: Boolean,
+    val extension: String = "m4a",
+    val usedFallback: Boolean = false,
 )
 
+/**
+ * Facade for call recording capture (MediaRecorder multi-format + genuine AudioRecord WAV),
+ * pause/resume, live amplitude polling, and delegation to [RecordingPlaybackController]
+ * and [CallRecordingLibraryHelper].
+ */
 object SpeakerCallRecorder {
-    private const val DIR_NAME = "call_recordings"
     private const val MIN_FREE_RECORDING_BYTES = 2L * 1024L * 1024L
-    private val SAFE_LABEL_REGEX = Regex("[^\\p{L}\\p{N}_-]")
     private val STAMP_FORMAT = object : ThreadLocal<SimpleDateFormat>() {
         override fun initialValue() = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US)
     }
-    private val playbackHandler = android.os.Handler(android.os.Looper.getMainLooper())
+
     private var recorder: MediaRecorder? = null
+    private var wavRecorder: WavAudioRecorder? = null
     private var activeFile: File? = null
     private var activeTargetFolderUri: String = ""
-    private var player: MediaPlayer? = null
-    private var playbackAudioManager: AudioManager? = null
-    private var playbackFocusRequest: AudioFocusRequest? = null
-    private var playbackFocusListener: AudioManager.OnAudioFocusChangeListener? = null
+    private var activeMetaDraft = CallRecordingMeta()
+    private var activeUsedFallback = false
+    private var activeExtension = "m4a"
+    private var pausedAtMs = 0L
+    private var accumulatedPausedMs = 0L
 
     private val _isRecording = MutableStateFlow(false)
     val isRecording: StateFlow<Boolean> = _isRecording.asStateFlow()
 
+    private val _isRecordingPaused = MutableStateFlow(false)
+    val isRecordingPaused: StateFlow<Boolean> = _isRecordingPaused.asStateFlow()
+
     private val _recordingStartedAtMs = MutableStateFlow(0L)
     val recordingStartedAtMs: StateFlow<Long> = _recordingStartedAtMs.asStateFlow()
-
-    private val _playingId = MutableStateFlow<String?>(null)
-    val playingId: StateFlow<String?> = _playingId.asStateFlow()
-
-    private val _playbackDurationMs = MutableStateFlow(0)
-    val playbackDurationMs: StateFlow<Int> = _playbackDurationMs.asStateFlow()
-
-    private val _playbackSpeed = MutableStateFlow(1.0f)
-    val playbackSpeed: StateFlow<Float> = _playbackSpeed.asStateFlow()
 
     private val _activeSourceLabel = MutableStateFlow("")
     val activeSourceLabel: StateFlow<String> = _activeSourceLabel.asStateFlow()
 
+    private val _activeFormatLabel = MutableStateFlow("")
+    val activeFormatLabel: StateFlow<String> = _activeFormatLabel.asStateFlow()
+
     private val _lastError = MutableStateFlow("")
     val lastError: StateFlow<String> = _lastError.asStateFlow()
+
+    val playingId: StateFlow<String?> get() = RecordingPlaybackController.playingId
+    val isPlaybackPaused: StateFlow<Boolean> get() = RecordingPlaybackController.isPaused
+    val playbackDurationMs: StateFlow<Int> get() = RecordingPlaybackController.playbackDurationMs
+    val playbackSpeed: StateFlow<Float> get() = RecordingPlaybackController.playbackSpeed
 
     internal fun setLastError(msg: String) {
         _lastError.value = msg
     }
 
+    fun clearLastError() {
+        _lastError.value = ""
+    }
+
     fun hasRecordPermission(context: Context): Boolean =
         ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
 
-    /**
-     * Ordered list of legitimate Android [MediaRecorder.AudioSource] candidates.
-     * In AUTO mode, VOICE_CALL is attempted via the standard public MediaRecorder API
-     * (succeeds on devices/ROMs where the system permits it), then cleanly falls back
-     * to VOICE_COMMUNICATION -> VOICE_RECOGNITION -> CAMCORDER -> MIC.
-     */
     internal fun recordingSourceCandidates(preferred: String): List<Int> =
         RecordingMetadataCache.recordingSourceCandidates(preferred)
 
     internal fun sourceDisplayNameAr(source: Int): String =
         RecordingMetadataCache.sourceDisplayNameAr(source)
 
-    private fun recordingsDir(context: Context): File =
-        File(context.filesDir, DIR_NAME).apply { if (!exists()) mkdirs() }
+    fun pollLiveAmplitude(): Float {
+        if (!_isRecording.value || _isRecordingPaused.value) return 0f
+        wavRecorder?.let { return it.currentAmplitude }
+        val r = recorder ?: return 0f
+        return runCatching { (r.maxAmplitude / 22_000f).coerceIn(0f, 1f) }.getOrDefault(0f)
+    }
+
+    fun currentRecordingElapsedSec(): Long {
+        if (!_isRecording.value || _recordingStartedAtMs.value <= 0L) return 0L
+        val now = if (_isRecordingPaused.value && pausedAtMs > 0L) pausedAtMs else System.currentTimeMillis()
+        val effectiveMs = (now - _recordingStartedAtMs.value - accumulatedPausedMs).coerceAtLeast(0L)
+        return effectiveMs / 1000L
+    }
+
+    private fun uniqueOutputFile(dir: File, baseName: String, ext: String): File {
+        val candidate = File(dir, "$baseName.$ext")
+        if (!candidate.exists()) return candidate
+        for (i in 1..99) {
+            val numbered = File(dir, "${baseName}_$i.$ext")
+            if (!numbered.exists()) return numbered
+        }
+        return File(dir, "${baseName}_${System.currentTimeMillis()}.$ext")
+    }
 
     @Synchronized
     fun startRecording(
@@ -103,62 +132,122 @@ object SpeakerCallRecorder {
         label: String = "مكالمة",
         preferredSource: String = "AUTO",
         targetFolderUri: String = "",
+        preferredFormat: String = "M4A",
+        preferredQuality: String = "HIGH",
+        preferredChannels: Int = 1,
+        filenamePattern: String = "NAME_DATE",
+        phoneNumber: String = "",
+        direction: String = "MANUAL",
     ): Boolean {
         if (_isRecording.value) return true
+        stopPlayback()
         if (!hasRecordPermission(context)) {
             _lastError.value = "يلزم منح صلاحية الميكروفون للتسجيل"
             return false
         }
         val appCtx = context.applicationContext
-        val dir = recordingsDir(appCtx)
+        val dir = CallRecordingLibraryHelper.recordingsDir(appCtx)
         if (dir.usableSpace in 1L until MIN_FREE_RECORDING_BYTES) {
             _lastError.value = "مساحة التخزين غير كافية لبدء التسجيل"
             return false
         }
-        val safeLabel = label.replace(SAFE_LABEL_REGEX, "_").take(24).ifBlank { "call" }
         val stamp = (STAMP_FORMAT.get() ?: SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US)).format(Date())
+        val baseName = CallRecordingPolicy.buildBaseFileName(filenamePattern, label, phoneNumber, stamp)
+        val requestedFormat = RecordingFormat.fromKey(preferredFormat)
 
         var startedRecorder: MediaRecorder? = null
+        var startedWav: WavAudioRecorder? = null
         var startedFile: File? = null
         var usedSource = MediaRecorder.AudioSource.MIC
-        var usedExt = "m4a"
+        var usedProfile: RecordingProfile? = null
         var lastExceptionMsg = ""
+        var usedFallback = false
 
-        outer@ for (source in recordingSourceCandidates(preferredSource)) {
-            for (profile in CallRecordingPolicy.profilesForSource(source)) {
-                val outFile = File(dir, "${safeLabel}_$stamp.${profile.extension}")
-                val attempt = tryStartWithProfile(appCtx, outFile, source, profile)
-                if (attempt.first != null) {
-                    startedRecorder = attempt.first
-                    startedFile = outFile
-                    usedSource = source
-                    usedExt = profile.extension
-                    break@outer
+        outer@ for ((srcIdx, source) in recordingSourceCandidates(preferredSource).withIndex()) {
+            val profiles = RecordingFormatCatalog.candidateProfiles(preferredFormat, preferredQuality, preferredChannels, source)
+            for ((profIdx, profile) in profiles.withIndex()) {
+                val outFile = uniqueOutputFile(dir, baseName, profile.extension)
+                if (profile.extension == "wav") {
+                    val wav = WavAudioRecorder(outFile, source, profile.sampleRate, profile.channels)
+                    val err = wav.start()
+                    if (err == null) {
+                        startedWav = wav; startedFile = outFile; usedSource = source; usedProfile = profile
+                        usedFallback = srcIdx > 0 || profIdx > 0
+                        break@outer
+                    }
+                    lastExceptionMsg = err
+                    if (outFile.exists()) runCatching { outFile.delete() }
+                } else {
+                    val attempt = tryStartWithProfile(appCtx, outFile, source, profile)
+                    if (attempt.first != null) {
+                        startedRecorder = attempt.first; startedFile = outFile; usedSource = source; usedProfile = profile
+                        usedFallback = srcIdx > 0 || profIdx > 0 || !profile.formatKey.equals(requestedFormat.key, ignoreCase = true)
+                        break@outer
+                    }
+                    lastExceptionMsg = attempt.second
+                    if (outFile.exists()) runCatching { outFile.delete() }
                 }
-                lastExceptionMsg = attempt.second
-                if (outFile.exists()) runCatching { outFile.delete() }
             }
         }
 
-        val created = startedRecorder
         val createdFile = startedFile
-        if (created == null || createdFile == null) {
+        val chosenProfile = usedProfile
+        if ((startedRecorder == null && startedWav == null) || createdFile == null || chosenProfile == null) {
             _lastError.value = if (lastExceptionMsg.contains("Security", ignoreCase = true)) {
                 "النظام منع الوصول لمصدر صوت المكالمة"
             } else {
-                "تعذر تشغيل مسجّل الصوت على هذا الجهاز — جرّب تفعيل مكبر الصوت أو تغيير المصدر"
+                "تعذر تشغيل مسجّل الصوت على هذا الجهاز — جرّب تفعيل مكبر الصوت أو تغيير المصدر أو الصيغة"
             }
             return false
         }
 
-        recorder = created
+        recorder = startedRecorder
+        wavRecorder = startedWav
         activeFile = createdFile
         activeTargetFolderUri = targetFolderUri
+        activeUsedFallback = usedFallback
+        activeExtension = chosenProfile.extension
+        val sourceAr = sourceDisplayNameAr(usedSource)
+        val qAr = RecordingQuality.fromKey(chosenProfile.qualityKey).labelAr
+        activeMetaDraft = CallRecordingMeta(
+            direction = direction,
+            qualityKey = chosenProfile.qualityKey,
+            sourceLabel = sourceAr,
+            phoneNumber = phoneNumber,
+        )
+        pausedAtMs = 0L
+        accumulatedPausedMs = 0L
+        _isRecordingPaused.value = false
         _lastError.value = ""
-        _activeSourceLabel.value = "${sourceDisplayNameAr(usedSource)} (${usedExt.uppercase(Locale.US)})"
+        _activeSourceLabel.value = "$sourceAr (${chosenProfile.extension.uppercase(Locale.US)})"
+        _activeFormatLabel.value = "${CallRecordingPolicy.formatBadgeForExtension(chosenProfile.extension)} • $qAr"
         _recordingStartedAtMs.value = System.currentTimeMillis()
         _isRecording.value = true
         return true
+    }
+
+    @Synchronized
+    fun togglePauseRecording(): Boolean {
+        if (!_isRecording.value) return false
+        val targetPause = !_isRecordingPaused.value
+        val wav = wavRecorder
+        val ok = if (wav != null) {
+            wav.setPaused(targetPause)
+        } else {
+            val r = recorder ?: return false
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                runCatching { if (targetPause) r.pause() else r.resume(); true }.getOrDefault(false)
+            } else false
+        }
+        if (ok) {
+            if (targetPause) pausedAtMs = System.currentTimeMillis()
+            else if (pausedAtMs > 0L) {
+                accumulatedPausedMs += (System.currentTimeMillis() - pausedAtMs).coerceAtLeast(0L)
+                pausedAtMs = 0L
+            }
+            _isRecordingPaused.value = targetPause
+        }
+        return ok
     }
 
     private fun tryStartWithProfile(
@@ -169,18 +258,14 @@ object SpeakerCallRecorder {
     ): Pair<MediaRecorder?, String> {
         var r: MediaRecorder? = null
         return runCatching {
-            val instance = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                MediaRecorder(appCtx)
-            } else {
-                @Suppress("DEPRECATION")
-                MediaRecorder()
-            }
+            val instance = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) MediaRecorder(appCtx)
+            else @Suppress("DEPRECATION") MediaRecorder()
             r = instance
             instance.apply {
                 setAudioSource(audioSource)
                 setOutputFormat(profile.outputFormat)
                 setAudioEncoder(profile.encoder)
-                runCatching { setAudioChannels(1) }
+                runCatching { setAudioChannels(profile.channels.coerceIn(1, 2)) }
                 runCatching { setAudioEncodingBitRate(profile.bitRate) }
                 runCatching { setAudioSamplingRate(profile.sampleRate) }
                 setOutputFile(outFile.absolutePath)
@@ -197,21 +282,29 @@ object SpeakerCallRecorder {
 
     @Synchronized
     fun stopRecording(context: Context? = null): SavedRecordingResult? {
-        val r = recorder ?: return null
+        val r = recorder
+        val wav = wavRecorder
+        if (r == null && wav == null) return null
         val file = activeFile
         val targetFolder = activeTargetFolderUri
-        recorder = null
-        activeFile = null
-        activeTargetFolderUri = ""
-        _isRecording.value = false
-        _recordingStartedAtMs.value = 0L
-        _activeSourceLabel.value = ""
-        val ok = runCatching {
-            r.stop()
-            true
-        }.getOrDefault(false)
-        runCatching { r.reset() }
-        runCatching { r.release() }
+        val metaDraft = activeMetaDraft
+        val usedFallback = activeUsedFallback
+        val ext = activeExtension
+        recorder = null; wavRecorder = null; activeFile = null; activeTargetFolderUri = ""
+        activeMetaDraft = CallRecordingMeta(); activeUsedFallback = false
+        pausedAtMs = 0L; accumulatedPausedMs = 0L
+        _isRecording.value = false; _isRecordingPaused.value = false
+        _recordingStartedAtMs.value = 0L; _activeSourceLabel.value = ""; _activeFormatLabel.value = ""
+
+        val ok = if (wav != null) {
+            runCatching { wav.stop() }.getOrDefault(false)
+        } else {
+            val stopped = runCatching { r?.stop(); true }.getOrDefault(false)
+            runCatching { r?.reset() }
+            runCatching { r?.release() }
+            stopped
+        }
+
         if (!ok || file == null || !file.exists() || file.length() < 64L) {
             if (file != null && file.exists()) runCatching { file.delete() }
             _lastError.value = "التسجيل قصير جداً أو لم يلتقط صوتاً"
@@ -219,6 +312,7 @@ object SpeakerCallRecorder {
         }
 
         val appCtx = context?.applicationContext
+        val displayName = file.nameWithoutExtension.replace('_', ' ')
         if (appCtx != null && targetFolder.isNotBlank()) {
             val copiedUri = SafFolderHelper.copyFileToFolder(
                 context = appCtx,
@@ -228,253 +322,74 @@ object SpeakerCallRecorder {
                 sourceFile = file,
             )
             if (copiedUri != null) {
-                val displayName = file.nameWithoutExtension.replace('_', ' ')
+                CallRecordingMetaStore.update(appCtx, "uri:$copiedUri") { metaDraft }
                 runCatching { file.delete() }
                 _lastError.value = ""
-                return SavedRecordingResult(displayName = displayName, savedToExternalFolder = true)
+                return SavedRecordingResult(displayName, savedToExternalFolder = true, extension = ext, usedFallback = usedFallback)
             }
+            CallRecordingMetaStore.update(appCtx, "file:${file.absolutePath}") { metaDraft }
             _lastError.value = "تعذر الحفظ في المجلد الخارجي — حُفظ التسجيل داخل التطبيق"
-            return SavedRecordingResult(
-                displayName = file.nameWithoutExtension.replace('_', ' '),
-                savedToExternalFolder = false,
-            )
+            return SavedRecordingResult(displayName, savedToExternalFolder = false, extension = ext, usedFallback = usedFallback)
         }
+        if (appCtx != null) CallRecordingMetaStore.update(appCtx, "file:${file.absolutePath}") { metaDraft }
         _lastError.value = ""
-        return SavedRecordingResult(
-            displayName = file.nameWithoutExtension.replace('_', ' '),
-            savedToExternalFolder = false,
-        )
+        return SavedRecordingResult(displayName, savedToExternalFolder = false, extension = ext, usedFallback = usedFallback)
     }
 
     fun listRecordings(context: Context, externalFolderUri: String = ""): List<CallRecordingItem> =
-        listRecordingsInternal(context, externalFolderUri, includeDuration = true)
+        CallRecordingLibraryHelper.listRecordings(context, externalFolderUri, includeDuration = true)
 
-    private fun listRecordingsInternal(
-        context: Context,
-        externalFolderUri: String,
-        includeDuration: Boolean,
-    ): List<CallRecordingItem> {
-        val internalItems = recordingsDir(context)
-            .listFiles { f -> f.isFile && f.extension.lowercase(Locale.US) in CallRecordingPolicy.SUPPORTED_EXTENSIONS }
-            .orEmpty()
-            .map { f ->
-                val id = "file:${f.absolutePath}"
-                val modified = f.lastModified()
-                val sizeBytes = f.length()
-                val dur = if (includeDuration) RecordingMetadataCache.durationSec(context, id, f, null, modified, sizeBytes) else 0L
-                CallRecordingItem(
-                    id = id,
-                    file = f,
-                    contentUri = null,
-                    displayName = f.nameWithoutExtension.replace('_', ' '),
-                    timestampMs = modified,
-                    durationSec = dur,
-                    sizeKb = (sizeBytes / 1024L).coerceAtLeast(1L),
-                    isExternalFolder = false,
-                )
-            }
+    fun togglePlayback(context: Context, item: CallRecordingItem): Boolean =
+        RecordingPlaybackController.togglePlayback(context, item)
 
-        val externalItems = if (externalFolderUri.isNotBlank()) {
-            SafFolderHelper.listAudioFiles(context, externalFolderUri).map { entry ->
-                val id = "uri:${entry.uri}"
-                val dur = if (includeDuration) RecordingMetadataCache.durationSec(context, id, null, entry.uri, entry.lastModifiedMs, entry.sizeBytes) else 0L
-                CallRecordingItem(
-                    id = id,
-                    file = null,
-                    contentUri = entry.uri,
-                    displayName = entry.displayName.substringBeforeLast('.').replace('_', ' '),
-                    timestampMs = entry.lastModifiedMs,
-                    durationSec = dur,
-                    sizeKb = (entry.sizeBytes / 1024L).coerceAtLeast(1L),
-                    isExternalFolder = true,
-                )
-            }
-        } else emptyList()
+    fun pauseOrResumePlayback(): Boolean = RecordingPlaybackController.pauseOrResumePlayback()
+    fun currentPlaybackPositionMs(): Int = RecordingPlaybackController.currentPlaybackPositionMs()
+    fun seekTo(positionMs: Int) = RecordingPlaybackController.seekTo(positionMs)
+    fun skipByMs(deltaMs: Int): Int = RecordingPlaybackController.skipByMs(deltaMs)
+    fun setPlaybackSpeed(speed: Float) = RecordingPlaybackController.setPlaybackSpeed(speed)
+    fun stopPlayback() = RecordingPlaybackController.stopPlayback()
 
-        return (internalItems + externalItems).sortedByDescending { it.timestampMs }
+    fun toggleStarred(context: Context, item: CallRecordingItem): Boolean {
+        val next = !CallRecordingMetaStore.isStarred(context, item.id)
+        CallRecordingMetaStore.update(context, item.id) { it.copy(starred = next) }
+        return next
     }
 
-    @Synchronized
-    fun togglePlayback(context: Context, item: CallRecordingItem): Boolean {
-        if (_playingId.value == item.id) {
-            stopPlayback()
-            return true
-        }
-        if (item.file == null && item.contentUri == null) return false
-        stopPlayback()
-        val appCtx = context.applicationContext
-        val am = appCtx.getSystemService(AudioManager::class.java)
-        val audioAttrs = AudioAttributes.Builder()
-            .setUsage(AudioAttributes.USAGE_MEDIA)
-            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-            .build()
-        val focusGranted = requestPlaybackAudioFocus(am, audioAttrs)
-        if (!focusGranted) return false
-        var createdPlayer: MediaPlayer? = null
-        val mp = try {
-            val instance = MediaPlayer()
-            createdPlayer = instance
-            instance.setAudioAttributes(audioAttrs)
-            if (item.file != null) instance.setDataSource(item.file.absolutePath)
-            else instance.setDataSource(appCtx, requireNotNull(item.contentUri))
-            instance.setOnCompletionListener { stopPlayback() }
-            instance.setOnErrorListener { _, _, _ ->
-                stopPlayback()
-                true
-            }
-            instance.prepare()
-            applySpeed(instance, _playbackSpeed.value)
-            instance.start()
-            instance
-        } catch (_: Throwable) {
-            runCatching { createdPlayer?.release() }
-            abandonPlaybackAudioFocus()
-            return false
-        }
-        player = mp
-        _playbackDurationMs.value = runCatching { mp.duration }.getOrDefault(0).coerceAtLeast(0)
-        _playingId.value = item.id
-        return true
+    fun updateTitleAndNote(context: Context, item: CallRecordingItem, newTitle: String, newNote: String) {
+        CallRecordingMetaStore.update(context, item.id) { it.copy(customTitle = newTitle.trim(), note = newNote.trim()) }
     }
 
-    private fun requestPlaybackAudioFocus(am: AudioManager?, attrs: AudioAttributes): Boolean {
-        if (am == null) return true
-        val listener = AudioManager.OnAudioFocusChangeListener { change ->
-            if (change == AudioManager.AUDIOFOCUS_LOSS || change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) {
-                playbackHandler.post { stopPlayback() }
-            }
-        }
-        val req = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
-                .setAudioAttributes(attrs)
-                .setOnAudioFocusChangeListener(listener, playbackHandler)
-                .build()
-        } else null
-        val granted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && req != null) {
-            am.requestAudioFocus(req) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
-        } else {
-            @Suppress("DEPRECATION")
-            am.requestAudioFocus(listener, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
-        }
-        if (granted) {
-            playbackAudioManager = am
-            playbackFocusRequest = req
-            playbackFocusListener = listener
-        }
-        return granted
-    }
-
-    private fun abandonPlaybackAudioFocus() {
-        val am = playbackAudioManager; val req = playbackFocusRequest; val lst = playbackFocusListener
-        playbackAudioManager = null; playbackFocusRequest = null; playbackFocusListener = null
-        if (am == null) return
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && req != null) {
-            runCatching { am.abandonAudioFocusRequest(req) }
-        } else {
-            @Suppress("DEPRECATION")
-            runCatching { am.abandonAudioFocus(lst) }
-        }
-    }
-
-    private fun applySpeed(mp: MediaPlayer, speed: Float) {
-        val safe = speed.coerceIn(0.5f, 2.0f)
-        runCatching {
-            val params = mp.playbackParams
-            params.speed = safe
-            mp.playbackParams = params
-        }
-    }
-
-    @Synchronized
-    fun currentPlaybackPositionMs(): Int = runCatching { player?.currentPosition ?: 0 }.getOrDefault(0).coerceAtLeast(0)
-
-    @Synchronized
-    fun seekTo(positionMs: Int) {
-        val p = player ?: return
-        val max = runCatching { p.duration }.getOrDefault(0).coerceAtLeast(0)
-        runCatching { p.seekTo(positionMs.coerceIn(0, max)) }
-    }
-
-    @Synchronized
-    fun setPlaybackSpeed(speed: Float) {
-        val safe = speed.coerceIn(0.5f, 2.0f)
-        _playbackSpeed.value = safe
-        val p = player ?: return
-        applySpeed(p, safe)
-    }
-
-    @Synchronized
-    fun stopPlayback() {
-        val p = player
-        player = null
-        _playingId.value = null
-        _playbackDurationMs.value = 0
-        runCatching { p?.stop() }
-        runCatching { p?.release() }
-        abandonPlaybackAudioFocus()
-    }
-
-    fun pruneOldRecordings(
-        context: Context,
-        folderUri: String,
-        retentionDays: Int,
-        nowMs: Long = System.currentTimeMillis(),
-    ): Int {
-        if (retentionDays <= 0) return 0
-        val cutoffMs = nowMs - retentionDays * 86_400_000L
-        val all = listRecordingsInternal(context, folderUri, includeDuration = false)
-        var removed = 0
-        all.filter { it.timestampMs in 1 until cutoffMs }.forEach { item ->
-            if (deleteRecording(context, item)) removed++
-        }
-        return removed
-    }
+    fun pruneOldRecordings(context: Context, folderUri: String, retentionDays: Int, nowMs: Long = System.currentTimeMillis()): Int =
+        CallRecordingLibraryHelper.pruneOldRecordings(context, folderUri, retentionDays, nowMs)
 
     internal fun filterRecordings(
         items: List<CallRecordingItem>,
         query: String,
         dateFilter: String,
         nowMs: Long = System.currentTimeMillis(),
-    ): List<CallRecordingItem> {
-        val minTime = when (dateFilter) {
-            "TODAY" -> nowMs - 86_400_000L
-            "WEEK" -> nowMs - 7 * 86_400_000L
-            else -> 0L
-        }
-        val cleanQ = query.trim().lowercase()
-        return items.filter { item ->
-            val timeOk = minTime == 0L || item.timestampMs >= minTime
-            val qOk = cleanQ.isEmpty() || item.displayName.lowercase().contains(cleanQ)
-            timeOk && qOk
-        }
-    }
+        formatFilter: String = "ALL",
+        starredOnly: Boolean = false,
+        sortOrder: RecordingSortOrder = RecordingSortOrder.NEWEST,
+    ): List<CallRecordingItem> = CallRecordingLibraryHelper.filterRecordings(items, query, dateFilter, nowMs, formatFilter, starredOnly, sortOrder)
 
     @Synchronized
     fun deleteRecording(context: Context, item: CallRecordingItem): Boolean {
-        if (_playingId.value == item.id) stopPlayback()
-        return when {
+        if (playingId.value == item.id) stopPlayback()
+        val ok = when {
             item.file != null -> runCatching { item.file.delete() }.getOrDefault(false)
             item.contentUri != null -> SafFolderHelper.deleteDocument(context, item.contentUri)
             else -> false
         }
+        if (ok) CallRecordingMetaStore.remove(context, item.id)
+        return ok
     }
 
-    fun shareRecording(context: Context, item: CallRecordingItem): Boolean {
-        val uri = item.contentUri ?: item.file?.takeIf { it.exists() }?.let { file ->
-            runCatching {
-                FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
-            }.getOrNull()
-        } ?: return false
-        val mime = item.file?.name?.let { CallRecordingPolicy.mimeTypeForFileName(it) }
-            ?: CallRecordingPolicy.mimeTypeForFileName(item.contentUri?.toString().orEmpty())
-        return runCatching {
-            val intent = Intent(Intent.ACTION_SEND).apply {
-                type = mime
-                putExtra(Intent.EXTRA_STREAM, uri)
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            }
-            context.startActivity(Intent.createChooser(intent, "مشاركة التسجيل").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            true
-        }.getOrDefault(false)
-    }
+    fun deleteRecordings(context: Context, items: Collection<CallRecordingItem>): Int =
+        items.count { deleteRecording(context, it) }
+
+    fun shareRecording(context: Context, item: CallRecordingItem): Boolean =
+        CallRecordingLibraryHelper.shareRecording(context, item)
+
+    fun shareRecordings(context: Context, items: Collection<CallRecordingItem>): Boolean =
+        CallRecordingLibraryHelper.shareRecordings(context, items)
 }

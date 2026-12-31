@@ -78,6 +78,8 @@ import com.example.data.model.AppSettings
 import com.example.ui.screens.settings.VIVO_BASE_SCREEN_W_DP
 import com.example.ui.screens.settings.VivoCallPreviewMode
 import com.example.ui.screens.settings.VivoV25eInteractivePhone
+import com.example.ui.screens.settings.computeVivoOverlayMinScale
+import com.example.ui.screens.settings.previewDragFromAnywhere
 import com.example.ui.theme.AlHatefTheme
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -91,13 +93,20 @@ enum class FloatingPreviewMode(val labelAr: String) {
     CONTACTS("أسماء"),
 }
 
-internal const val MIN_PREVIEW_SCALE = 0.45f
+internal const val MIN_PREVIEW_SCALE = 0.53f
 internal const val MAX_PREVIEW_SCALE = 1.45f
 private const val DEFAULT_PREVIEW_SCALE = 0.62f
 private const val NON_FINITE_SCALE_FALLBACK = 0.92f
 
 internal fun clampPreviewScale(scale: Float): Float =
     if (scale.isFinite()) scale.coerceIn(MIN_PREVIEW_SCALE, MAX_PREVIEW_SCALE) else NON_FINITE_SCALE_FALLBACK
+
+private fun minOverlayScaleFor(context: Context): Float {
+    val dm = context.resources.displayMetrics
+    val w = (dm.widthPixels / dm.density.coerceAtLeast(1f)).coerceIn(300f, 520f)
+    val h = (dm.heightPixels / dm.density.coerceAtLeast(1f)).coerceIn(560f, 1100f)
+    return computeVivoOverlayMinScale(w, h, DEFAULT_PREVIEW_SCALE, MIN_PREVIEW_SCALE, MAX_PREVIEW_SCALE)
+}
 
 private class SafeOverlayOwner : androidx.lifecycle.LifecycleOwner, ViewModelStoreOwner, SavedStateRegistryOwner {
     private val lifecycleRegistry = LifecycleRegistry(this)
@@ -245,11 +254,11 @@ object FloatingPreviewOverlay {
                             mode = mode,
                             scale = scale,
                             onZoomBy = { factor ->
-                                scaleFlow.value = clampPreviewScale(scaleFlow.value * factor)
+                                scaleFlow.value = clampPreviewScale(scaleFlow.value * factor).coerceAtLeast(minOverlayScaleFor(appCtx))
                                 clampAndUpdateLayout(appCtx)
                             },
                             onSetScale = { target ->
-                                scaleFlow.value = clampPreviewScale(target)
+                                scaleFlow.value = clampPreviewScale(target).coerceAtLeast(minOverlayScaleFor(appCtx))
                                 clampAndUpdateLayout(appCtx)
                             },
                             onDragBy = { dx, dy -> moveBy(appCtx, dx, dy) },
@@ -349,8 +358,10 @@ private fun FloatingPhonePreview(
         animationSpec = if (isPinching) snap() else spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow),
         label = "floating_overlay_scale",
     )
-    val effectiveRenderScale = (baseRenderScale * (committedScale / DEFAULT_PREVIEW_SCALE)).coerceIn(0.45f, 1.50f)
-    val layerFactor = (smoothScale / committedScale.coerceAtLeast(0.3f)).coerceIn(0.55f, 1.85f)
+    val minOverlayScale = minOverlayScaleFor(context)
+    val committedClamped = committedScale.coerceAtLeast(minOverlayScale)
+    val effectiveRenderScale = (baseRenderScale * (committedClamped / DEFAULT_PREVIEW_SCALE)).coerceIn(0.55f, 1.50f)
+    val layerFactor = (smoothScale.coerceAtLeast(minOverlayScale) / committedClamped.coerceAtLeast(0.3f)).coerceIn(0.55f, 1.85f)
 
     Box(
         modifier = Modifier
@@ -377,7 +388,7 @@ private fun FloatingPhonePreview(
                     if (zooming) isPinching = false
                 }
             }
-            .semantics { contentDescription = "معاينة الهاتف العائمة التفاعلية — اسحب المقبض العلوي أو انقر مرتين لتغيير الحجم" },
+            .semantics { contentDescription = "معاينة الهاتف العائمة التفاعلية — اسحب من أي مكان للتحريك أو انقر مرتين لتغيير الحجم" },
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -421,11 +432,16 @@ private fun FloatingPhonePreview(
             }
 
             Box(
-                modifier = Modifier.graphicsLayer {
-                    scaleX = layerFactor
-                    scaleY = layerFactor
-                    transformOrigin = TransformOrigin(0.5f, 0f)
-                },
+                modifier = Modifier
+                    .graphicsLayer {
+                        scaleX = layerFactor
+                        scaleY = layerFactor
+                        transformOrigin = TransformOrigin(0.5f, 0f)
+                    }
+                    .previewDragFromAnywhere(
+                        useScreenCoordinates = true,
+                        onDragDelta = onDragBy,
+                    ),
             ) {
                 VivoV25eInteractivePhone(
                     settings = settings,

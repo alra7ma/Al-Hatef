@@ -16,17 +16,17 @@ enum class AutoRecordMode(
     ALL(
         key = "ALL",
         labelAr = "كل الأرقام تلقائياً",
-        subtitleAr = "يبدأ التسجيل تلقائياً لجميع المكالمات الواردة والصادرة عند الرد",
+        subtitleAr = "يبدأ التسجيل تلقائياً لجميع المكالمات حسب الاتجاه المحدد",
     ),
     ONLY_LISTED(
         key = "ONLY_LISTED",
-        labelAr = "أرقام معينة فقط",
-        subtitleAr = "يسجّل تلقائياً للأرقام المضافة في قائمة التسجيل فقط",
+        labelAr = "جهات اتصال محددة فقط",
+        subtitleAr = "يسجّل تلقائياً للأرقام المضافة في قائمة «التسجيل فقط» دون غيرها",
     ),
     ALL_EXCEPT(
         key = "ALL_EXCEPT",
-        labelAr = "الكل ما عدا أرقام معينة",
-        subtitleAr = "يسجّل تلقائياً جميع المكالمات باستثناء الأرقام المستثناة",
+        labelAr = "الكل ما عدا المستثنين",
+        subtitleAr = "يسجّل تلقائياً جميع المكالمات باستثناء قائمة «المستثنين من التسجيل»",
     );
 
     companion object {
@@ -42,6 +42,9 @@ internal data class RecordingProfile(
     val bitRate: Int,
     val extension: String,
     val mimeType: String,
+    val channels: Int = 1,
+    val formatKey: String = "M4A",
+    val qualityKey: String = "MEDIUM",
 )
 
 internal object CallRecordingPolicy {
@@ -53,6 +56,9 @@ internal object CallRecordingPolicy {
             bitRate = 64_000,
             extension = "m4a",
             mimeType = "audio/mp4",
+            channels = 1,
+            formatKey = "M4A",
+            qualityKey = "MEDIUM",
         ),
         RecordingProfile(
             outputFormat = MediaRecorder.OutputFormat.THREE_GPP,
@@ -61,6 +67,9 @@ internal object CallRecordingPolicy {
             bitRate = 12_200,
             extension = "3gp",
             mimeType = "audio/3gpp",
+            channels = 1,
+            formatKey = "THREE_GP",
+            qualityKey = "MEDIUM",
         ),
         RecordingProfile(
             outputFormat = MediaRecorder.OutputFormat.MPEG_4,
@@ -69,6 +78,9 @@ internal object CallRecordingPolicy {
             bitRate = 96_000,
             extension = "m4a",
             mimeType = "audio/mp4",
+            channels = 1,
+            formatKey = "M4A",
+            qualityKey = "HIGH",
         ),
     )
 
@@ -80,6 +92,9 @@ internal object CallRecordingPolicy {
             bitRate = 96_000,
             extension = "m4a",
             mimeType = "audio/mp4",
+            channels = 1,
+            formatKey = "M4A",
+            qualityKey = "HIGH",
         ),
         RecordingProfile(
             outputFormat = MediaRecorder.OutputFormat.MPEG_4,
@@ -88,6 +103,9 @@ internal object CallRecordingPolicy {
             bitRate = 64_000,
             extension = "m4a",
             mimeType = "audio/mp4",
+            channels = 1,
+            formatKey = "M4A",
+            qualityKey = "MEDIUM",
         ),
         RecordingProfile(
             outputFormat = MediaRecorder.OutputFormat.THREE_GPP,
@@ -96,6 +114,9 @@ internal object CallRecordingPolicy {
             bitRate = 12_200,
             extension = "3gp",
             mimeType = "audio/3gpp",
+            channels = 1,
+            formatKey = "THREE_GP",
+            qualityKey = "MEDIUM",
         ),
     )
 
@@ -115,6 +136,15 @@ internal object CallRecordingPolicy {
         else -> "audio/mp4"
     }
 
+    fun formatBadgeForExtension(ext: String): String = when (ext.lowercase()) {
+        "m4a", "mp4" -> "M4A"
+        "wav" -> "WAV"
+        "aac" -> "AAC"
+        "amr" -> "AMR"
+        "3gp" -> "3GP"
+        else -> ext.uppercase().ifBlank { "AUDIO" }
+    }
+
     fun parseNumberList(raw: String): List<String> = raw
         .split('\n', ',', ';')
         .map { it.trim() }
@@ -127,6 +157,12 @@ internal object CallRecordingPolicy {
         .distinctBy { ArabicPhoneUtils.digitsOnly(it).takeLast(9) }
         .joinToString("\n")
 
+    fun isNumberInList(raw: String, number: String): Boolean {
+        val clean = number.trim()
+        if (ArabicPhoneUtils.digitsOnly(clean).isEmpty()) return false
+        return parseNumberList(raw).any { ArabicPhoneUtils.numbersMatch(it, clean) }
+    }
+
     fun addNumber(raw: String, number: String): String {
         val clean = number.trim()
         if (ArabicPhoneUtils.digitsOnly(clean).isEmpty()) return raw
@@ -135,9 +171,63 @@ internal object CallRecordingPolicy {
         return serializeNumberList(existing + clean)
     }
 
+    fun addNumbers(raw: String, numbers: Collection<String>): String {
+        var current = parseNumberList(raw)
+        numbers.forEach { n ->
+            val clean = n.trim()
+            if (ArabicPhoneUtils.digitsOnly(clean).isNotEmpty() &&
+                current.none { ArabicPhoneUtils.numbersMatch(it, clean) }
+            ) {
+                current = current + clean
+            }
+        }
+        return serializeNumberList(current)
+    }
+
     fun removeNumber(raw: String, number: String): String {
         val filtered = parseNumberList(raw).filterNot { ArabicPhoneUtils.numbersMatch(it, number) }
         return serializeNumberList(filtered)
+    }
+
+    fun removeNumbers(raw: String, numbers: Collection<String>): String {
+        val valid = numbers.map { it.trim() }.filter { ArabicPhoneUtils.digitsOnly(it).isNotEmpty() }
+        if (valid.isEmpty()) return raw
+        val filtered = parseNumberList(raw).filterNot { existing ->
+            valid.any { ArabicPhoneUtils.numbersMatch(existing, it) }
+        }
+        return serializeNumberList(filtered)
+    }
+
+    /**
+     * Atomically updates the target list (include or exclude) while removing any
+     * overlapping numbers from the opposite list so a contact is never both
+     * "record only" and "never record" at the same time.
+     */
+    fun applyBatchSelection(
+        targetRaw: String,
+        oppositeRaw: String,
+        selectedNumbers: Collection<String>,
+        addMode: Boolean = false,
+    ): Pair<String, String> {
+        val cleanSelected = selectedNumbers
+            .map { it.trim() }
+            .filter { ArabicPhoneUtils.digitsOnly(it).isNotEmpty() }
+            .distinctBy { ArabicPhoneUtils.digitsOnly(it).takeLast(9) }
+        val nextTarget = if (addMode) {
+            addNumbers(targetRaw, cleanSelected)
+        } else {
+            serializeNumberList(cleanSelected)
+        }
+        val nextOpposite = removeNumbers(oppositeRaw, cleanSelected)
+        return nextTarget to nextOpposite
+    }
+
+    fun moveNumberBetweenLists(
+        sourceRaw: String,
+        destinationRaw: String,
+        number: String,
+    ): Pair<String, String> {
+        return removeNumber(sourceRaw, number) to addNumber(destinationRaw, number)
     }
 
     fun shouldAutoRecord(
@@ -158,6 +248,36 @@ internal object CallRecordingPolicy {
             AutoRecordMode.ALL_EXCEPT -> !hasDigits || parseNumberList(excludeRaw).none {
                 ArabicPhoneUtils.numbersMatch(it, cleanNum)
             }
+        }
+    }
+
+    fun shouldAutoRecordForCall(
+        number: String,
+        isIncoming: Boolean,
+        modeKey: String,
+        includeRaw: String,
+        excludeRaw: String,
+        recordIncoming: Boolean = true,
+        recordOutgoing: Boolean = true,
+    ): Boolean {
+        if (isIncoming && !recordIncoming) return false
+        if (!isIncoming && !recordOutgoing) return false
+        return shouldAutoRecord(number, modeKey, includeRaw, excludeRaw)
+    }
+
+    fun buildBaseFileName(
+        patternKey: String,
+        label: String,
+        phoneNumber: String,
+        stamp: String,
+    ): String {
+        val safeRegex = Regex("[^\\p{L}\\p{N}_-]")
+        val safeLabel = label.replace(safeRegex, "_").trim('_').take(24).ifBlank { "call" }
+        val safeNumber = ArabicPhoneUtils.digitsOnly(phoneNumber).take(18).ifBlank { safeLabel }
+        return when (RecordingFilenamePattern.fromKey(patternKey)) {
+            RecordingFilenamePattern.DATE_NAME -> "${stamp}_$safeLabel"
+            RecordingFilenamePattern.NUMBER_DATE -> "${safeNumber}_$stamp"
+            RecordingFilenamePattern.NAME_DATE -> "${safeLabel}_$stamp"
         }
     }
 }

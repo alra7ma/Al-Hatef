@@ -156,7 +156,7 @@ internal fun IncomingCallAppearancePage(
             SettingsGroupedCard {
                 SettingsNavRow(
                     title = "طريقة الرد على المكالمات",
-                    subtitle = "اختر من بين 11 طريقة للرد والرفض",
+                    subtitle = "اختر من بين 7 طرق للرد والرفض",
                     valueText = settings.answerStyle.labelAr,
                     icon = Icons.Default.TouchApp,
                     iconColor = SettingsBadgeColors.Green,

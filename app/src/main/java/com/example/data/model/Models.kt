@@ -401,6 +401,13 @@ data class AppSettings(
     val recordingsRetentionDays: Int = 0, // 0=keep forever, 7, 30, 90
     val backupsFolderUri: String = "",
     val callRecordingSource: String = "AUTO", // AUTO, VOICE_CALL, VOICE_COMMUNICATION, VOICE_RECOGNITION, MIC
+    val callRecordingFormat: String = "M4A", // M4A, WAV, AAC, AMR_WB, AMR_NB, THREE_GP
+    val callRecordingQuality: String = "HIGH", // LOW, MEDIUM, HIGH, ULTRA
+    val callRecordingChannels: Int = 1, // 1=mono, 2=stereo
+    val callRecordingDelaySec: Int = 0, // 0, 1, 2, 3 seconds after connect
+    val autoRecordIncoming: Boolean = true,
+    val autoRecordOutgoing: Boolean = true,
+    val recordingFilenamePattern: String = "NAME_DATE", // NAME_DATE, DATE_NAME, NUMBER_DATE
     val autoSpeakerOnRecord: Boolean = true,
     val autoCallRecordMode: String = "OFF", // OFF, ALL, ONLY_LISTED, ALL_EXCEPT
     val autoRecordIncludeCsv: String = "",

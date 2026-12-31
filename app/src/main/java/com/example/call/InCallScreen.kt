@@ -118,9 +118,20 @@ fun InCallScreen(
             scope.launch {
                 if (needSpeaker) delay(280L)
                 val ok = withContext(Dispatchers.IO) {
-                    SpeakerCallRecorder.startRecording(context, label, settings.callRecordingSource, settings.recordingsFolderUri)
+                    SpeakerCallRecorder.startRecording(
+                        context = context,
+                        label = label,
+                        preferredSource = settings.callRecordingSource,
+                        targetFolderUri = settings.recordingsFolderUri,
+                        preferredFormat = settings.callRecordingFormat,
+                        preferredQuality = settings.callRecordingQuality,
+                        preferredChannels = settings.callRecordingChannels,
+                        filenamePattern = settings.recordingFilenamePattern,
+                        phoneNumber = state.number,
+                        direction = if (state.isIncoming) "INCOMING" else "OUTGOING",
+                    )
                 }
-                val msg = if (ok) "بدأ التسجيل (${SpeakerCallRecorder.activeSourceLabel.value})"
+                val msg = if (ok) "بدأ التسجيل (${SpeakerCallRecorder.activeFormatLabel.value})"
                 else SpeakerCallRecorder.lastError.value.ifBlank { "تعذر بدء التسجيل" }
                 Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
             }
@@ -407,9 +418,20 @@ fun InCallScreen(
                             scope.launch {
                                 if (needSpeaker) delay(280L)
                                 val ok = withContext(Dispatchers.IO) {
-                                    SpeakerCallRecorder.startRecording(context, displayTitle, settings.callRecordingSource, settings.recordingsFolderUri)
+                                    SpeakerCallRecorder.startRecording(
+                                        context = context,
+                                        label = displayTitle,
+                                        preferredSource = settings.callRecordingSource,
+                                        targetFolderUri = settings.recordingsFolderUri,
+                                        preferredFormat = settings.callRecordingFormat,
+                                        preferredQuality = settings.callRecordingQuality,
+                                        preferredChannels = settings.callRecordingChannels,
+                                        filenamePattern = settings.recordingFilenamePattern,
+                                        phoneNumber = state.number,
+                                        direction = if (state.isIncoming) "INCOMING" else "OUTGOING",
+                                    )
                                 }
-                                val msg = if (ok) "بدأ التسجيل (${SpeakerCallRecorder.activeSourceLabel.value})"
+                                val msg = if (ok) "بدأ التسجيل (${SpeakerCallRecorder.activeFormatLabel.value})"
                                 else SpeakerCallRecorder.lastError.value.ifBlank { "تعذر بدء التسجيل" }
                                 Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
                             }
