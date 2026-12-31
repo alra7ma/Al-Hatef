@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -38,8 +37,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -58,6 +60,8 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.model.AnswerStyle
 import com.example.data.model.AppSettings
+import com.example.data.model.CallDirection
+import com.example.data.model.CallLogEntry
 import com.example.system.FloatingPreviewData
 import com.example.ui.theme.AvatarColors
 import com.example.ui.theme.FavoriteGold
@@ -66,13 +70,15 @@ internal data class PreviewCallSession(
     val mode: VivoCallPreviewMode,
     val callerName: String,
     val callerNumber: String,
+    val photoUri: String? = null,
     val simSlot: Int = 1,
+    val isPlaceholderCaller: Boolean = false,
 )
 
 /**
  * Full interactive Vivo V25e mini-phone replica.
- * Supports browsing all 5 tabs (المفضلة، السجل، الأرقام، الأسماء، الإعدادات) and launching or
- * receiving live interactive calls seamlessly inside the same phone shell.
+ * Supports browsing all 5 tabs, live real contact photos, dynamic session call logging into Recents,
+ * and smooth interactive incoming/outgoing/active calls inside the same phone shell.
  */
 @Composable
 fun VivoV25eInteractivePhone(
@@ -90,23 +96,67 @@ fun VivoV25eInteractivePhone(
 ) {
     val realLogs by FloatingPreviewData.callLogs.collectAsStateWithLifecycle()
     val realContacts by FloatingPreviewData.contacts.collectAsStateWithLifecycle()
+    val sessionLogs = remember { mutableStateListOf<CallLogEntry>() }
+    var nextSessionId by remember { mutableLongStateOf(-1L) }
     var selectedTab by remember(initialTab) { mutableIntStateOf(initialTab.coerceIn(0, 4)) }
     var activeCall by remember(initialCallMode) {
         mutableStateOf(
             initialCallMode?.let { mode ->
-                val (name, num, _) = FloatingPreviewData.pickCallerSample(realLogs, realContacts)
-                PreviewCallSession(mode = mode, callerName = name, callerNumber = num)
+                val (name, num, photo) = FloatingPreviewData.pickCallerSample(realLogs, realContacts)
+                PreviewCallSession(
+                    mode = mode,
+                    callerName = name,
+                    callerNumber = num,
+                    photoUri = photo,
+                    isPlaceholderCaller = realLogs.isEmpty() && realContacts.isEmpty(),
+                )
             },
         )
+    }
+
+    // Refresh initial placeholder caller if real device data arrives right after first frame.
+    LaunchedEffect(realLogs, realContacts) {
+        val current = activeCall
+        if (current != null && current.isPlaceholderCaller && (realLogs.isNotEmpty() || realContacts.isNotEmpty())) {
+            val (name, num, photo) = FloatingPreviewData.pickCallerSample(realLogs, realContacts)
+            activeCall = current.copy(callerName = name, callerNumber = num, photoUri = photo, isPlaceholderCaller = false)
+        }
+    }
+
+    fun recordSessionCall(name: String, number: String, photoUri: String?, direction: CallDirection, durationSec: Long, simSlot: Int) {
+        val saved = realContacts.any { it.primaryNumber.endsWith(number.takeLast(8)) && number.length >= 4 }
+        sessionLogs.add(
+            0,
+            CallLogEntry(
+                id = nextSessionId--,
+                number = number,
+                cachedName = name.takeIf { it != number && it.isNotBlank() },
+                direction = direction,
+                timestamp = System.currentTimeMillis(),
+                durationSec = durationSec,
+                simSlot = simSlot,
+                isSaved = saved,
+                photoUri = photoUri,
+            ),
+        )
+        if (sessionLogs.size > 12) sessionLogs.removeAt(sessionLogs.lastIndex)
     }
 
     fun startCall(mode: VivoCallPreviewMode, name: String? = null, number: String? = null, simSlot: Int = 1) {
         val sample = FloatingPreviewData.pickCallerSample(realLogs, realContacts)
         val resolvedNumber = number?.takeIf { it.isNotBlank() } ?: sample.second
-        val resolvedName = name?.takeIf { it.isNotBlank() }
-            ?: realContacts.firstOrNull { it.primaryNumber.endsWith(resolvedNumber.takeLast(8)) }?.displayName
-            ?: resolvedNumber
-        activeCall = PreviewCallSession(mode = mode, callerName = resolvedName, callerNumber = resolvedNumber, simSlot = simSlot)
+        val matched = realContacts.firstOrNull {
+            resolvedNumber.length >= 4 && it.primaryNumber.endsWith(resolvedNumber.takeLast(8))
+        }
+        val resolvedName = name?.takeIf { it.isNotBlank() } ?: matched?.displayName ?: sample.first.takeIf { resolvedNumber == sample.second } ?: resolvedNumber
+        val resolvedPhoto = matched?.photoUri ?: if (resolvedNumber == sample.second) sample.third else null
+        activeCall = PreviewCallSession(
+            mode = mode,
+            callerName = resolvedName,
+            callerNumber = resolvedNumber,
+            photoUri = resolvedPhoto,
+            simSlot = simSlot,
+        )
     }
 
     VivoV25ePhoneShell(
@@ -134,10 +184,14 @@ fun VivoV25eInteractivePhone(
                         interactive = interactive,
                         callerNameOverride = call.callerName,
                         callerNumberOverride = call.callerNumber,
+                        callerPhotoUriOverride = call.photoUri,
                         onSelectAnswerStyle = onSelectAnswerStyle,
                         onCloseToPhone = { activeCall = null },
                         onReceiveNewCall = { startCall(VivoCallPreviewMode.INCOMING) },
                         onOpenKeypad = { activeCall = null; selectedTab = 2 },
+                        onCallLogged = { dir, sec ->
+                            recordSessionCall(call.callerName, call.callerNumber, call.photoUri, dir, sec, call.simSlot)
+                        },
                     )
                     VivoCallPreviewMode.ACTIVE -> VivoConnectedCallViewport(
                         settings = settings,
@@ -145,9 +199,13 @@ fun VivoV25eInteractivePhone(
                         isActiveMode = true,
                         callerNameOverride = call.callerName,
                         callerNumberOverride = call.callerNumber,
+                        callerPhotoUriOverride = call.photoUri,
                         onCloseToPhone = { activeCall = null },
                         onReceiveNewCall = { startCall(VivoCallPreviewMode.INCOMING) },
                         onOpenContacts = { activeCall = null; selectedTab = 3 },
+                        onCallEndedLog = { sec ->
+                            recordSessionCall(call.callerName, call.callerNumber, call.photoUri, CallDirection.INCOMING, sec, call.simSlot)
+                        },
                     )
                     VivoCallPreviewMode.OUTGOING -> VivoConnectedCallViewport(
                         settings = settings,
@@ -155,9 +213,13 @@ fun VivoV25eInteractivePhone(
                         isActiveMode = false,
                         callerNameOverride = call.callerName,
                         callerNumberOverride = call.callerNumber,
+                        callerPhotoUriOverride = call.photoUri,
                         onCloseToPhone = { activeCall = null },
                         onReceiveNewCall = { startCall(VivoCallPreviewMode.INCOMING) },
                         onOpenContacts = { activeCall = null; selectedTab = 3 },
+                        onCallEndedLog = { sec ->
+                            recordSessionCall(call.callerName, call.callerNumber, call.photoUri, CallDirection.OUTGOING, sec, call.simSlot)
+                        },
                     )
                 }
             } else {
@@ -172,6 +234,7 @@ fun VivoV25eInteractivePhone(
                     1 -> VivoRecentsViewportContent(
                         settings = settings,
                         interactive = interactive,
+                        extraSessionLogs = sessionLogs.toList(),
                         onSelectTab = { if (interactive) selectedTab = it },
                         onStartCall = { name, num -> if (interactive) startCall(VivoCallPreviewMode.OUTGOING, name, num) },
                     )
@@ -215,17 +278,8 @@ private fun VivoFavoritesViewportContent(
     val corner = settings.cardCornerRadiusDp.coerceIn(8, 28).dp
     val favorites = remember(realContacts) {
         val starred = realContacts.filter { it.isStarred }
-        val source = if (starred.isNotEmpty()) starred else realContacts.take(6)
-        if (source.isNotEmpty()) {
-            source.mapIndexed { idx, c -> Triple(c.displayName, c.primaryNumber, AvatarColors[idx % AvatarColors.size]) }
-        } else {
-            listOf(
-                Triple("أحمد محمد قطب", "01022360003", AvatarColors[0]),
-                Triple("سارة محمود", "01122334455", AvatarColors[1]),
-                Triple("محمد حسن", "01255667788", AvatarColors[2]),
-                Triple("فاطمة أحمد", "01099887766", AvatarColors[3]),
-            )
-        }
+        val source = if (starred.isNotEmpty()) starred else realContacts.take(8)
+        source.mapIndexed { idx, c -> Triple(c, AvatarColors[idx % AvatarColors.size], idx) }
     }
 
     Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
@@ -243,11 +297,7 @@ private fun VivoFavoritesViewportContent(
                     Text("المفضلة", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
                     Text("${favorites.size} جهة مفضلة", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                Surface(
-                    onClick = onSimulateIncoming,
-                    shape = RoundedCornerShape(50),
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                ) {
+                Surface(onClick = onSimulateIncoming, shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.primaryContainer) {
                     Row(
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -258,46 +308,54 @@ private fun VivoFavoritesViewportContent(
                     }
                 }
             }
-            LazyColumn(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(7.dp),
-                contentPadding = PaddingValues(bottom = 8.dp),
-            ) {
-                items(favorites, key = { "${it.first}_${it.second}" }) { (name, number, tint) ->
-                    Surface(
-                        shape = RoundedCornerShape(corner),
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
-                        border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(corner))
-                            .clickable(enabled = interactive) { onStartCall(name, number) },
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            if (favorites.isEmpty()) {
+                Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    Text("لا توجد جهات مفضلة حالياً", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(7.dp),
+                    contentPadding = PaddingValues(bottom = 8.dp),
+                ) {
+                    items(favorites, key = { "${it.first.id}_${it.first.primaryNumber}" }) { (contact, tint, _) ->
+                        Surface(
+                            shape = RoundedCornerShape(corner),
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(corner))
+                                .clickable(enabled = interactive) { onStartCall(contact.displayName, contact.primaryNumber) },
                         ) {
-                            Box(
-                                modifier = Modifier.size(40.dp).clip(CircleShape).background(tint.copy(alpha = 0.22f)),
-                                contentAlignment = Alignment.Center,
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
-                                Text(name.take(1), fontWeight = FontWeight.Bold, color = tint)
-                            }
-                            Column(modifier = Modifier.weight(1f)) {
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Icon(Icons.Default.Star, contentDescription = null, tint = FavoriteGold, modifier = Modifier.size(13.dp))
-                                    Text(name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                PreviewContactAvatar(
+                                    photoUri = contact.photoUri,
+                                    label = contact.displayName.take(1),
+                                    size = 40.dp,
+                                    bgColor = tint.copy(alpha = 0.22f),
+                                    contentColor = tint,
+                                    fontSize = 15.sp,
+                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Icon(Icons.Default.Star, contentDescription = null, tint = FavoriteGold, modifier = Modifier.size(13.dp))
+                                        Text(contact.displayName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
+                                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                                        Text(contact.primaryNumber, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                                    }
                                 }
-                                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                                    Text(number, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                                Box(
+                                    modifier = Modifier.size(34.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(Icons.Default.Call, contentDescription = "اتصال", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
                                 }
-                            }
-                            Box(
-                                modifier = Modifier.size(34.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(Icons.Default.Call, contentDescription = "اتصال", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
                             }
                         }
                     }
@@ -337,44 +395,24 @@ private fun VivoQuickSettingsViewportContent(
                     Text("جرّب المكالمات والتبويبات كما في هاتفك", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            Surface(
-                shape = RoundedCornerShape(corner),
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
+            Surface(shape = RoundedCornerShape(corner), color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("اختبار شاشات المكالمة", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                    Button(
-                        onClick = onSimulateIncoming,
-                        enabled = interactive,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
+                    Button(onClick = onSimulateIncoming, enabled = interactive, modifier = Modifier.fillMaxWidth()) {
                         Text("استقبال مكالمة واردة", fontWeight = FontWeight.Bold)
                     }
-                    OutlinedButton(
-                        onClick = onSimulateActive,
-                        enabled = interactive,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
+                    OutlinedButton(onClick = onSimulateActive, enabled = interactive, modifier = Modifier.fillMaxWidth()) {
                         Text("فتح شاشة مكالمة جارية", fontWeight = FontWeight.Bold)
                     }
-                    OutlinedButton(
-                        onClick = onSimulateOutgoing,
-                        enabled = interactive,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
+                    OutlinedButton(onClick = onSimulateOutgoing, enabled = interactive, modifier = Modifier.fillMaxWidth()) {
                         Text("إجراء مكالمة صادرة", fontWeight = FontWeight.Bold)
                     }
                 }
             }
-            Surface(
-                shape = RoundedCornerShape(corner),
-                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
+            Surface(shape = RoundedCornerShape(corner), color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f), modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("تنقل سريع", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                    Text("استعمل الشريط السفلي للتنقل بين المفضلة والسجل (30 إجراء) ولوحة الأرقام وجهات الاتصال (30 اسم).", fontSize = 11.sp, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f))
+                    Text("تجربة واقعية", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                    Text("المكالمات التي تُجريها أو تستقبلها هنا تظهر فوراً في أعلى السجل (حتى أول 30 إجراء).", fontSize = 11.sp, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f))
                 }
             }
             Spacer(Modifier.weight(1f))

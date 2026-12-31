@@ -1,13 +1,19 @@
 package com.example.ui.screens.settings
 
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListState
@@ -30,21 +36,30 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.model.AppSettings
 import com.example.data.model.CallDirection
+import com.example.data.model.SwipeAction
+import kotlin.math.roundToInt
 import com.example.data.model.formatLastNameFirst
 import com.example.ui.components.simColorFor
 import com.example.ui.components.simIconFor
@@ -63,7 +78,19 @@ internal fun PreviewCallLogCard(
     interactive: Boolean = false,
     onCardClick: (() -> Unit)? = null,
     onCallClick: (() -> Unit)? = null,
+    onSwipeAction: ((SwipeAction) -> Unit)? = null,
 ) {
+    val density = LocalDensity.current
+    val swipeThresholdPx = with(density) { 64.dp.toPx() }
+    var dragOffsetX by remember { mutableFloatStateOf(0f) }
+    var isSwiping by remember { mutableStateOf(false) }
+    val smoothOffset by animateFloatAsState(
+        targetValue = dragOffsetX,
+        animationSpec = if (isSwiping) snap() else spring(dampingRatio = 0.80f, stiffness = Spring.StiffnessMedium),
+        label = "preview_card_swipe",
+    )
+    val swipeRightEnabled = interactive && settings.swipeRightAction != SwipeAction.NONE && (settings.swipeRightAction != SwipeAction.CALL || settings.swipeCallBackEnabled)
+    val swipeLeftEnabled = interactive && settings.swipeLeftAction != SwipeAction.NONE && (settings.swipeLeftAction != SwipeAction.CALL || settings.swipeCallBackEnabled)
     val cardCorner = settings.cardCornerRadiusDp.coerceIn(8, 28).dp
     val rowVert = if (settings.compactDensity) (settings.listRowPaddingDp - 3).coerceAtLeast(5).dp else settings.listRowPaddingDp.coerceIn(6, 22).dp
     val avatarDp = settings.avatarSizeDp.coerceIn(32, 64).dp
@@ -79,15 +106,55 @@ internal fun PreviewCallLogCard(
         CallDirection.REJECTED, CallDirection.BLOCKED -> Icons.Default.Block to CallBlockedAmber
     }
 
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .then(
-                if (interactive && onCardClick != null) Modifier.clickable(onClick = onCardClick) else Modifier,
-            ),
-        shape = RoundedCornerShape(cardCorner),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-    ) {
+    Box(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(cardCorner))) {
+        if (smoothOffset > 6f && swipeRightEnabled) {
+            Box(
+                modifier = Modifier.matchParentSize().background(CallIncomingGreen.copy(alpha = 0.86f)).padding(horizontal = 16.dp),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                Text(settings.swipeRightAction.labelAr, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+            }
+        } else if (smoothOffset < -6f && swipeLeftEnabled) {
+            Box(
+                modifier = Modifier.matchParentSize().background(CallOutgoingBlue.copy(alpha = 0.86f)).padding(horizontal = 16.dp),
+                contentAlignment = Alignment.CenterEnd,
+            ) {
+                Text(settings.swipeLeftAction.labelAr, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+            }
+        }
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .offset { IntOffset(smoothOffset.roundToInt(), 0) }
+                .then(
+                    if (swipeRightEnabled || swipeLeftEnabled) {
+                        Modifier.pointerInput(swipeRightEnabled, swipeLeftEnabled, item.id) {
+                            detectHorizontalDragGestures(
+                                onDragStart = { isSwiping = true },
+                                onDragEnd = {
+                                    isSwiping = false
+                                    if (dragOffsetX > swipeThresholdPx && swipeRightEnabled) onSwipeAction?.invoke(settings.swipeRightAction)
+                                    else if (dragOffsetX < -swipeThresholdPx && swipeLeftEnabled) onSwipeAction?.invoke(settings.swipeLeftAction)
+                                    dragOffsetX = 0f
+                                },
+                                onDragCancel = { isSwiping = false; dragOffsetX = 0f },
+                                onHorizontalDrag = { change, delta ->
+                                    val maxRight = if (swipeRightEnabled) swipeThresholdPx * 1.4f else 0f
+                                    val maxLeft = if (swipeLeftEnabled) -swipeThresholdPx * 1.4f else 0f
+                                    val next = (dragOffsetX + delta).coerceIn(maxLeft, maxRight)
+                                    if (next != dragOffsetX) {
+                                        change.consume()
+                                        dragOffsetX = next
+                                    }
+                                },
+                            )
+                        }
+                    } else Modifier,
+                )
+                .then(if (interactive && onCardClick != null) Modifier.clickable(onClick = onCardClick) else Modifier),
+            shape = RoundedCornerShape(cardCorner),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        ) {
         Row(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = rowVert),
             verticalAlignment = Alignment.CenterVertically,
@@ -95,17 +162,14 @@ internal fun PreviewCallLogCard(
         ) {
             if (settings.showAvatars) {
                 Box(contentAlignment = Alignment.Center) {
-                    Box(
-                        modifier = Modifier.size(avatarDp).clip(CircleShape).background(item.avatarColor.copy(alpha = 0.22f)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = (rawName ?: item.number).take(1),
-                            fontSize = (avatarDp.value * 0.36f).coerceIn(12f, 22f).sp,
-                            fontWeight = FontWeight.Bold,
-                            color = item.avatarColor,
-                        )
-                    }
+                    PreviewContactAvatar(
+                        photoUri = item.photoUri,
+                        label = (rawName ?: item.number).take(1),
+                        size = avatarDp,
+                        bgColor = item.avatarColor.copy(alpha = 0.22f),
+                        contentColor = item.avatarColor,
+                        fontSize = (avatarDp.value * 0.36f).coerceIn(12f, 22f).sp,
+                    )
                     if (item.isStarred) {
                         Icon(
                             Icons.Default.Star,
@@ -197,6 +261,7 @@ internal fun PreviewCallLogCard(
                 }
             }
         }
+        }
     }
 }
 
@@ -224,6 +289,14 @@ internal fun PreviewCallLogDetailOverlay(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
+                PreviewContactAvatar(
+                    photoUri = detail.photoUri,
+                    label = (detail.name ?: detail.number).take(1),
+                    size = 52.dp,
+                    bgColor = detail.avatarColor.copy(alpha = 0.22f),
+                    contentColor = detail.avatarColor,
+                    fontSize = 20.sp,
+                )
                 Text(detail.name ?: detail.number, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Text(ArabicPhoneUtils.formatLtr(detail.number), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text("${detail.dayLabel} • ${detail.exactTime} • ${ArabicPhoneUtils.formatDuration(detail.durationSec)}", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)

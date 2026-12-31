@@ -4,6 +4,8 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -42,6 +44,7 @@ import com.example.call.InCallIncomingControls
 import com.example.call.resolveActiveCallBg
 import com.example.data.model.AnswerStyle
 import com.example.data.model.AppSettings
+import com.example.data.model.CallDirection
 import com.example.system.FloatingPreviewData
 import kotlinx.coroutines.delay
 
@@ -51,10 +54,12 @@ internal fun VivoIncomingCallViewport(
     interactive: Boolean,
     callerNameOverride: String? = null,
     callerNumberOverride: String? = null,
+    callerPhotoUriOverride: String? = null,
     onSelectAnswerStyle: ((AnswerStyle) -> Unit)? = null,
     onCloseToPhone: (() -> Unit)? = null,
     onReceiveNewCall: (() -> Unit)? = null,
     onOpenKeypad: (() -> Unit)? = null,
+    onCallLogged: ((direction: CallDirection, durationSec: Long) -> Unit)? = null,
 ) {
     var stage by remember { mutableStateOf("RINGING") } // RINGING, ACTIVE, REJECTED, REPLIED
     var showQuickReplies by remember { mutableStateOf(false) }
@@ -62,25 +67,37 @@ internal fun VivoIncomingCallViewport(
     var previewStyle by remember(settings.answerStyle) { mutableStateOf(settings.answerStyle) }
     val realLogs by FloatingPreviewData.callLogs.collectAsStateWithLifecycle()
     val realContacts by FloatingPreviewData.contacts.collectAsStateWithLifecycle()
-    val (fallbackName, fallbackNumber, _) = remember(realLogs, realContacts) {
+    val (fallbackName, fallbackNumber, fallbackPhoto) = remember(realLogs, realContacts) {
         FloatingPreviewData.pickCallerSample(realLogs, realContacts)
     }
     val resolvedName = callerNameOverride?.takeIf { it.isNotBlank() } ?: fallbackName
     val resolvedNumber = callerNumberOverride?.takeIf { it.isNotBlank() } ?: fallbackNumber
+    val resolvedPhoto = callerPhotoUriOverride?.takeIf { it.isNotBlank() } ?: fallbackPhoto
 
-    if (stage == "ACTIVE") {
-        VivoConnectedCallViewport(
-            settings = settings,
-            interactive = interactive,
-            isActiveMode = true,
-            callerNameOverride = resolvedName,
-            callerNumberOverride = resolvedNumber,
-            onCloseToPhone = onCloseToPhone,
-            onReceiveNewCall = { stage = "RINGING"; showQuickReplies = false },
-            onOpenContacts = onOpenKeypad ?: onCloseToPhone,
-        )
-        return
-    }
+    AnimatedContent(
+        targetState = stage == "ACTIVE",
+        transitionSpec = {
+            (fadeIn(tween(220)) + scaleIn(initialScale = 0.97f, animationSpec = tween(220))) togetherWith
+                (fadeOut(tween(160)) + scaleOut(targetScale = 1.02f, animationSpec = tween(160)))
+        },
+        label = "incoming_to_active_transition",
+    ) { isActive ->
+        if (isActive) {
+            VivoConnectedCallViewport(
+                settings = settings,
+                interactive = interactive,
+                isActiveMode = true,
+                initialElapsedSec = 0L,
+                callerNameOverride = resolvedName,
+                callerNumberOverride = resolvedNumber,
+                callerPhotoUriOverride = resolvedPhoto,
+                onCloseToPhone = onCloseToPhone,
+                onReceiveNewCall = { stage = "RINGING"; showQuickReplies = false },
+                onOpenContacts = onOpenKeypad ?: onCloseToPhone,
+                onCallEndedLog = { sec -> onCallLogged?.invoke(CallDirection.INCOMING, sec) },
+            )
+            return@AnimatedContent
+        }
 
     val effectiveSettings = remember(settings, previewStyle) {
         if (previewStyle == settings.answerStyle) settings else settings.copy(answerStyle = previewStyle)
@@ -136,6 +153,7 @@ internal fun VivoIncomingCallViewport(
                     compact = previewStyle == AnswerStyle.SWIPE_UP_DOWN && settings.answerLongerCircleDrag,
                     callerNameOverride = resolvedName,
                     callerNumberOverride = resolvedNumber,
+                    callerPhotoUriOverride = resolvedPhoto,
                     onStatusClick = null,
                 )
                 Column(
@@ -177,7 +195,7 @@ internal fun VivoIncomingCallViewport(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                if (interactive) {
+                                if (interactive && onSelectAnswerStyle != null) {
                                     Surface(
                                         shape = RoundedCornerShape(50),
                                         color = Color.Black.copy(alpha = 0.42f),
@@ -238,7 +256,12 @@ internal fun VivoIncomingCallViewport(
                                 InCallIncomingControls(
                                     settings = effectiveSettings,
                                     onAnswer = { if (interactive) stage = "ACTIVE" },
-                                    onReject = { if (interactive) stage = "REJECTED" },
+                                    onReject = {
+                                        if (interactive) {
+                                            stage = "REJECTED"
+                                            onCallLogged?.invoke(CallDirection.REJECTED, 0L)
+                                        }
+                                    },
                                     onSilenceRing = { if (interactive) feedback = "تم إسكات الرنين (معاينة)" },
                                     onToggleQuickReply = { if (interactive) showQuickReplies = true },
                                     onRemindLater = { if (interactive) feedback = "تم ضبط تذكير بعد 30 د" },
@@ -250,5 +273,6 @@ internal fun VivoIncomingCallViewport(
             }
             VivoCallNavChrome(showNavButtons = settings.inCallShowNavButtons)
         }
+    }
     }
 }

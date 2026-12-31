@@ -57,6 +57,7 @@ import kotlinx.coroutines.delay
 import com.example.data.model.AppSettings
 import com.example.data.model.CallDirection
 import com.example.data.model.CallFilter
+import com.example.data.model.CallLogEntry
 import com.example.data.model.SwipeAction
 import com.example.system.FloatingPreviewData
 import com.example.ui.theme.CallIncomingGreen
@@ -78,6 +79,7 @@ internal data class SampleRecentsItem(
     val note: String = "",
     val avatarColor: Color,
     val dayBucket: Int,
+    val photoUri: String? = null,
 )
 
 private val SAMPLE_RECENTS = listOf(
@@ -125,16 +127,20 @@ internal fun VivoV25eRecentsPreview(
 internal fun VivoRecentsViewportContent(
     settings: AppSettings,
     interactive: Boolean,
+    extraSessionLogs: List<CallLogEntry> = emptyList(),
     onSelectTab: ((Int) -> Unit)? = null,
     onStartCall: ((name: String?, number: String) -> Unit)? = null,
 ) {
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val realLogs by FloatingPreviewData.callLogs.collectAsStateWithLifecycle()
-    val previewSource = remember(realLogs) {
-        if (realLogs.isEmpty()) SAMPLE_RECENTS
+    val combinedLogs = remember(extraSessionLogs, realLogs) {
+        if (extraSessionLogs.isEmpty()) realLogs else (extraSessionLogs + realLogs).take(FloatingPreviewData.MAX_PREVIEW_ITEMS)
+    }
+    val previewSource = remember(combinedLogs) {
+        if (combinedLogs.isEmpty()) SAMPLE_RECENTS
         else {
             val palette = listOf(Color(0xFFE07A5F), Color(0xFF00897B), Color(0xFF3949AB), Color(0xFFFB8C00), Color(0xFF546E7A))
-            realLogs.take(FloatingPreviewData.MAX_PREVIEW_ITEMS).mapIndexed { idx, log ->
+            combinedLogs.take(FloatingPreviewData.MAX_PREVIEW_ITEMS).mapIndexed { idx, log ->
                 val dayLbl = ArabicPhoneUtils.formatDayHeader(log.timestamp)
                 val bucket = if (dayLbl == "اليوم") 0 else if (dayLbl == "أمس") 1 else 2
                 SampleRecentsItem(
@@ -153,6 +159,7 @@ internal fun VivoRecentsViewportContent(
                     note = log.note,
                     avatarColor = palette[idx % palette.size],
                     dayBucket = bucket,
+                    photoUri = log.photoUri,
                 )
             }
         }
@@ -174,9 +181,7 @@ internal fun VivoRecentsViewportContent(
     val grouped = remember(previewSource, activeFilter, searchQuery, settings.groupCallLog, settings.groupCallsByPerson) {
         val q = searchQuery.trim()
         val filtered = previewSource.filter { item ->
-            val matchesQuery = q.isEmpty() ||
-                item.name?.contains(q, ignoreCase = true) == true ||
-                item.number.contains(q)
+            val matchesQuery = q.isEmpty() || ArabicPhoneUtils.matchesQuery(q, item.name.orEmpty(), item.number, item.note)
             val matchesFilter = when (activeFilter) {
                 CallFilter.ALL -> true
                 CallFilter.MISSED -> item.direction == CallDirection.MISSED
@@ -230,11 +235,11 @@ internal fun VivoRecentsViewportContent(
                         Text("$totalCount مكالمة", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(34.dp).clip(CircleShape), contentAlignment = Alignment.Center) {
-                            Icon(Icons.Default.FileDownload, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(19.dp))
+                        Box(Modifier.size(34.dp).clip(CircleShape).clickable(enabled = interactive) { feedback = "تصدير $totalCount مكالمة (معاينة)" }, contentAlignment = Alignment.Center) {
+                            Icon(Icons.Default.FileDownload, contentDescription = "تصدير", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(19.dp))
                         }
-                        Box(Modifier.size(34.dp).clip(CircleShape), contentAlignment = Alignment.Center) {
-                            Icon(Icons.Default.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(19.dp))
+                        Box(Modifier.size(34.dp).clip(CircleShape).clickable(enabled = interactive) { activeFilter = CallFilter.ALL; searchQuery = ""; feedback = "تم إعادة ضبط الفلاتر والبحث" }, contentAlignment = Alignment.Center) {
+                            Icon(Icons.Default.Delete, contentDescription = "تنظيف الفلاتر", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(19.dp))
                         }
                     }
                 }
@@ -355,6 +360,14 @@ internal fun VivoRecentsViewportContent(
                                 onCallClick = {
                                     onStartCall?.invoke(item.name, item.number)
                                         ?: run { feedback = "اتصال بـ ${item.name ?: item.number}" }
+                                },
+                                onSwipeAction = { action ->
+                                    if (action == SwipeAction.CALL) {
+                                        onStartCall?.invoke(item.name, item.number)
+                                            ?: run { feedback = "اتصال بـ ${item.name ?: item.number}" }
+                                    } else {
+                                        feedback = "${action.labelAr}: ${item.name ?: item.number}"
+                                    }
                                 },
                             )
                         }

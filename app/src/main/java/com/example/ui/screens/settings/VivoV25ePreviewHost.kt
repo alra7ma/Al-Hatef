@@ -3,42 +3,33 @@ package com.example.ui.screens.settings
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
-import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.OpenInFull
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -51,26 +42,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
-import kotlin.math.roundToInt
 
 internal const val VIVO_DEFAULT_PREVIEW_SLOT_SCALE = 0.68f
 internal const val VIVO_DOCKED_TOP_LEFT_SCALE = 0.40f
@@ -85,11 +70,10 @@ internal fun rememberVivoPreviewSlotHeightDp(previewScale: Float = VIVO_DEFAULT_
 
 /**
  * Reusable in-app interactive Vivo V25e floating preview host.
- * - Starts cleanly centered below the settings header without obscuring any content.
- * - Smoothly glides and shrinks into the physical top-left corner as the user scrolls down.
- * - Uses GPU-accelerated graphicsLayer scaling/translation for fluid 60-120fps animations.
- * - Multi-touch pinch scales smoothly anywhere; single-finger taps/scrolls/swipes inside the
- *   phone screen remain completely responsive; the sleek top handle pill drags with one finger.
+ * - Opens cleanly below the measured settings header without obscuring content.
+ * - Smoothly glides and shrinks into the physical top-left corner (below the status bar) as the user scrolls.
+ * - Instant zero-lag snap() during active drag/pinch/corner-resize; spring() settles gracefully on release.
+ * - Supports one-hand corner resizing, two-finger pinch anywhere, and double-tap on the handle to expand/reset.
  */
 @Suppress("UNUSED_PARAMETER")
 @Composable
@@ -118,10 +102,11 @@ internal fun VivoV25eDraggablePreviewHost(
     val renderWPx = with(density) { renderW.toPx() }
     val renderHPx = with(density) { renderH.toPx() }
     val dockMarginXPx = with(density) { 10.dp.toPx() }
-    val dockMarginYPx = with(density) { 8.dp.toPx() }
+    // Parent Scaffold already applies statusBars insets, so dock tightly at top-left with an 8dp breathing margin.
+    val dockTopPx = with(density) { 8.dp.toPx() }
     val handleTopPx = with(density) { 26.dp.toPx() }
     val initialOffsetYPx = with(density) { initialOffsetYDp.toPx() }
-    val dockThresholdPx = with(density) { (initialOffsetYDp + phoneBaseH * initialScale * 0.65f).toPx() }.coerceAtLeast(180f)
+    val dockThresholdPx = with(density) { (initialOffsetYDp + phoneBaseH * initialScale * 0.62f).toPx() }.coerceAtLeast(180f)
 
     val rawDockProgress by remember(listState, dockThresholdPx) {
         derivedStateOf {
@@ -129,23 +114,27 @@ internal fun VivoV25eDraggablePreviewHost(
             else {
                 val raw = if (listState.firstVisibleItemIndex > 0) 1f
                 else (listState.firstVisibleItemScrollOffset / dockThresholdPx).coerceIn(0f, 1f)
-                // Smoothstep easing for natural acceleration into the top-left corner.
                 raw * raw * (3f - 2f * raw)
             }
         }
     }
 
     var hasUserDragged by remember { mutableStateOf(false) }
+    var scrolledDownWhileDetached by remember { mutableStateOf(false) }
     var userScale by remember { mutableFloatStateOf(initialScale) }
     var isPinching by remember { mutableStateOf(false) }
     var isDragging by remember { mutableStateOf(false) }
+    var isResizing by remember { mutableStateOf(false) }
     var userOffsetX by remember { mutableFloatStateOf(0f) }
     var userOffsetY by remember { mutableFloatStateOf(0f) }
 
-    // Returning to the very top gently re-attaches the preview to its clean slot.
-    LaunchedEffect(rawDockProgress) {
-        if (hasUserDragged && !isDragging && !isPinching && rawDockProgress <= 0.01f) {
+    // Only auto-reattach after the user actually scrolls away and returns to the top, never snapping right after a drag.
+    LaunchedEffect(rawDockProgress, hasUserDragged, isDragging, isPinching, isResizing) {
+        if (hasUserDragged && rawDockProgress > 0.35f) {
+            scrolledDownWhileDetached = true
+        } else if (hasUserDragged && scrolledDownWhileDetached && !isDragging && !isPinching && !isResizing && rawDockProgress <= 0.01f) {
             hasUserDragged = false
+            scrolledDownWhileDetached = false
         }
     }
 
@@ -153,36 +142,28 @@ internal fun VivoV25eDraggablePreviewHost(
     LaunchedEffect(visible) {
         if (visible) {
             showHint = true
-            delay(4200L)
+            delay(4000L)
             showHint = false
         }
     }
 
+    val directManipulation = isDragging || isPinching || isResizing
     val smoothDock by animateFloatAsState(
         targetValue = if (hasUserDragged) 0f else rawDockProgress,
         animationSpec = spring(dampingRatio = 0.86f, stiffness = Spring.StiffnessMediumLow),
         label = "vivo_dock_progress",
     )
 
-    val targetScale = if (hasUserDragged) {
-        userScale
-    } else {
-        lerpFloat(userScale, VIVO_DOCKED_TOP_LEFT_SCALE, smoothDock)
-    }
+    val targetScale = if (hasUserDragged) userScale else lerpFloat(userScale, VIVO_DOCKED_TOP_LEFT_SCALE, smoothDock)
     val smoothScale by animateFloatAsState(
         targetValue = targetScale,
-        animationSpec = if (isPinching) {
-            spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessHigh)
-        } else {
-            spring(dampingRatio = 0.84f, stiffness = Spring.StiffnessMediumLow)
-        },
+        animationSpec = if (directManipulation) snap() else spring(dampingRatio = 0.84f, stiffness = Spring.StiffnessMediumLow),
         label = "vivo_smooth_scale",
     )
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val maxWPx = with(density) { maxWidth.toPx() }
         val maxHPx = with(density) { maxHeight.toPx() }
-
         val layerFactor = (smoothScale / VIVO_BASE_RENDER_SCALE).coerceIn(0.35f, 2.2f)
         val visualWPx = renderWPx * layerFactor
         val visualHPx = renderHPx * layerFactor
@@ -190,41 +171,31 @@ internal fun VivoV25eDraggablePreviewHost(
         val expandedX = ((maxWPx - renderWPx * (userScale / VIVO_BASE_RENDER_SCALE)) / 2f).coerceAtLeast(8f)
         val expandedY = initialOffsetYPx + handleTopPx
         val autoTargetX = lerpFloat(expandedX, dockMarginXPx, smoothDock)
-        val autoTargetY = lerpFloat(expandedY, dockMarginYPx + with(density) { 12.dp.toPx() }, smoothDock)
+        val autoTargetY = lerpFloat(expandedY, dockTopPx, smoothDock)
 
         val desiredX = if (hasUserDragged) userOffsetX else autoTargetX
         val desiredY = if (hasUserDragged) userOffsetY else autoTargetY
 
         fun clampX(x: Float, wPx: Float = visualWPx): Float =
-            x.coerceIn(-(wPx * 0.28f), (maxWPx - wPx * 0.42f).coerceAtLeast(dockMarginXPx))
+            x.coerceIn(-(wPx * 0.28f), (maxWPx - wPx * 0.40f).coerceAtLeast(dockMarginXPx))
 
         fun clampY(y: Float, hPx: Float = visualHPx): Float =
-            y.coerceIn(dockMarginYPx, (maxHPx - hPx * 0.26f).coerceAtLeast(dockMarginYPx))
+            y.coerceIn(dockTopPx - with(density) { 4.dp.toPx() }, (maxHPx - hPx * 0.24f).coerceAtLeast(dockTopPx))
 
-        val smoothX by animateFloatAsState(
-            targetValue = clampX(desiredX),
-            animationSpec = if (isDragging || isPinching) {
-                spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessHigh)
-            } else {
-                spring(dampingRatio = 0.86f, stiffness = Spring.StiffnessMediumLow)
-            },
-            label = "vivo_smooth_x",
-        )
-        val smoothY by animateFloatAsState(
-            targetValue = clampY(desiredY),
-            animationSpec = if (isDragging || isPinching) {
-                spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessHigh)
-            } else {
-                spring(dampingRatio = 0.86f, stiffness = Spring.StiffnessMediumLow)
-            },
-            label = "vivo_smooth_y",
-        )
-
+        val moveSpec = if (directManipulation) snap<Float>() else spring<Float>(dampingRatio = 0.86f, stiffness = Spring.StiffnessMediumLow)
+        val smoothX by animateFloatAsState(targetValue = clampX(desiredX), animationSpec = moveSpec, label = "vivo_smooth_x")
+        val smoothY by animateFloatAsState(targetValue = clampY(desiredY), animationSpec = moveSpec, label = "vivo_smooth_y")
         val isDockedCompact = !hasUserDragged && smoothDock > 0.65f
-        val closeSizePx = with(density) { 48.dp.toPx() }
-        val handleW = with(density) { 64.dp.toPx() }
 
-        // Restore pill when hidden
+        fun expandOrReset() {
+            hasUserDragged = false
+            scrolledDownWhileDetached = false
+            userScale = initialScale
+            if (listState != null && (listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0)) {
+                scope.launch { listState.animateScrollToItem(0) }
+            }
+        }
+
         AnimatedVisibility(
             visible = !visible,
             enter = fadeIn(tween(180)) + scaleIn(spring(stiffness = Spring.StiffnessMedium)),
@@ -248,7 +219,6 @@ internal fun VivoV25eDraggablePreviewHost(
             }
         }
 
-        // Main GPU-accelerated floating phone preview (anchored physically at top-left)
         AnimatedVisibility(
             visible = visible,
             enter = fadeIn(tween(220)) + scaleIn(
@@ -260,8 +230,6 @@ internal fun VivoV25eDraggablePreviewHost(
             modifier = Modifier.fillMaxSize(),
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
-                // Scaled phone container: single-finger events pass through to interactive screen;
-                // two-finger pinch zooms smoothly anywhere on the frame.
                 Box(
                     modifier = Modifier
                         .align(AbsoluteAlignment.TopLeft)
@@ -288,12 +256,13 @@ internal fun VivoV25eDraggablePreviewHost(
                                                 userOffsetY = smoothY
                                                 userScale = smoothScale
                                                 hasUserDragged = true
+                                                scrolledDownWhileDetached = false
                                             }
                                         }
                                         val zoom = event.calculateZoom()
                                         val pan = event.calculatePan()
                                         if (zoom.isFinite() && abs(zoom - 1f) > 0.002f) {
-                                            userScale = (userScale * zoom).coerceIn(VIVO_MIN_SCALE * 0.8f, VIVO_MAX_SCALE)
+                                            userScale = (userScale * zoom).coerceIn(VIVO_MIN_SCALE * 0.78f, VIVO_MAX_SCALE)
                                         }
                                         if (pan.x != 0f || pan.y != 0f) {
                                             userOffsetX = clampX(userOffsetX + pan.x)
@@ -305,177 +274,54 @@ internal fun VivoV25eDraggablePreviewHost(
                                 if (zooming) isPinching = false
                             }
                         }
-                        .semantics { contentDescription = "معاينة Vivo V25e التفاعلية — اسحب المقبض العلوي للتحريك واقرص بإصبعين للحجم" },
+                        .semantics { contentDescription = "معاينة Vivo V25e التفاعلية" },
                 ) {
                     phoneContent(VIVO_BASE_RENDER_SCALE)
                 }
 
-                // Sleek top drag-handle capsule bar outside GPU scale so touch targets stay 48dp
-                Box(
-                    modifier = Modifier
-                        .align(AbsoluteAlignment.TopLeft)
-                        .absoluteOffset {
-                            IntOffset(
-                                x = (smoothX + visualWPx / 2f - handleW / 2f).roundToInt(),
-                                y = (smoothY - with(density) { 28.dp.toPx() }).roundToInt().coerceAtLeast(0),
-                            )
+                VivoPreviewChromeOverlays(
+                    smoothX = smoothX,
+                    smoothY = smoothY,
+                    visualWPx = visualWPx,
+                    visualHPx = visualHPx,
+                    maxWPx = maxWPx,
+                    maxHPx = maxHPx,
+                    isDockedCompact = isDockedCompact,
+                    showExpandPill = (isDockedCompact && listState != null) || (hasUserDragged && userScale < initialScale * 0.9f),
+                    showHint = showHint && !isDockedCompact && !hasUserDragged,
+                    onDismiss = onDismiss,
+                    onExpandOrReset = ::expandOrReset,
+                    onDragStart = {
+                        isDragging = true
+                        if (!hasUserDragged) {
+                            userOffsetX = smoothX
+                            userOffsetY = smoothY
+                            userScale = smoothScale
+                            hasUserDragged = true
+                            scrolledDownWhileDetached = false
                         }
-                        .minimumInteractiveComponentSize()
-                        .pointerInput(maxWPx, maxHPx) {
-                            detectDragGestures(
-                                onDragStart = {
-                                    isDragging = true
-                                    if (!hasUserDragged) {
-                                        userOffsetX = smoothX
-                                        userOffsetY = smoothY
-                                        userScale = smoothScale
-                                        hasUserDragged = true
-                                    }
-                                },
-                                onDragEnd = { isDragging = false },
-                                onDragCancel = { isDragging = false },
-                                onDrag = { change, dragAmount ->
-                                    change.consume()
-                                    userOffsetX = clampX(userOffsetX + dragAmount.x)
-                                    userOffsetY = clampY(userOffsetY + dragAmount.y)
-                                },
-                            )
+                    },
+                    onDragDelta = { dx, dy ->
+                        userOffsetX = clampX(userOffsetX + dx)
+                        userOffsetY = clampY(userOffsetY + dy)
+                    },
+                    onDragEnd = { isDragging = false },
+                    onResizeStart = {
+                        isResizing = true
+                        if (!hasUserDragged) {
+                            userOffsetX = smoothX
+                            userOffsetY = smoothY
+                            userScale = smoothScale
+                            hasUserDragged = true
+                            scrolledDownWhileDetached = false
                         }
-                        .semantics { contentDescription = "مقبض سحب المعاينة" },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Surface(
-                        shape = RoundedCornerShape(50),
-                        color = MaterialTheme.colorScheme.inverseSurface.copy(alpha = 0.68f),
-                        border = BorderStroke(0.5.dp, Color.White.copy(alpha = 0.25f)),
-                        shadowElevation = 2.dp,
-                        modifier = Modifier
-                            .then(
-                                if (isDockedCompact && listState != null) {
-                                    Modifier.clickable {
-                                        scope.launch { listState.animateScrollToItem(0) }
-                                    }
-                                } else {
-                                    Modifier
-                                },
-                            ),
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .padding(horizontal = 10.dp, vertical = 5.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .width(34.dp)
-                                    .height(4.dp)
-                                    .clip(CircleShape)
-                                    .background(Color.White.copy(alpha = 0.88f)),
-                            )
-                        }
-                    }
-                }
-
-                // Close button positioned crisply at the visual top-right corner of the scaled phone (48dp touch target)
-                Surface(
-                    onClick = onDismiss,
-                    shape = CircleShape,
-                    color = Color.Transparent,
-                    modifier = Modifier
-                        .align(AbsoluteAlignment.TopLeft)
-                        .absoluteOffset {
-                            IntOffset(
-                                x = (smoothX + visualWPx - closeSizePx * 0.56f).roundToInt()
-                                    .coerceIn(0, (maxWPx - closeSizePx).roundToInt().coerceAtLeast(0)),
-                                y = (smoothY - closeSizePx * 0.42f).roundToInt()
-                                    .coerceIn(0, (maxHPx - closeSizePx).roundToInt().coerceAtLeast(0)),
-                            )
-                        }
-                        .size(48.dp)
-                        .testTag("floating_preview_close_button")
-                        .semantics { contentDescription = "إغلاق المعاينة" },
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Surface(
-                            shape = CircleShape,
-                            color = Color(0xE61F1F23),
-                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.32f)),
-                            shadowElevation = 6.dp,
-                            modifier = Modifier.size(28.dp),
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = Icons.Default.Close,
-                                    contentDescription = null,
-                                    tint = Color.White,
-                                    modifier = Modifier.size(16.dp),
-                                )
-                            }
-                        }
-                    }
-                }
-
-                // Compact "expand" pill while docked at top-left
-                AnimatedVisibility(
-                    visible = isDockedCompact && listState != null,
-                    enter = fadeIn(tween(180)) + scaleIn(initialScale = 0.88f),
-                    exit = fadeOut(tween(120)) + scaleOut(targetScale = 0.88f),
-                    modifier = Modifier
-                        .align(AbsoluteAlignment.TopLeft)
-                        .absoluteOffset {
-                            IntOffset(
-                                x = (smoothX + 2f).roundToInt().coerceAtLeast(0),
-                                y = (smoothY + visualHPx + with(density) { 4.dp.toPx() }).roundToInt(),
-                            )
-                        },
-                ) {
-                    Surface(
-                        onClick = {
-                            scope.launch { listState?.animateScrollToItem(0) }
-                        },
-                        shape = RoundedCornerShape(50),
-                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.94f),
-                        shadowElevation = 4.dp,
-                        modifier = Modifier.minimumInteractiveComponentSize(),
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            Icon(Icons.Default.OpenInFull, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(12.dp))
-                            Text("تكبير", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                        }
-                    }
-                }
-
-                // Brief helper hint underneath expanded preview
-                AnimatedVisibility(
-                    visible = showHint && !isDockedCompact && !hasUserDragged,
-                    enter = fadeIn(tween(220)),
-                    exit = fadeOut(tween(700)),
-                    modifier = Modifier
-                        .align(AbsoluteAlignment.TopLeft)
-                        .absoluteOffset {
-                            IntOffset(
-                                x = (smoothX + visualWPx / 2f - with(density) { 92.dp.toPx() }).roundToInt()
-                                    .coerceIn(8, (maxWPx - with(density) { 184.dp.toPx() }).roundToInt().coerceAtLeast(8)),
-                                y = (smoothY + visualHPx + with(density) { 6.dp.toPx() }).roundToInt(),
-                            )
-                        },
-                ) {
-                    Surface(
-                        shape = RoundedCornerShape(50),
-                        color = MaterialTheme.colorScheme.inverseSurface.copy(alpha = 0.78f),
-                    ) {
-                        Text(
-                            text = "تفاعل داخل الشاشة • اقرص للحجم",
-                            fontSize = 10.sp,
-                            color = MaterialTheme.colorScheme.inverseOnSurface,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                        )
-                    }
-                }
+                    },
+                    onResizeDelta = { dx, dy ->
+                        val delta = (dx + dy * 0.5f) / renderWPx.coerceAtLeast(1f)
+                        userScale = (userScale + delta * VIVO_BASE_RENDER_SCALE).coerceIn(VIVO_MIN_SCALE * 0.78f, VIVO_MAX_SCALE)
+                    },
+                    onResizeEnd = { isResizing = false },
+                )
             }
         }
     }

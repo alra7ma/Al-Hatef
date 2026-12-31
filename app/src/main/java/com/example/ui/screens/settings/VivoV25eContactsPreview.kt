@@ -41,6 +41,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -73,6 +74,7 @@ private data class SampleContactPreviewItem(
     val number: String,
     val tint: Color,
     val tag: String,
+    val photoUri: String? = null,
 )
 
 @Composable
@@ -112,6 +114,8 @@ internal fun VivoContactsViewportContent(
     var searchQuery by remember { mutableStateOf("") }
     var localGridOverride by remember(settings.showContactGrid) { mutableStateOf(settings.showContactGrid) }
     var selectedContact by remember { mutableStateOf<SampleContactPreviewItem?>(null) }
+    var showAddDialog by remember { mutableStateOf(false) }
+    val sessionAdded = remember { mutableStateListOf<SampleContactPreviewItem>() }
     var feedback by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(feedback) {
@@ -121,12 +125,12 @@ internal fun VivoContactsViewportContent(
         }
     }
 
-    val samples = remember(realContacts, tags) {
+    val samples = remember(realContacts, tags, sessionAdded.size) {
         val tints = AvatarColors.take(5)
-        if (realContacts.isNotEmpty()) {
+        val base = if (realContacts.isNotEmpty()) {
             realContacts.take(FloatingPreviewData.MAX_PREVIEW_ITEMS).mapIndexed { idx, c ->
                 val tagName = tags.getOrNull(idx % tags.size.coerceAtLeast(1)).orEmpty()
-                SampleContactPreviewItem(c.displayName, c.primaryNumber, tints[idx % tints.size], tagName)
+                SampleContactPreviewItem(c.displayName, c.primaryNumber, tints[idx % tints.size], tagName, c.photoUri)
             }
         } else {
             listOf(
@@ -138,12 +142,13 @@ internal fun VivoContactsViewportContent(
                 SampleContactPreviewItem("عمر خالد", "01211447788", tints[0], tags.getOrNull(2).orEmpty()),
             )
         }
+        if (sessionAdded.isEmpty()) base else (sessionAdded.toList() + base).take(FloatingPreviewData.MAX_PREVIEW_ITEMS)
     }
 
     val displayed = remember(samples, activeTag, searchQuery) {
         val q = searchQuery.trim()
         val byTag = if (activeTag == null) samples else samples.filter { it.tag == activeTag }.ifEmpty { samples }
-        if (q.isEmpty()) byTag else byTag.filter { it.name.contains(q, ignoreCase = true) || it.number.contains(q) }
+        if (q.isEmpty()) byTag else byTag.filter { ArabicPhoneUtils.matchesQuery(q, it.name, it.number, it.tag) }
     }
 
     fun handleContactTap(item: SampleContactPreviewItem) {
@@ -183,7 +188,7 @@ internal fun VivoContactsViewportContent(
                             )
                         }
                         Box(
-                            Modifier.size(34.dp).clip(CircleShape).clickable(enabled = interactive) { feedback = "إضافة جهة اتصال (معاينة)" },
+                            Modifier.size(34.dp).clip(CircleShape).clickable(enabled = interactive) { showAddDialog = true },
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(Icons.Default.PersonAdd, contentDescription = "إضافة", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
@@ -317,12 +322,7 @@ internal fun VivoContactsViewportContent(
                                         ) {
                                             if (settings.showAvatars) {
                                                 val gridAvatar = (avatarSize * if (cols >= 4) 0.72f else 0.88f).coerceIn(26.dp, 46.dp)
-                                                Box(
-                                                    modifier = Modifier.size(gridAvatar).clip(CircleShape).background(item.tint.copy(alpha = 0.2f)),
-                                                    contentAlignment = Alignment.Center,
-                                                ) {
-                                                    Text(item.name.take(1), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = item.tint)
-                                                }
+                                                PreviewContactAvatar(item.photoUri, item.name.take(1), gridAvatar, item.tint.copy(alpha = 0.2f), item.tint, 13.sp)
                                             }
                                             Text(item.name, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
                                             if (settings.contactsShowNumber && cols <= 3) {
@@ -353,12 +353,7 @@ internal fun VivoContactsViewportContent(
                                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 ) {
                                     if (settings.showAvatars) {
-                                        Box(
-                                            modifier = Modifier.size(avatarSize).clip(CircleShape).background(item.tint.copy(alpha = 0.2f)),
-                                            contentAlignment = Alignment.Center,
-                                        ) {
-                                            Text(item.name.take(1), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = item.tint)
-                                        }
+                                        PreviewContactAvatar(item.photoUri, item.name.take(1), avatarSize, item.tint.copy(alpha = 0.2f), item.tint, 14.sp)
                                     }
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(item.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -411,12 +406,7 @@ internal fun VivoContactsViewportContent(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Box(
-                            modifier = Modifier.size(52.dp).clip(CircleShape).background(detail.tint.copy(alpha = 0.22f)),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(detail.name.take(1), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = detail.tint)
-                        }
+                        PreviewContactAvatar(detail.photoUri, detail.name.take(1), 56.dp, detail.tint.copy(alpha = 0.22f), detail.tint, 20.sp)
                         Text(detail.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
                         Text(ArabicPhoneUtils.formatLtr(detail.number), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -443,6 +433,18 @@ internal fun VivoContactsViewportContent(
                     }
                 }
             }
+        }
+
+        if (showAddDialog) {
+            PreviewAddContactDialogOverlay(
+                onSave = { name, number ->
+                    val tint = AvatarColors[sessionAdded.size % AvatarColors.size]
+                    sessionAdded.add(0, SampleContactPreviewItem(name, number, tint, tags.firstOrNull().orEmpty()))
+                    showAddDialog = false
+                    feedback = "تمت إضافة $name للمعاينة"
+                },
+                onDismiss = { showAddDialog = false },
+            )
         }
 
         AnimatedVisibility(

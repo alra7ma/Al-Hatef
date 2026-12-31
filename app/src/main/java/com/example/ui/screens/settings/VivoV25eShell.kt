@@ -1,5 +1,7 @@
 package com.example.ui.screens.settings
 
+import android.content.Context
+import android.os.BatteryManager
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -33,7 +35,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -50,6 +57,7 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
@@ -58,6 +66,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import kotlin.math.roundToInt
 
 // Real Vivo V25e logical display: 1080 x 2400 px (6.44" AMOLED, exact 9:20 ratio).
@@ -295,7 +307,26 @@ internal fun VivoWaterdropNotch(modifier: Modifier = Modifier) {
 
 @Composable
 internal fun VivoV25eStatusBar(isDark: Boolean) {
-    val statusTint = if (isDark) Color.White.copy(alpha = 0.9f) else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.88f)
+    val context = LocalContext.current
+    val statusTint = if (isDark) Color.White.copy(alpha = 0.92f) else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.9f)
+    val timeFormatter = remember { SimpleDateFormat("HH:mm", Locale.US) }
+    var timeText by remember { mutableStateOf(timeFormatter.format(Date())) }
+    var batteryPct by remember {
+        mutableIntStateOf(readBatteryPercent(context))
+    }
+    LaunchedEffect(context) {
+        while (true) {
+            timeText = timeFormatter.format(Date())
+            batteryPct = readBatteryPercent(context)
+            delay(15_000L)
+        }
+    }
+    val batteryColor = when {
+        batteryPct <= 15 -> Color(0xFFEF4444)
+        batteryPct <= 25 -> Color(0xFFF59E0B)
+        else -> Color(0xFF10B981)
+    }
+    val fillFraction = (batteryPct / 100f).coerceIn(0.08f, 1f)
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Row(
             modifier = Modifier
@@ -306,7 +337,7 @@ internal fun VivoV25eStatusBar(isDark: Boolean) {
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("09:41", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = statusTint)
+                Text(timeText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = statusTint)
                 Box(Modifier.size(5.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
             }
             Spacer(Modifier.width(56.dp))
@@ -317,7 +348,7 @@ internal fun VivoV25eStatusBar(isDark: Boolean) {
                     }
                 }
                 Icon(Icons.Outlined.Wifi, contentDescription = null, tint = statusTint, modifier = Modifier.size(13.dp))
-                Text("86%", fontSize = 10.sp, fontWeight = FontWeight.Medium, color = statusTint)
+                Text("$batteryPct%", fontSize = 10.sp, fontWeight = FontWeight.Medium, color = statusTint)
                 Canvas(modifier = Modifier.size(width = 18.dp, height = 9.dp)) {
                     drawRoundRect(
                         color = statusTint,
@@ -326,9 +357,9 @@ internal fun VivoV25eStatusBar(isDark: Boolean) {
                         style = Stroke(width = 1.4f),
                     )
                     drawRoundRect(
-                        color = Color(0xFF10B981),
+                        color = batteryColor,
                         topLeft = Offset(2f, 2f),
-                        size = Size((size.width - 6.5f) * 0.86f, size.height - 4f),
+                        size = Size((size.width - 6.5f) * fillFraction, size.height - 4f),
                         cornerRadius = CornerRadius(1.5f, 1.5f),
                     )
                     drawRect(
@@ -340,6 +371,12 @@ internal fun VivoV25eStatusBar(isDark: Boolean) {
             }
         }
     }
+}
+
+private fun readBatteryPercent(context: Context): Int {
+    val bm = context.getSystemService(Context.BATTERY_SERVICE) as? BatteryManager ?: return 86
+    val cap = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+    return if (cap in 1..100) cap else 86
 }
 
 /**

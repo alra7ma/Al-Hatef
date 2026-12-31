@@ -259,11 +259,14 @@ internal fun AlHatefRoot(
     }
     if (selectedTab == AppTab.TOOLS && toolsDest == ToolsDestination.CALL_PREVIEW) {
         BackHandler { viewModel.goBackFromTools() }
+        val (previewName, previewNumber, _) = remember(allCallLogs, allContacts) {
+            com.example.system.FloatingPreviewData.pickCallerSample(allCallLogs, allContacts)
+        }
         InCallScreen(
             state = ActiveCallUiState(
                 hasCall = true,
-                number = "01022360003",
-                callerName = "الرحمة للألوميتال - أحمد قطب",
+                number = previewNumber,
+                callerName = previewName,
                 callState = Call.STATE_ACTIVE,
                 isIncoming = false,
             ),

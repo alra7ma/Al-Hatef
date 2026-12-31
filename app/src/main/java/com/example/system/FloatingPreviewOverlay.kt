@@ -12,6 +12,7 @@ import android.view.Gravity
 import android.view.WindowManager
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -20,6 +21,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,8 +39,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -204,6 +208,8 @@ object FloatingPreviewOverlay {
             @Suppress("DEPRECATION")
             WindowManager.LayoutParams.TYPE_PHONE
         }
+        val statusResId = appCtx.resources.getIdentifier("status_bar_height", "dimen", "android")
+        val statusBarPx = if (statusResId > 0) appCtx.resources.getDimensionPixelSize(statusResId) else (28f * density).roundToInt()
         val lp = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.WRAP_CONTENT,
@@ -212,10 +218,10 @@ object FloatingPreviewOverlay {
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT,
         ).apply {
-            // Anchor cleanly at physical top-left so the overlay never covers center content on launch.
+            // Anchor cleanly at physical top-left below the status bar so center content stays clear.
             gravity = Gravity.TOP or Gravity.LEFT
             x = (10f * density).roundToInt()
-            y = (68f * density).roundToInt()
+            y = statusBarPx + (8f * density).roundToInt()
         }
 
         val safeOwner = SafeOverlayOwner().apply { attach() }
@@ -240,6 +246,10 @@ object FloatingPreviewOverlay {
                             scale = scale,
                             onZoomBy = { factor ->
                                 scaleFlow.value = clampPreviewScale(scaleFlow.value * factor)
+                                clampAndUpdateLayout(appCtx)
+                            },
+                            onSetScale = { target ->
+                                scaleFlow.value = clampPreviewScale(target)
                                 clampAndUpdateLayout(appCtx)
                             },
                             onDragBy = { dx, dy -> moveBy(appCtx, dx, dy) },
@@ -314,6 +324,7 @@ private fun FloatingPhonePreview(
     mode: FloatingPreviewMode,
     scale: Float,
     onZoomBy: (Float) -> Unit,
+    onSetScale: (Float) -> Unit,
     onDragBy: (Float, Float) -> Unit,
     onSelectAnswerStyle: (com.example.data.model.AnswerStyle) -> Unit,
     onClose: () -> Unit,
@@ -324,23 +335,27 @@ private fun FloatingPhonePreview(
     val realHeightDp: Dp = (dm.heightPixels / dm.density.coerceAtLeast(1f)).coerceIn(560f, 1100f).dp
     val baseRenderScale = (realWidthDp.value * 0.56f) / VIVO_BASE_SCREEN_W_DP.value
     var isPinching by remember { mutableStateOf(false) }
+    // Commit layout scale after pinch completes so WindowManager bounds fit without clipping during zoom.
+    var committedScale by remember { mutableFloatStateOf(scale) }
+
+    LaunchedEffect(scale, isPinching) {
+        if (!isPinching) {
+            committedScale = scale
+        }
+    }
 
     val smoothScale by animateFloatAsState(
         targetValue = scale,
-        animationSpec = if (isPinching) {
-            spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessHigh)
-        } else {
-            spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow)
-        },
+        animationSpec = if (isPinching) snap() else spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow),
         label = "floating_overlay_scale",
     )
-    val layerFactor = (smoothScale / DEFAULT_PREVIEW_SCALE).coerceIn(0.62f, 2.0f)
+    val effectiveRenderScale = (baseRenderScale * (committedScale / DEFAULT_PREVIEW_SCALE)).coerceIn(0.45f, 1.50f)
+    val layerFactor = (smoothScale / committedScale.coerceAtLeast(0.3f)).coerceIn(0.55f, 1.85f)
 
     Box(
         modifier = Modifier
             .wrapContentSize()
             .pointerInput(Unit) {
-                // Only intercept multi-touch pinch/pan so single-finger taps/scrolls/swipes work inside the phone screen.
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                     var zooming = false
@@ -362,17 +377,24 @@ private fun FloatingPhonePreview(
                     if (zooming) isPinching = false
                 }
             }
-            .semantics { contentDescription = "معاينة الهاتف العائمة التفاعلية — اسحب المقبض العلوي للتحريك واقرص بإصبعين للحجم" },
+            .semantics { contentDescription = "معاينة الهاتف العائمة التفاعلية — اسحب المقبض العلوي أو انقر مرتين لتغيير الحجم" },
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(2.dp),
-            modifier = Modifier.padding(top = 6.dp, end = 12.dp, start = 4.dp, bottom = 6.dp),
+            modifier = Modifier.padding(top = 6.dp, end = 14.dp, start = 6.dp, bottom = 8.dp),
         ) {
-            // Sleek single-finger drag handle bar above the phone frame
             Box(
                 modifier = Modifier
                     .minimumInteractiveComponentSize()
+                    .pointerInput(scale) {
+                        detectTapGestures(
+                            onDoubleTap = {
+                                val next = if (scale > 0.80f) DEFAULT_PREVIEW_SCALE else 0.98f
+                                onSetScale(next)
+                            },
+                        )
+                    }
                     .pointerInput(Unit) {
                         detectDragGestures { change, dragAmount ->
                             change.consume()
@@ -384,15 +406,15 @@ private fun FloatingPhonePreview(
                 Surface(
                     shape = RoundedCornerShape(50),
                     color = Color(0xCC1F1F23),
-                    border = BorderStroke(0.5.dp, Color.White.copy(alpha = 0.25f)),
+                    border = BorderStroke(0.5.dp, Color.White.copy(alpha = 0.28f)),
                 ) {
-                    Box(modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)) {
+                    Box(modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
                         Box(
                             modifier = Modifier
-                                .width(32.dp)
+                                .width(34.dp)
                                 .height(4.dp)
                                 .clip(CircleShape)
-                                .background(Color.White.copy(alpha = 0.85f)),
+                                .background(Color.White.copy(alpha = 0.88f)),
                         )
                     }
                 }
@@ -412,7 +434,7 @@ private fun FloatingPhonePreview(
                         else -> 2
                     },
                     initialCallMode = if (mode == FloatingPreviewMode.INCALL) VivoCallPreviewMode.INCOMING else null,
-                    scale = baseRenderScale,
+                    scale = effectiveRenderScale,
                     interactive = true,
                     showLabel = false,
                     onSelectAnswerStyle = onSelectAnswerStyle,

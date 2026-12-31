@@ -61,6 +61,7 @@ internal fun VivoCallHeader(
     statusAccent: Color = SalmonPrimary,
     callerNameOverride: String? = null,
     callerNumberOverride: String? = null,
+    callerPhotoUriOverride: String? = null,
     onStatusClick: (() -> Unit)?,
 ) {
     val photoScale = when (settings.inCallPhotoSize) {
@@ -78,11 +79,12 @@ internal fun VivoCallHeader(
     val numSp = (if (compact) rawNumSp.coerceAtMost(15) else rawNumSp).sp
     val realLogs by FloatingPreviewData.callLogs.collectAsStateWithLifecycle()
     val realContacts by FloatingPreviewData.contacts.collectAsStateWithLifecycle()
-    val (fallbackName, fallbackNumber, _) = remember(realLogs, realContacts) {
+    val (fallbackName, fallbackNumber, fallbackPhoto) = remember(realLogs, realContacts) {
         FloatingPreviewData.pickCallerSample(realLogs, realContacts)
     }
     val callerName = callerNameOverride?.takeIf { it.isNotBlank() } ?: fallbackName
     val callerNumber = callerNumberOverride?.takeIf { it.isNotBlank() } ?: fallbackNumber
+    val callerPhotoUri = callerPhotoUriOverride?.takeIf { it.isNotBlank() } ?: fallbackPhoto
     val country = remember(callerNumber) { ArabicPhoneUtils.detectCountry(callerNumber) }
 
     val pulseScale = if (showPulse) {
@@ -122,19 +124,32 @@ internal fun VivoCallHeader(
                             .background(SalmonPrimary.copy(alpha = 0.22f)),
                     )
                 }
-                Box(
-                    modifier = Modifier
-                        .size(avatarSizeDp)
-                        .clip(CircleShape)
-                        .background(Brush.linearGradient(listOf(SalmonPrimary, SalmonDeep))),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = ArabicPhoneUtils.initialsOf(callerName),
-                        color = Color.White,
-                        fontSize = (avatarSizeVal * 0.34f).sp,
-                        fontWeight = FontWeight.Bold,
+                val fallbackAvatar: @Composable () -> Unit = {
+                    Box(
+                        modifier = Modifier
+                            .size(avatarSizeDp)
+                            .clip(CircleShape)
+                            .background(Brush.linearGradient(listOf(SalmonPrimary, SalmonDeep))),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = ArabicPhoneUtils.initialsOf(callerName),
+                            color = Color.White,
+                            fontSize = (avatarSizeVal * 0.34f).sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                }
+                if (!callerPhotoUri.isNullOrBlank()) {
+                    com.example.ui.components.LocalContactPhoto(
+                        photoUri = callerPhotoUri,
+                        contentDescription = callerName,
+                        size = avatarSizeDp,
+                        modifier = Modifier.size(avatarSizeDp).clip(CircleShape),
+                        fallback = fallbackAvatar,
                     )
+                } else {
+                    fallbackAvatar()
                 }
             }
             Spacer(Modifier.height(if (compact) 8.dp else 14.dp))

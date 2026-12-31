@@ -119,15 +119,19 @@ internal fun VivoConnectedCallViewport(
     settings: AppSettings,
     interactive: Boolean,
     isActiveMode: Boolean,
+    initialElapsedSec: Long = if (isActiveMode) 102L else 0L,
     callerNameOverride: String? = null,
     callerNumberOverride: String? = null,
+    callerPhotoUriOverride: String? = null,
     onCloseToPhone: (() -> Unit)? = null,
     onReceiveNewCall: (() -> Unit)? = null,
     onOpenContacts: (() -> Unit)? = null,
+    onCallEndedLog: ((durationSec: Long) -> Unit)? = null,
 ) {
     var isConnected by remember(isActiveMode) { mutableStateOf(isActiveMode) }
+    var isRingingRemote by remember(isActiveMode) { mutableStateOf(false) }
     var callEnded by remember(isActiveMode) { mutableStateOf(false) }
-    var elapsedSec by remember(isActiveMode) { mutableLongStateOf(if (isActiveMode) 102L else 0L) }
+    var elapsedSec by remember(isActiveMode, initialElapsedSec) { mutableLongStateOf(initialElapsedSec) }
     var isMuted by remember { mutableStateOf(false) }
     var isSpeaker by remember { mutableStateOf(false) }
     var isHeld by remember { mutableStateOf(false) }
@@ -136,6 +140,13 @@ internal fun VivoConnectedCallViewport(
     var isRecording by remember { mutableStateOf(false) }
     var feedback by remember { mutableStateOf<String?>(null) }
 
+    LaunchedEffect(isConnected, callEnded) {
+        if (!isConnected && !callEnded) {
+            isRingingRemote = false
+            delay(1600L)
+            isRingingRemote = true
+        }
+    }
     LaunchedEffect(isConnected, isHeld, callEnded) {
         if (isConnected && !isHeld && !callEnded) {
             while (true) {
@@ -175,11 +186,12 @@ internal fun VivoConnectedCallViewport(
     }
     val realLogs by FloatingPreviewData.callLogs.collectAsStateWithLifecycle()
     val realContacts by FloatingPreviewData.contacts.collectAsStateWithLifecycle()
-    val (fallbackName, fallbackNumber, _) = remember(realLogs, realContacts) {
+    val (fallbackName, fallbackNumber, fallbackPhoto) = remember(realLogs, realContacts) {
         FloatingPreviewData.pickCallerSample(realLogs, realContacts)
     }
     val callerName = callerNameOverride?.takeIf { it.isNotBlank() } ?: fallbackName
     val callerNumber = callerNumberOverride?.takeIf { it.isNotBlank() } ?: fallbackNumber
+    val callerPhoto = callerPhotoUriOverride?.takeIf { it.isNotBlank() } ?: fallbackPhoto
     val previewState = ActiveCallUiState(
         hasCall = true,
         number = callerNumber,
@@ -197,11 +209,12 @@ internal fun VivoConnectedCallViewport(
     val statusText = when {
         callEnded -> "انتهت المكالمة"
         isHeld -> "المكالمة معلّقة"
-        isConnected -> "مكالمة جارية"
+        isConnected -> if (isRecording) "● جارٍ التسجيل" else "مكالمة جارية"
+        isRingingRemote -> "يرن الآن..."
         else -> "جارٍ الاتصال..."
     }
     val statusColor = when {
-        callEnded -> Color(0xFFEF4444)
+        callEnded || isRecording -> Color(0xFFEF4444)
         isHeld -> Color(0xFFFFB74D)
         isConnected -> CallIncomingGreen
         else -> CallOutgoingBlue
@@ -237,6 +250,7 @@ internal fun VivoConnectedCallViewport(
                     statusAccent = statusColor,
                     callerNameOverride = callerName,
                     callerNumberOverride = callerNumber,
+                    callerPhotoUriOverride = callerPhoto,
                     onStatusClick = if (interactive && !callEnded) {
                         {
                             if (isConnected) {
@@ -335,12 +349,14 @@ internal fun VivoConnectedCallViewport(
                         compactPreview = true,
                         onEnd = {
                             if (interactive) {
+                                val recordedSec = elapsedSec
                                 isMuted = false
                                 isSpeaker = false
                                 isHeld = false
                                 isRecording = false
                                 activePanel = null
                                 callEnded = true
+                                onCallEndedLog?.invoke(recordedSec)
                             }
                         },
                     )

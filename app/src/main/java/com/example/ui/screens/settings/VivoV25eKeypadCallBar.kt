@@ -1,5 +1,9 @@
 package com.example.ui.screens.settings
 
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -15,12 +19,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -30,8 +38,10 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.model.AppSettings
@@ -81,43 +91,64 @@ internal fun VivoV25eKeypadCallBar(
         if (settings.keypadCallButtonMode == "SWIPE") {
             var trackW by remember { mutableFloatStateOf(0f) }
             var dragX by remember { mutableFloatStateOf(0f) }
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth(settings.callButtonWidthPercent.coerceIn(0.55f, 0.92f))
-                    .height(btnH)
-                    .clip(CircleShape)
-                    .background(btnBrush)
-                    .onSizeChanged { trackW = it.width.toFloat() },
-                contentAlignment = Alignment.CenterStart,
-            ) {
-                Text("اسحب للاتصال", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.Center))
+            var dragging by remember { mutableStateOf(false) }
+            val smoothDragX by animateFloatAsState(
+                targetValue = dragX,
+                animationSpec = if (dragging) snap() else spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMedium),
+                label = "keypad_swipe_knob",
+            )
+            // Enforce LTR coordinate space so drag deltas always match knob direction accurately.
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                 Box(
                     modifier = Modifier
-                        .offset { IntOffset(dragX.roundToInt(), 0) }
-                        .padding(horizontal = 4.dp)
-                        .size(btnH - 8.dp)
+                        .fillMaxWidth(settings.callButtonWidthPercent.coerceIn(0.58f, 0.92f))
+                        .height(btnH)
                         .clip(CircleShape)
-                        .background(Color.White)
-                        .then(
-                            if (interactive) {
-                                Modifier.pointerInput(trackW) {
-                                    detectHorizontalDragGestures(
-                                        onDragEnd = {
-                                            if (trackW > 0f && dragX > trackW * 0.45f) onPlaceCall(activeSim)
-                                            dragX = 0f
-                                        },
-                                        onDragCancel = { dragX = 0f },
-                                        onHorizontalDrag = { _, delta ->
-                                            val maxDrag = (trackW - btnH.toPx()).coerceAtLeast(0f)
-                                            dragX = (dragX + delta).coerceIn(0f, maxDrag)
-                                        },
-                                    )
-                                }
-                            } else Modifier,
-                        ),
-                    contentAlignment = Alignment.Center,
+                        .background(btnBrush)
+                        .onSizeChanged { trackW = it.width.toFloat() },
+                    contentAlignment = Alignment.CenterStart,
                 ) {
-                    Icon(callButtonIconFor(settings.callButtonIcon), contentDescription = null, tint = SalmonDeep, modifier = Modifier.size(22.dp))
+                    Row(
+                        modifier = Modifier.align(Alignment.Center).padding(start = 18.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text("اسحب للاتصال", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = Color.White.copy(alpha = 0.82f), modifier = Modifier.size(16.dp))
+                    }
+                    Box(
+                        modifier = Modifier
+                            .offset { IntOffset(smoothDragX.roundToInt(), 0) }
+                            .padding(horizontal = 4.dp)
+                            .size(btnH - 8.dp)
+                            .clip(CircleShape)
+                            .background(Color.White)
+                            .then(
+                                if (interactive) {
+                                    Modifier.pointerInput(trackW) {
+                                        detectHorizontalDragGestures(
+                                            onDragStart = { dragging = true },
+                                            onDragEnd = {
+                                                dragging = false
+                                                if (trackW > 0f && dragX > trackW * 0.42f) onPlaceCall(activeSim)
+                                                dragX = 0f
+                                            },
+                                            onDragCancel = {
+                                                dragging = false
+                                                dragX = 0f
+                                            },
+                                            onHorizontalDrag = { _, delta ->
+                                                val maxDrag = (trackW - btnH.toPx()).coerceAtLeast(0f)
+                                                dragX = (dragX + delta).coerceIn(0f, maxDrag)
+                                            },
+                                        )
+                                    }
+                                } else Modifier,
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(callButtonIconFor(settings.callButtonIcon), contentDescription = null, tint = SalmonDeep, modifier = Modifier.size(22.dp))
+                    }
                 }
             }
         } else {

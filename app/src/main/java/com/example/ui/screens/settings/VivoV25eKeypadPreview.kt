@@ -42,7 +42,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -108,8 +112,11 @@ internal fun VivoKeypadViewportContent(
     }
     var input by remember { mutableStateOf("") }
     var feedback by remember { mutableStateOf<String?>(null) }
+    var activeUssdCode by remember { mutableStateOf<String?>(null) }
     val activeSim = settings.defaultSim
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val clipboardManager = LocalClipboardManager.current
+    val haptics = LocalHapticFeedback.current
 
     LaunchedEffect(feedback) {
         if (feedback != null) {
@@ -118,21 +125,29 @@ internal fun VivoKeypadViewportContent(
         }
     }
 
-    val match = remember(input, realContacts) {
-        val digits = input.filter { it.isDigit() }
-        if (digits.length < 2) null
-        else realContacts.firstOrNull { c ->
-            c.primaryNumber.replace(Regex("[^0-9]"), "").contains(digits) || c.displayName.contains(input, ignoreCase = true)
-        }
+    val matches = remember(input, realContacts) {
+        val q = input.trim()
+        val digits = q.filter { it.isDigit() }
+        if (q.length < 2) emptyList()
+        else realContacts.filter { c ->
+            ArabicPhoneUtils.matchesQuery(q, c.displayName, c.primaryNumber) ||
+                (digits.length >= 2 && (ArabicPhoneUtils.toT9(c.displayName).contains(digits) || ArabicPhoneUtils.wordInitialsT9(c.displayName).contains(digits)))
+        }.take(3)
     }
 
     fun placeCall(simSlot: Int) {
         val target = input.ifBlank { sampleNum }
         if (input.isBlank()) {
             input = target
+            feedback = "تم تعبئة آخر رقم — اضغط للاتصال"
             return
         }
-        onStartCall?.invoke(match?.displayName, target, simSlot)
+        if (target.startsWith("*") && target.endsWith("#")) {
+            activeUssdCode = target
+            return
+        }
+        val firstMatch = matches.firstOrNull { it.primaryNumber.endsWith(target.takeLast(8)) } ?: matches.firstOrNull()
+        onStartCall?.invoke(firstMatch?.displayName, target, simSlot)
             ?: run { feedback = "جارٍ الاتصال بـ $target" }
     }
 
@@ -216,20 +231,35 @@ internal fun VivoKeypadViewportContent(
                     }
                 }
 
-                if (match != null) {
-                    Surface(
-                        onClick = { if (interactive) onStartCall?.invoke(match.displayName, match.primaryNumber, activeSim) },
-                        shape = RoundedCornerShape(14.dp),
-                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.72f),
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                if (matches.isNotEmpty()) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Text(match.displayName, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                            Text(ArabicPhoneUtils.formatLtr(match.primaryNumber), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                        matches.forEach { matched ->
+                            Surface(
+                                onClick = { if (interactive) onStartCall?.invoke(matched.displayName, matched.primaryNumber, activeSim) },
+                                shape = RoundedCornerShape(14.dp),
+                                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.78f),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    PreviewContactAvatar(
+                                        photoUri = matched.photoUri,
+                                        label = matched.displayName.take(1),
+                                        size = 28.dp,
+                                        bgColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f),
+                                        contentColor = MaterialTheme.colorScheme.primary,
+                                        fontSize = 11.sp,
+                                    )
+                                    Text(matched.displayName, fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                                    Text(ArabicPhoneUtils.formatLtr(matched.primaryNumber), fontSize = 10.sp, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                                }
+                            }
                         }
                     }
                 } else if (settings.keypadShowPasteButton && input.isEmpty()) {
@@ -261,7 +291,14 @@ internal fun VivoKeypadViewportContent(
                             modifier = Modifier
                                 .size(40.dp)
                                 .clip(CircleShape)
-                                .then(if (interactive && input.isNotEmpty() && settings.keypadShowCopyButton) Modifier.clickable { feedback = "تم نسخ الرقم" } else Modifier),
+                                .then(
+                                    if (interactive && input.isNotEmpty() && settings.keypadShowCopyButton) {
+                                        Modifier.clickable {
+                                            clipboardManager.setText(AnnotatedString(input))
+                                            feedback = "تم نسخ الرقم للحافظة"
+                                        }
+                                    } else Modifier,
+                                ),
                             contentAlignment = Alignment.Center,
                         ) {
                             if (input.isNotEmpty() && settings.keypadShowCopyButton) {
@@ -345,8 +382,12 @@ internal fun VivoKeypadViewportContent(
                                             .then(
                                                 if (interactive) {
                                                     Modifier.combinedClickable(
-                                                        onClick = { if (input.length < 18) input += key.digit },
+                                                        onClick = {
+                                                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                            if (input.length < 18) input += key.digit
+                                                        },
                                                         onLongClick = {
+                                                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                                                             when (key.digit) {
                                                                 '0' -> if (input.length < 18) input += '+'
                                                                 '#' -> if (settings.prayerModeOnHashLongPress) feedback = "وضع الصلاة مفعّل (معاينة)"
@@ -394,6 +435,12 @@ internal fun VivoKeypadViewportContent(
             VivoV25eBottomNavBar(selectedTabIndex = 2, isDark = isDark, onSelectTab = onSelectTab)
         }
 
+        if (activeUssdCode != null) {
+            PreviewUssdDialogOverlay(
+                code = activeUssdCode.orEmpty(),
+                onDismiss = { activeUssdCode = null },
+            )
+        }
         if (feedback != null) {
             Surface(
                 shape = RoundedCornerShape(50),
