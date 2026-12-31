@@ -20,10 +20,12 @@ import com.example.data.model.CallStats
 import com.example.data.model.ContactEntry
 import com.example.data.model.ToolsDestination
 import com.example.ui.screens.ToolsHubGrid
+import com.example.ui.screens.settings.CallRecordingsPage
 import com.example.ui.screens.tools.AnalyticsScreen
 import com.example.ui.screens.tools.AppearanceScreen
 import com.example.ui.screens.tools.AutomationScreen
 import com.example.ui.screens.tools.BlocklistScreen
+import com.example.ui.screens.tools.CallerAnnouncementScreen
 import com.example.ui.screens.tools.CrmAndQueueScreen
 import com.example.ui.screens.tools.DiagnosticsAndBackupScreen
 import com.example.ui.screens.tools.DriverModePanel
@@ -85,6 +87,9 @@ internal fun ToolsDestinationRouter(
             notesCount = callNotes.size,
             quickRepliesCount = quickReplies.size,
             ussdCount = ussdCodes.size,
+            announceCallerEnabled = settings.announceCallerEnabled,
+            announceRepeatCount = settings.announceRepeatCount,
+            announceSpeechRate = settings.announceSpeechRate,
             onOpen = { viewModel.openTools(it) },
         )
         ToolsDestination.BLOCKLIST -> {
@@ -323,6 +328,22 @@ internal fun ToolsDestinationRouter(
             onCopy = { viewModel.telecom.copyToClipboard("my_card", it); viewModel.showMessage("تم نسخ بيانات بطاقتك الشخصية") },
             onShowMessage = { viewModel.showMessage(it) },
             onBack = { viewModel.goBackFromTools() },
+        )
+        ToolsDestination.CALLER_ANNOUNCEMENT -> CallerAnnouncementScreen(
+            settings = settings,
+            onUpdateSettings = { viewModel.updateSettings(it) },
+            onTestSpeak = { phrase, rate, pitch ->
+                viewModel.telecom.speakArabic(phrase, speechRate = rate, pitch = pitch)
+            },
+            onStopSpeak = { viewModel.telecom.stopSpeaking() },
+            onBack = { viewModel.goBackFromTools() },
+        )
+        ToolsDestination.CALL_RECORDINGS -> CallRecordingsPage(
+            settings = settings,
+            allContacts = allContacts,
+            onUpdateSettings = { viewModel.updateSettings(it) },
+            onBack = { viewModel.goBackFromTools() },
+            onShowMessage = { viewModel.showMessage(it) },
         )
         ToolsDestination.CALL_PREVIEW -> Unit
     }

@@ -38,6 +38,7 @@ import androidx.compose.material.icons.filled.Vibration
 import androidx.compose.material.icons.filled.ViewCarousel
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import com.example.data.model.ToolsDestination
 import com.example.util.ArabicPhoneUtils
 
 internal data class SettingsSearchEntry(
@@ -48,6 +49,7 @@ internal data class SettingsSearchEntry(
     val route: SettingsRoute,
     val icon: ImageVector,
     val color: Color,
+    val targetToolsDest: ToolsDestination? = null,
 )
 
 internal fun buildSettingsSearchIndex(): List<SettingsSearchEntry> = listOf(
@@ -56,7 +58,7 @@ internal fun buildSettingsSearchIndex(): List<SettingsSearchEntry> = listOf(
     SettingsSearchEntry("نمط الرد", "المكالمات", "اختيار نمط الرد من بين 11 شكلاً للمكالمات الواردة", "نمط الرد أزرار شريط دوائر تمرير answer style", SettingsRoute.ANSWER_STYLE, Icons.Default.Swipe, SettingsBadgeColors.Green),
     SettingsSearchEntry("النغمة والاهتزاز", "المكالمات", "نغمة الرنين، نغمة لكل شريحة، اهتزاز قوي، وميض الفلاش", "نغمة رنين اهتزاز فلاش وميض صوت شريحة ringtone vibration sim", SettingsRoute.RINGTONE_VIBRATION, Icons.Default.NotificationsActive, SettingsBadgeColors.Amber),
     SettingsSearchEntry("نغمة لكل شريحة", "المكالمات", "تخصيص نغمة رنين مستقلة للشريحة 1 والشريحة 2", "نغمة شريحة 1 شريحة 2 رنين مخصص sim1 sim2 ringtone", SettingsRoute.RINGTONE_VIBRATION, Icons.Default.SimCard, SettingsBadgeColors.Blue),
-    SettingsSearchEntry("نطق اسم المتصل", "المكالمات", "نطق اسم أو رقم المتصل بالعربية أثناء الرنين", "نطق اسم متصل صوت tts announce caller", SettingsRoute.RINGTONE_VIBRATION, Icons.Default.RecordVoiceOver, SettingsBadgeColors.Emerald),
+    SettingsSearchEntry("نطق اسم المتصل", "الأدوات", "قسم مخصص في الأدوات (التكرار، السرعة، النبرة، الشروط)", "نطق اسم متصل صوت tts announce caller ادوات", SettingsRoute.MAIN, Icons.Default.RecordVoiceOver, SettingsBadgeColors.Emerald, targetToolsDest = ToolsDestination.CALLER_ANNOUNCEMENT),
     SettingsSearchEntry("تفعيل الصامت عند قلب الهاتف", "ميزات سريعة", "قلب الهاتف على وجهه يكتم الرنين فوراً", "قلب صامت كتم رنين flip silence", SettingsRoute.MAIN, Icons.Default.ScreenRotation, SettingsBadgeColors.Purple),
     SettingsSearchEntry("وضع الجيب", "ميزات سريعة", "تجاهل اللمسات غير المقصودة حين يكون الهاتف في جيبك", "وضع الجيب جيب لمسات عرضية pocket mode", SettingsRoute.MAIN, Icons.Default.Sensors, SettingsBadgeColors.Orange),
     SettingsSearchEntry("وميض الفلاش عند الرنين", "المكالمات", "تشغيل فلاش الكاميرا عند وصول مكالمة", "فلاش وميض كاميرا رنين flash alert", SettingsRoute.RINGTONE_VIBRATION, Icons.Default.FlashOn, SettingsBadgeColors.Orange),
@@ -93,7 +95,7 @@ internal fun buildSettingsSearchIndex(): List<SettingsSearchEntry> = listOf(
     SettingsSearchEntry("الشريحة المفضلة للاتصال والرسائل", "الأدوات والشرائح", "اختيار الشريحة الافتراضية أو السؤال في كل مرة", "شريحة رئيسية مفضلة اتصال رسائل default sim", SettingsRoute.TOOLS_SIMS, Icons.Default.SimCard, SettingsBadgeColors.Blue),
     SettingsSearchEntry("تسميات وألوان وأيقونات الشرائح", "الأدوات والشرائح", "تخصيص اسم ولون وأيقونة الشريحة 1 والشريحة 2 والبريد الصوتي", "اسم شريحة لون أيقونة بريد صوتي voicemail", SettingsRoute.TOOLS_SIMS, Icons.Default.Palette, SettingsBadgeColors.Teal),
     SettingsSearchEntry("إعدادات وإشعارات الرسائل النصية", "الأدوات والشرائح", "اختيار الشريحة لكل رسالة، فقاعات الدردشة، وتعيين التطبيق الافتراضي", "رسائل sms إشعارات دردشة افتراضي notifications", SettingsRoute.TOOLS_SIMS, Icons.Default.Forum, SettingsBadgeColors.Indigo),
-    SettingsSearchEntry("التسجيل ومكان حفظ التسجيلات", "الأدوات والشرائح", "اختيار مجلد الحفظ ومصدر الصوت وتشغيل التسجيلات وحذفها", "تسجيل صوت مكبر مكالمات مجلد حفظ مصدر خط recordings folder source", SettingsRoute.CALL_RECORDINGS, Icons.Default.Mic, SettingsBadgeColors.Red),
+    SettingsSearchEntry("التسجيل ومكان حفظ التسجيلات", "الأدوات", "التسجيل التلقائي، مجلد الحفظ ومصدر الصوت وتشغيل التسجيلات", "تسجيل صوت مكبر مكالمات مجلد حفظ مصدر خط recordings folder source ادوات", SettingsRoute.CALL_RECORDINGS, Icons.Default.Mic, SettingsBadgeColors.Red, targetToolsDest = ToolsDestination.CALL_RECORDINGS),
     SettingsSearchEntry("مكالمة وهمية", "الأدوات والشرائح", "جدولة مكالمة واردة وهمية في الوقت المناسب", "مكالمة وهمية مزيفة جدولة fake call", SettingsRoute.FAKE_CALL, Icons.Default.FiberManualRecord, SettingsBadgeColors.Orange),
     SettingsSearchEntry("مسح سجل المكالمات", "الأدوات والشرائح", "حذف جميع سجلات المكالمات من الجهاز", "مسح حذف سجل مكالمات clear call log", SettingsRoute.TOOLS_SIMS, Icons.Default.History, SettingsBadgeColors.Red),
 

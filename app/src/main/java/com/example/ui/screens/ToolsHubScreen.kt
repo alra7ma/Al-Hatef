@@ -90,6 +90,9 @@ fun ToolsHubGrid(
     notesCount: Int = 0,
     quickRepliesCount: Int = 0,
     ussdCount: Int = 0,
+    announceCallerEnabled: Boolean = false,
+    announceRepeatCount: Int = 1,
+    announceSpeechRate: Float = 1.0f,
     onOpen: (ToolsDestination) -> Unit,
 ) {
     val context = LocalContext.current
@@ -97,7 +100,17 @@ fun ToolsHubGrid(
     var pinnedNames by remember { mutableStateOf(loadPinnedToolNames(context)) }
     var lastTool by remember { mutableStateOf(loadLastToolDestination(context)) }
 
-    val tiles = remember(pendingReminders, duplicateCount, activeRulesCount, notesCount, quickRepliesCount, ussdCount) {
+    val tiles = remember(
+        pendingReminders,
+        duplicateCount,
+        activeRulesCount,
+        notesCount,
+        quickRepliesCount,
+        ussdCount,
+        announceCallerEnabled,
+        announceRepeatCount,
+        announceSpeechRate,
+    ) {
         buildToolTiles(
             pendingReminders = pendingReminders,
             duplicateCount = duplicateCount,
@@ -105,6 +118,9 @@ fun ToolsHubGrid(
             notesCount = notesCount,
             quickRepliesCount = quickRepliesCount,
             ussdCount = ussdCount,
+            announceCallerEnabled = announceCallerEnabled,
+            announceRepeatCount = announceRepeatCount,
+            announceSpeechRate = announceSpeechRate,
         )
     }
 

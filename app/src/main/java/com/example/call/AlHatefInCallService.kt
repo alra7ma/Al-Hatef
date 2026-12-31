@@ -221,16 +221,28 @@ class AlHatefInCallService : InCallService() {
                             }
                         }
                     }
-                    if (settings.announceCallerEnabled) {
-                        val phrase = if (settings.hideCallerOnLockscreen) {
-                            "مكالمة واردة"
-                        } else {
-                            "مكالمة واردة من $callerName"
-                        }
-                        val repeats = settings.announceRepeatCount.coerceIn(1, 3)
-                        repeat(repeats) { idx ->
-                            app.telecomHelper.speakArabic(phrase)
-                            if (idx < repeats - 1) delay(2500)
+                    if (CallerAnnouncementHelper.shouldAnnounceNow(this@AlHatefInCallService, settings)) {
+                        val isSavedContact = resolved.name.isNotBlank()
+                        val phrase = CallerAnnouncementHelper.buildAnnouncementPhrase(
+                            settings = settings,
+                            callerName = callerName,
+                            simSlot = incomingSimSlot,
+                            isSavedContact = isSavedContact,
+                        )
+                        if (!phrase.isNullOrBlank()) {
+                            val delayMs = settings.announceDelaySec.coerceIn(0, 5) * 1000L
+                            if (delayMs > 0L) delay(delayMs)
+                            val repeats = settings.announceRepeatCount.coerceIn(1, 3)
+                            val intervalMs = settings.announceRepeatIntervalSec.coerceIn(2, 6) * 1000L
+                            repeat(repeats) { idx ->
+                                if (!CallManager.state.value.isIncoming) return@launch
+                                app.telecomHelper.speakArabic(
+                                    text = phrase,
+                                    speechRate = settings.announceSpeechRate,
+                                    pitch = settings.announcePitch,
+                                )
+                                if (idx < repeats - 1) delay(intervalMs)
+                            }
                         }
                     }
                 }

@@ -86,6 +86,15 @@ internal object SettingsJsonExtras {
         o.put("autoRecordExcludeCsv", s.autoRecordExcludeCsv)
         o.put("autoBackupIntervalDays", s.autoBackupIntervalDays)
         o.put("lastAutoBackupMs", s.lastAutoBackupMs)
+        o.put("announceDelaySec", s.announceDelaySec)
+        o.put("announceRepeatIntervalSec", s.announceRepeatIntervalSec)
+        o.put("announcePrefix", s.announcePrefix)
+        o.put("announceSpeechRate", s.announceSpeechRate.toDouble())
+        o.put("announcePitch", s.announcePitch.toDouble())
+        o.put("announceUnknownCallers", s.announceUnknownCallers)
+        o.put("announceRespectSilent", s.announceRespectSilent)
+        o.put("announceHeadsetOnly", s.announceHeadsetOnly)
+        o.put("announceSpeakSimName", s.announceSpeakSimName)
     }
 
     fun decodeFrom(o: JSONObject, base: AppSettings): AppSettings = base.copy(
@@ -172,5 +181,14 @@ internal object SettingsJsonExtras {
         autoBackupIntervalDays = o.optInt("autoBackupIntervalDays", base.autoBackupIntervalDays)
             .takeIf { it in setOf(0, 1, 7, 30) } ?: 0,
         lastAutoBackupMs = o.optLong("lastAutoBackupMs", base.lastAutoBackupMs).coerceAtLeast(0L),
+        announceDelaySec = o.optInt("announceDelaySec", base.announceDelaySec).coerceIn(0, 5),
+        announceRepeatIntervalSec = o.optInt("announceRepeatIntervalSec", base.announceRepeatIntervalSec).coerceIn(2, 6),
+        announcePrefix = o.optString("announcePrefix", base.announcePrefix),
+        announceSpeechRate = o.optDouble("announceSpeechRate", base.announceSpeechRate.toDouble()).toFloat().coerceIn(0.7f, 1.4f),
+        announcePitch = o.optDouble("announcePitch", base.announcePitch.toDouble()).toFloat().coerceIn(0.8f, 1.3f),
+        announceUnknownCallers = o.optBoolean("announceUnknownCallers", base.announceUnknownCallers),
+        announceRespectSilent = o.optBoolean("announceRespectSilent", base.announceRespectSilent),
+        announceHeadsetOnly = o.optBoolean("announceHeadsetOnly", base.announceHeadsetOnly),
+        announceSpeakSimName = o.optBoolean("announceSpeakSimName", base.announceSpeakSimName),
     )
 }

@@ -74,7 +74,7 @@ internal fun CallsHubPage(
                 SettingsNavRow("الرد", subtitle = "نمط الرد، الرد برسالة، التذكير، والإسكات", icon = Icons.Default.TouchApp, iconColor = SettingsBadgeColors.Green, showDividerAfter = true) {
                     onNavigate(SettingsRoute.ANSWERING)
                 }
-                SettingsNavRow("النغمة والاهتزاز", subtitle = "نغمة الرنين، الاهتزاز، الوميض ونطق الاسم", icon = Icons.Default.NotificationsActive, iconColor = SettingsBadgeColors.Amber, showDividerAfter = true) {
+                SettingsNavRow("النغمة والاهتزاز", subtitle = "نغمة الرنين، الاهتزاز، وميض الفلاش", icon = Icons.Default.NotificationsActive, iconColor = SettingsBadgeColors.Amber, showDividerAfter = true) {
                     onNavigate(SettingsRoute.RINGTONE_VIBRATION)
                 }
                 SettingsNavRow("شاشة المكالمة", subtitle = "خلفيات الواردة والصادرة، الصورة والأزرار مع معاينة Vivo V25e حية", icon = Icons.Default.Smartphone, iconColor = SettingsBadgeColors.Indigo, showDividerAfter = false) {
@@ -388,19 +388,15 @@ internal fun RingtoneVibrationPage(
                 SettingsToggleItem("وميض عند الرنين", icon = Icons.Default.FlashOn, iconColor = SettingsBadgeColors.Orange, checked = settings.flashAlertEnabled, showDividerAfter = true) { v ->
                     onUpdateSettings { it.copy(flashAlertEnabled = v) }
                 }
-                SettingsToggleItem("حركة المكالمة الواردة", "يتوهج زر الرد ويلمع شريط السحب أثناء رنين المكالمة", icon = Icons.Default.AutoAwesome, iconColor = SettingsBadgeColors.Green, checked = settings.incomingCallAnimation, showDividerAfter = true) { v ->
+                SettingsToggleItem("حركة المكالمة الواردة", "يتوهج زر الرد ويلمع شريط السحب أثناء رنين المكالمة", icon = Icons.Default.AutoAwesome, iconColor = SettingsBadgeColors.Green, checked = settings.incomingCallAnimation, showDividerAfter = false) { v ->
                     onUpdateSettings { it.copy(incomingCallAnimation = v) }
-                }
-                SettingsToggleItem("نطق اسم المتصل", icon = Icons.Default.RecordVoiceOver, iconColor = SettingsBadgeColors.Emerald, checked = settings.announceCallerEnabled, showDividerAfter = false) { v ->
-                    onUpdateSettings { it.copy(announceCallerEnabled = v) }
                 }
             }
         }
         item {
             SettingsSectionHeader("اختبار سريع")
             SettingsGroupedCard {
-                SettingsNavRow("تجربة وميض الفلاش", icon = Icons.Default.FlashOn, iconColor = SettingsBadgeColors.Orange, showDividerAfter = true, onClick = onTestFlash)
-                SettingsNavRow("تجربة نطق اسم المتصل", icon = Icons.Default.RecordVoiceOver, iconColor = SettingsBadgeColors.Emerald, showDividerAfter = false, onClick = onTestTts)
+                SettingsNavRow("تجربة وميض الفلاش", icon = Icons.Default.FlashOn, iconColor = SettingsBadgeColors.Orange, showDividerAfter = false, onClick = onTestFlash)
             }
         }
     }

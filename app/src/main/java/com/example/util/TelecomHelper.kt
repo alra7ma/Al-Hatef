@@ -465,23 +465,48 @@ class TelecomHelper(private val context: Context) {
         true
     }.getOrDefault(false)
 
-    fun speakArabic(text: String) = synchronized(ttsLock) {
+    private var pendingTtsRate = 1.0f
+    private var pendingTtsPitch = 1.0f
+
+    fun speakArabic(
+        text: String,
+        speechRate: Float = 1.0f,
+        pitch: Float = 1.0f,
+    ) = synchronized(ttsLock) {
+        val safeRate = speechRate.coerceIn(0.5f, 2.0f)
+        val safePitch = pitch.coerceIn(0.5f, 2.0f)
         if (tts == null) {
             pendingTtsText = text
+            pendingTtsRate = safeRate
+            pendingTtsPitch = safePitch
             tts = TextToSpeech(context.applicationContext) { status ->
                 synchronized(ttsLock) {
                     ttsReady = status == TextToSpeech.SUCCESS
                     if (ttsReady) {
                         runCatching { tts?.language = Locale.forLanguageTag("ar") }
                         val queued = pendingTtsText; pendingTtsText = null
-                        if (!queued.isNullOrBlank()) tts?.speak(queued, TextToSpeech.QUEUE_FLUSH, null, "alhatef_announce")
+                        val r = pendingTtsRate
+                        val p = pendingTtsPitch
+                        if (!queued.isNullOrBlank()) {
+                            runCatching {
+                                tts?.setSpeechRate(r)
+                                tts?.setPitch(p)
+                            }
+                            tts?.speak(queued, TextToSpeech.QUEUE_FLUSH, null, "alhatef_announce")
+                        }
                     } else { pendingTtsText = null; runCatching { tts?.shutdown() }; tts = null }
                 }
             }
         } else if (ttsReady) {
+            runCatching {
+                tts?.setSpeechRate(safeRate)
+                tts?.setPitch(safePitch)
+            }
             tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "alhatef_announce")
         } else {
             pendingTtsText = text
+            pendingTtsRate = safeRate
+            pendingTtsPitch = safePitch
         }
     }
 

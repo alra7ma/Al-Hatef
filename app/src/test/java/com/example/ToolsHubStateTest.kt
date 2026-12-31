@@ -23,7 +23,9 @@ class ToolsHubStateTest {
             quickRepliesCount = 6,
             ussdCount = 7,
         )
-        assertEquals(8, tiles.size)
+        assertEquals(9, tiles.size)
+        assertTrue(tiles.any { it.dest == ToolsDestination.CALL_RECORDINGS })
+        assertTrue(tiles.none { it.dest == ToolsDestination.CALLER_ANNOUNCEMENT })
         val crm = tiles.first { it.dest == ToolsDestination.CRM_QUEUE }
         val dup = tiles.first { it.dest == ToolsDestination.DUPLICATES_CLEANER }
         val notes = tiles.first { it.dest == ToolsDestination.NOTES_HUB }
@@ -32,6 +34,21 @@ class ToolsHubStateTest {
         assertEquals(2, dup.attentionCount)
         assertTrue(notes.subtitle.contains("5"))
         assertTrue(templates.subtitle.contains("6") && templates.subtitle.contains("7"))
+
+        val withAnnounce = buildToolTiles(
+            pendingReminders = 0,
+            duplicateCount = 0,
+            activeRulesCount = 0,
+            notesCount = 0,
+            announceCallerEnabled = true,
+            announceRepeatCount = 2,
+            announceSpeechRate = 1.2f,
+        )
+        assertEquals(10, withAnnounce.size)
+        val announceTile = withAnnounce.first { it.dest == ToolsDestination.CALLER_ANNOUNCEMENT }
+        assertTrue(announceTile.subtitle.contains("مرتان") && announceTile.subtitle.contains("1.2"))
+        val filtered = filterToolTiles(withAnnounce, "نطق")
+        assertTrue(filtered.any { it.dest == ToolsDestination.CALLER_ANNOUNCEMENT })
     }
 
     @Test

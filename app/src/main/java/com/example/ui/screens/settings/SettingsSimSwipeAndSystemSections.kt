@@ -553,13 +553,7 @@ internal fun SettingsSoundSecurityBackupCard(
         SettingsSwitchRow("وميض الفلاش عند الرنين", settings.flashAlertEnabled) { v ->
             onUpdateSettings { it.copy(flashAlertEnabled = v) }
         }
-        SettingsSwitchRow("نطق اسم المتصل بالعربية", settings.announceCallerEnabled) { v ->
-            onUpdateSettings { it.copy(announceCallerEnabled = v) }
-        }
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = onTestFlash, modifier = Modifier.weight(1f)) { Text("تجربة الفلاش") }
-            OutlinedButton(onClick = onTestTts, modifier = Modifier.weight(1f)) { Text("تجربة النطق") }
-        }
+        OutlinedButton(onClick = onTestFlash, modifier = Modifier.fillMaxWidth()) { Text("تجربة الفلاش") }
 
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
         Text("حالة الصلاحيات والأدوار", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = settingsAccent())

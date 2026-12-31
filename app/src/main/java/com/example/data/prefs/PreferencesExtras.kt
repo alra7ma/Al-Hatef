@@ -3,6 +3,7 @@ package com.example.data.prefs
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -101,6 +102,15 @@ internal object PreferencesExtraKeys {
     val AUTO_RECORD_EXCLUDE_CSV = stringPreferencesKey("auto_record_exclude_csv")
     val AUTO_BACKUP_INTERVAL_DAYS = intPreferencesKey("auto_backup_interval_days")
     val LAST_AUTO_BACKUP_MS = longPreferencesKey("last_auto_backup_ms")
+    val ANNOUNCE_DELAY_SEC = intPreferencesKey("announce_delay_sec")
+    val ANNOUNCE_REPEAT_INTERVAL_SEC = intPreferencesKey("announce_repeat_interval_sec")
+    val ANNOUNCE_PREFIX = stringPreferencesKey("announce_prefix")
+    val ANNOUNCE_SPEECH_RATE = floatPreferencesKey("announce_speech_rate")
+    val ANNOUNCE_PITCH = floatPreferencesKey("announce_pitch")
+    val ANNOUNCE_UNKNOWN_CALLERS = booleanPreferencesKey("announce_unknown_callers")
+    val ANNOUNCE_RESPECT_SILENT = booleanPreferencesKey("announce_respect_silent")
+    val ANNOUNCE_HEADSET_ONLY = booleanPreferencesKey("announce_headset_only")
+    val ANNOUNCE_SPEAK_SIM_NAME = booleanPreferencesKey("announce_speak_sim_name")
 }
 
 internal fun MutablePreferences.writeSettingsExtras(updated: AppSettings) {
@@ -187,6 +197,15 @@ internal fun MutablePreferences.writeSettingsExtras(updated: AppSettings) {
     this[k.AUTO_RECORD_EXCLUDE_CSV] = updated.autoRecordExcludeCsv
     this[k.AUTO_BACKUP_INTERVAL_DAYS] = updated.autoBackupIntervalDays
     this[k.LAST_AUTO_BACKUP_MS] = updated.lastAutoBackupMs
+    this[k.ANNOUNCE_DELAY_SEC] = updated.announceDelaySec
+    this[k.ANNOUNCE_REPEAT_INTERVAL_SEC] = updated.announceRepeatIntervalSec
+    this[k.ANNOUNCE_PREFIX] = updated.announcePrefix
+    this[k.ANNOUNCE_SPEECH_RATE] = updated.announceSpeechRate
+    this[k.ANNOUNCE_PITCH] = updated.announcePitch
+    this[k.ANNOUNCE_UNKNOWN_CALLERS] = updated.announceUnknownCallers
+    this[k.ANNOUNCE_RESPECT_SILENT] = updated.announceRespectSilent
+    this[k.ANNOUNCE_HEADSET_ONLY] = updated.announceHeadsetOnly
+    this[k.ANNOUNCE_SPEAK_SIM_NAME] = updated.announceSpeakSimName
 }
 
 internal fun Preferences.applySettingsExtras(base: AppSettings): AppSettings {
@@ -274,5 +293,14 @@ internal fun Preferences.applySettingsExtras(base: AppSettings): AppSettings {
         autoRecordExcludeCsv = this[k.AUTO_RECORD_EXCLUDE_CSV] ?: "",
         autoBackupIntervalDays = this[k.AUTO_BACKUP_INTERVAL_DAYS] ?: 0,
         lastAutoBackupMs = this[k.LAST_AUTO_BACKUP_MS] ?: 0L,
+        announceDelaySec = (this[k.ANNOUNCE_DELAY_SEC] ?: 0).coerceIn(0, 5),
+        announceRepeatIntervalSec = (this[k.ANNOUNCE_REPEAT_INTERVAL_SEC] ?: 3).coerceIn(2, 6),
+        announcePrefix = this[k.ANNOUNCE_PREFIX] ?: "مكالمة واردة من",
+        announceSpeechRate = (this[k.ANNOUNCE_SPEECH_RATE] ?: 1.0f).coerceIn(0.7f, 1.4f),
+        announcePitch = (this[k.ANNOUNCE_PITCH] ?: 1.0f).coerceIn(0.8f, 1.3f),
+        announceUnknownCallers = this[k.ANNOUNCE_UNKNOWN_CALLERS] ?: true,
+        announceRespectSilent = this[k.ANNOUNCE_RESPECT_SILENT] ?: true,
+        announceHeadsetOnly = this[k.ANNOUNCE_HEADSET_ONLY] ?: false,
+        announceSpeakSimName = this[k.ANNOUNCE_SPEAK_SIM_NAME] ?: false,
     )
 }

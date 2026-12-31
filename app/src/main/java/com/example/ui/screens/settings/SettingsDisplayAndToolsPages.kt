@@ -121,7 +121,7 @@ internal fun ToolsAndSimsPage(
         item {
             SettingsSectionHeader("أدوات المكالمات")
             SettingsGroupedCard {
-                SettingsNavRow("التسجيل عبر مكبر الصوت", subtitle = "تسجيل المكالمات وتشغيلها وحفظها محلياً", icon = Icons.Default.FiberManualRecord, iconColor = SettingsBadgeColors.Red, showDividerAfter = true, onClick = onOpenCallRecordings)
+                SettingsNavRow("تسجيل المكالمات", subtitle = "في الأدوات • التسجيل التلقائي، مجلد الحفظ والتشغيل", valueText = "الأدوات", icon = Icons.Default.FiberManualRecord, iconColor = SettingsBadgeColors.Red, showDividerAfter = true, onClick = onOpenCallRecordings)
                 SettingsNavRow("الاتصال السريع", subtitle = "ربط الأرقام المختصرة بجهات الاتصال", icon = Icons.Default.FlashOn, iconColor = SettingsBadgeColors.Amber, showDividerAfter = true, onClick = onOpenSpeedDial)
                 SettingsNavRow("ردود الرفض السريعة", subtitle = "تخصيص الرسائل الجاهزة عند رفض المكالمة", icon = Icons.AutoMirrored.Filled.Message, iconColor = SettingsBadgeColors.Green, showDividerAfter = true, onClick = onOpenQuickReject)
                 SettingsNavRow("مكالمة وهمية", subtitle = "جدولة مكالمة واردة وهمية في الوقت المناسب", icon = Icons.Default.AccessTime, iconColor = SettingsBadgeColors.Purple, showDividerAfter = false, onClick = onOpenFakeCall)

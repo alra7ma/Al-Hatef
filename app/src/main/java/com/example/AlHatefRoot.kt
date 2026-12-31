@@ -531,6 +531,7 @@ internal fun AlHatefRoot(
                                         onOpenSpeedDial = { viewModel.setTab(AppTab.FAVORITES) },
                                         onOpenNotesHub = { viewModel.openTools(ToolsDestination.NOTES_HUB) },
                                         onOpenDiagnostics = { viewModel.openTools(ToolsDestination.DIAGNOSTICS_BACKUP) },
+                                        onOpenToolsDestination = { viewModel.openTools(it) },
                                         onClearCallLogs = { viewModel.clearAllCallLogs() }, onShowMessage = { viewModel.showMessage(it) },
                                         onUpdateSettings = { viewModel.updateSettings(it) }, onPinTab = { viewModel.pinTabToHome(it) },
                                         onAddTag = { viewModel.addCustomTag(it) }, onRenameTag = { o, n -> viewModel.renameCustomTag(o, n) }, onDeleteTag = { viewModel.deleteCustomTag(it) },

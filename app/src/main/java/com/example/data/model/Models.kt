@@ -101,6 +101,8 @@ enum class ToolsDestination {
     NUMBER_TOOLS,
     NOTES_HUB,
     FEATURE_CATALOG,
+    CALLER_ANNOUNCEMENT,
+    CALL_RECORDINGS,
 }
 
 data class PhoneNumberItem(
@@ -254,6 +256,15 @@ data class AppSettings(
     val flashAlertEnabled: Boolean = false,
     val announceCallerEnabled: Boolean = false,
     val announceRepeatCount: Int = 1,
+    val announceDelaySec: Int = 0,
+    val announceRepeatIntervalSec: Int = 3,
+    val announcePrefix: String = "مكالمة واردة من",
+    val announceSpeechRate: Float = 1.0f,
+    val announcePitch: Float = 1.0f,
+    val announceUnknownCallers: Boolean = true,
+    val announceRespectSilent: Boolean = true,
+    val announceHeadsetOnly: Boolean = false,
+    val announceSpeakSimName: Boolean = false,
     val flipToSilence: Boolean = true,
     val autoSpeakerOnMove: Boolean = false,
     val confirmBeforeCall: Boolean = false,

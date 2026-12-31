@@ -8,12 +8,15 @@ import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.BusinessCenter
 import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.CleaningServices
+import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.NoteAlt
 import androidx.compose.material.icons.outlined.QrCode2
+import androidx.compose.material.icons.outlined.RecordVoiceOver
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.example.data.model.ToolsDestination
 import com.example.ui.theme.CallIncomingGreen
+import com.example.ui.theme.CallMissedRed
 import com.example.ui.theme.CallOutgoingBlue
 import com.example.ui.theme.FavoriteGold
 import com.example.ui.theme.SalmonDeep
@@ -21,6 +24,7 @@ import com.example.ui.theme.SalmonPrimary
 import com.example.ui.theme.SimTwoColor
 import com.example.ui.theme.TagWork
 import com.example.util.ArabicPhoneUtils
+import kotlin.math.roundToInt
 
 internal const val TOOLS_PREFS_NAME = "alhatef_tools_prefs"
 internal const val KEY_PINNED_TOOLS = "pinned_tools"
@@ -55,86 +59,135 @@ internal fun buildToolTiles(
     notesCount: Int,
     quickRepliesCount: Int = 0,
     ussdCount: Int = 0,
-): List<ToolTile> = listOf(
-    ToolTile(
-        dest = ToolsDestination.NOTES_HUB,
-        title = "ملاحظات المكالمات",
-        subtitle = if (notesCount > 0) "$notesCount ملاحظة محفوظة" else "دوّن اتفاقاتك ومتابعاتك",
-        keywords = "اتفاق متابعة تقارير بحث نوت ملاحظة",
-        category = "المكالمات والمتابعة",
-        icon = Icons.Outlined.NoteAlt,
-        tint = FavoriteGold,
-    ),
-    ToolTile(
-        dest = ToolsDestination.CRM_QUEUE,
-        title = "العملاء والتذكيرات",
-        subtitle = if (pendingReminders > 0) "$pendingReminders متابعة قادمة" else "مواعيد معاودة الاتصال و CRM",
-        keywords = "مبيعات حملات قائمة اتصال CSV تذكير عملاء متابعة",
-        category = "المكالمات والمتابعة",
-        icon = Icons.Outlined.BusinessCenter,
-        tint = TagWork,
-        attentionCount = pendingReminders,
-    ),
-    ToolTile(
-        dest = ToolsDestination.TEMPLATES_USSD,
-        title = "الرسائل و USSD",
-        subtitle = if (quickRepliesCount > 0 || ussdCount > 0) {
-            "$quickRepliesCount قالب • $ussdCount رمز شبكة"
-        } else {
-            "قوالب رد ورموز الشبكة"
-        },
-        keywords = "بريد صوتي رسائل رفض رصيد اكواد رموز ussd قوالب",
-        category = "المكالمات والمتابعة",
-        icon = Icons.AutoMirrored.Filled.Message,
-        tint = CallIncomingGreen,
-    ),
-    ToolTile(
-        dest = ToolsDestination.ANALYTICS,
-        title = "الإحصائيات والباقات",
-        subtitle = "خريطة حرارية ودقائق SIM",
-        keywords = "رسوم بيانية تقارير باقة شهري احصائيات csv",
-        category = "البيانات والتنظيف",
-        icon = Icons.Outlined.BarChart,
-        tint = CallOutgoingBlue,
-    ),
-    ToolTile(
-        dest = ToolsDestination.DUPLICATES_CLEANER,
-        title = "تنظيف ودمج المكررات",
-        subtitle = if (duplicateCount > 0) "$duplicateCount مجموعة مكررة" else "جهات اتصالك منظمة حالياً",
-        keywords = "دمج تدقيق تنظيف اسماء قصيرة مكرر مكررة",
-        category = "البيانات والتنظيف",
-        icon = Icons.Outlined.CleaningServices,
-        tint = SimTwoColor,
-        attentionCount = duplicateCount,
-    ),
-    ToolTile(
-        dest = ToolsDestination.AUTOMATION,
-        title = "الأتمتة الذكية",
-        subtitle = if (activeRulesCount > 0) "$activeRulesCount قاعدة مفعّلة" else "هدوء الصلاة وساعات العمل",
-        keywords = "صلاة نوم هدوء قواعد تلقائي اتمتة جدول كتم",
-        category = "الأتمتة والهوية",
-        icon = Icons.Outlined.AutoAwesome,
-        tint = SalmonPrimary,
-    ),
-    ToolTile(
-        dest = ToolsDestination.MY_CARD_QR,
-        title = "بطاقتي الشخصية vCard",
-        subtitle = "مشاركة بطاقة ونمط مرئي",
-        keywords = "كرت بطاقة باركود vcf qr شخصية واتساب",
-        category = "الأتمتة والهوية",
-        icon = Icons.Outlined.QrCode2,
-        tint = SalmonPrimary,
-    ),
-    ToolTile(
-        dest = ToolsDestination.FEATURE_CATALOG,
-        title = "دليل المزايا التفاعلي",
-        subtitle = "خريطة شاملة والوصول السريع",
-        keywords = "قائمة ميزات دليل خريطة شرح",
-        category = "الأتمتة والهوية",
-        icon = Icons.Outlined.Checklist,
-        tint = SalmonDeep,
-    ),
-)
+    announceCallerEnabled: Boolean = false,
+    announceRepeatCount: Int = 1,
+    announceSpeechRate: Float = 1.0f,
+): List<ToolTile> = buildList {
+    add(
+        ToolTile(
+            dest = ToolsDestination.NOTES_HUB,
+            title = "ملاحظات المكالمات",
+            subtitle = if (notesCount > 0) "$notesCount ملاحظة محفوظة" else "دوّن اتفاقاتك ومتابعاتك",
+            keywords = "اتفاق متابعة تقارير بحث نوت ملاحظة",
+            category = "المكالمات والمتابعة",
+            icon = Icons.Outlined.NoteAlt,
+            tint = FavoriteGold,
+        ),
+    )
+    add(
+        ToolTile(
+            dest = ToolsDestination.CALL_RECORDINGS,
+            title = "تسجيل المكالمات",
+            subtitle = "التسجيل التلقائي، مجلد الحفظ والتشغيل",
+            keywords = "تسجيل صوت مكالمة مكالمات تلقائي مجلد حفظ تشغيل mic recording",
+            category = "المكالمات والمتابعة",
+            icon = Icons.Outlined.Mic,
+            tint = CallMissedRed,
+        ),
+    )
+    if (announceCallerEnabled) {
+        val rateText = ((announceSpeechRate * 10f).roundToInt() / 10f)
+        val repeatText = when (announceRepeatCount.coerceIn(1, 3)) {
+            2 -> "مرتان"
+            3 -> "3 مرات"
+            else -> "مرة واحدة"
+        }
+        add(
+            ToolTile(
+                dest = ToolsDestination.CALLER_ANNOUNCEMENT,
+                title = "نطق اسم المتصل",
+                subtitle = "$repeatText • السرعة ${rateText}×",
+                keywords = "نطق اسم متصل صوت عربية تكرار سرعة نبرة tts announce caller",
+                category = "المكالمات والمتابعة",
+                icon = Icons.Outlined.RecordVoiceOver,
+                tint = CallIncomingGreen,
+            ),
+        )
+    }
+    add(
+        ToolTile(
+            dest = ToolsDestination.CRM_QUEUE,
+            title = "العملاء والتذكيرات",
+            subtitle = if (pendingReminders > 0) "$pendingReminders متابعة قادمة" else "مواعيد معاودة الاتصال و CRM",
+            keywords = "مبيعات حملات قائمة اتصال CSV تذكير عملاء متابعة",
+            category = "المكالمات والمتابعة",
+            icon = Icons.Outlined.BusinessCenter,
+            tint = TagWork,
+            attentionCount = pendingReminders,
+        ),
+    )
+    add(
+        ToolTile(
+            dest = ToolsDestination.TEMPLATES_USSD,
+            title = "الرسائل و USSD",
+            subtitle = if (quickRepliesCount > 0 || ussdCount > 0) {
+                "$quickRepliesCount قالب • $ussdCount رمز شبكة"
+            } else {
+                "قوالب رد ورموز الشبكة"
+            },
+            keywords = "بريد صوتي رسائل رفض رصيد اكواد رموز ussd قوالب",
+            category = "المكالمات والمتابعة",
+            icon = Icons.AutoMirrored.Filled.Message,
+            tint = CallIncomingGreen,
+        ),
+    )
+    add(
+        ToolTile(
+            dest = ToolsDestination.ANALYTICS,
+            title = "الإحصائيات والباقات",
+            subtitle = "خريطة حرارية ودقائق SIM",
+            keywords = "رسوم بيانية تقارير باقة شهري احصائيات csv",
+            category = "البيانات والتنظيف",
+            icon = Icons.Outlined.BarChart,
+            tint = CallOutgoingBlue,
+        ),
+    )
+    add(
+        ToolTile(
+            dest = ToolsDestination.DUPLICATES_CLEANER,
+            title = "تنظيف ودمج المكررات",
+            subtitle = if (duplicateCount > 0) "$duplicateCount مجموعة مكررة" else "جهات اتصالك منظمة حالياً",
+            keywords = "دمج تدقيق تنظيف اسماء قصيرة مكرر مكررة",
+            category = "البيانات والتنظيف",
+            icon = Icons.Outlined.CleaningServices,
+            tint = SimTwoColor,
+            attentionCount = duplicateCount,
+        ),
+    )
+    add(
+        ToolTile(
+            dest = ToolsDestination.AUTOMATION,
+            title = "الأتمتة الذكية",
+            subtitle = if (activeRulesCount > 0) "$activeRulesCount قاعدة مفعّلة" else "هدوء الصلاة وساعات العمل",
+            keywords = "صلاة نوم هدوء قواعد تلقائي اتمتة جدول كتم",
+            category = "الأتمتة والهوية",
+            icon = Icons.Outlined.AutoAwesome,
+            tint = SalmonPrimary,
+        ),
+    )
+    add(
+        ToolTile(
+            dest = ToolsDestination.MY_CARD_QR,
+            title = "بطاقتي الشخصية vCard",
+            subtitle = "مشاركة بطاقة ونمط مرئي",
+            keywords = "كرت بطاقة باركود vcf qr شخصية واتساب",
+            category = "الأتمتة والهوية",
+            icon = Icons.Outlined.QrCode2,
+            tint = SalmonPrimary,
+        ),
+    )
+    add(
+        ToolTile(
+            dest = ToolsDestination.FEATURE_CATALOG,
+            title = "دليل المزايا التفاعلي",
+            subtitle = "خريطة شاملة والوصول السريع",
+            keywords = "قائمة ميزات دليل خريطة شرح",
+            category = "الأتمتة والهوية",
+            icon = Icons.Outlined.Checklist,
+            tint = SalmonDeep,
+        ),
+    )
+}
 
 internal fun filterToolTiles(tiles: List<ToolTile>, query: String): List<ToolTile> {
     val normQuery = ArabicPhoneUtils.normalizeArabicText(query)

@@ -49,6 +49,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.model.AppSettings
 import com.example.data.model.AppTab
 import com.example.data.model.ContactEntry
+import com.example.data.model.ToolsDestination
 import com.example.system.FakeCallReceiver
 import com.example.system.FloatingPreviewMode
 import com.example.system.FloatingPreviewOverlay
@@ -78,6 +79,7 @@ fun SettingsTabScreen(
     onOpenSpeedDial: () -> Unit = {},
     onOpenNotesHub: () -> Unit = {},
     onOpenDiagnostics: () -> Unit = {},
+    onOpenToolsDestination: (ToolsDestination) -> Unit = {},
     onClearCallLogs: () -> Unit = {},
     onShowMessage: (String) -> Unit = {},
     onRequestPerms: () -> Unit,
@@ -187,6 +189,7 @@ fun SettingsTabScreen(
                     onQueryChange = { searchQuery = it },
                     searchIndex = searchIndex,
                     onNavigate = ::navigate,
+                    onOpenToolsDestination = onOpenToolsDestination,
                     onUpdateSettings = onUpdateSettings,
                 )
                 SettingsRoute.CALLS -> CallsHubPage(onBack = ::goBack, onNavigate = ::navigate)
@@ -286,7 +289,7 @@ fun SettingsTabScreen(
                     onOpenQuickReject = { navigate(SettingsRoute.QUICK_REJECT_REPLIES) },
                     onOpenFakeCall = { navigate(SettingsRoute.FAKE_CALL) },
                     onOpenSpeedDial = onOpenSpeedDial,
-                    onOpenCallRecordings = { navigate(SettingsRoute.CALL_RECORDINGS) },
+                    onOpenCallRecordings = { onOpenToolsDestination(ToolsDestination.CALL_RECORDINGS) },
                     onClearCallLogs = onClearCallLogs,
                     onShowMessage = onShowMessage,
                     onBack = ::goBack,
@@ -384,6 +387,7 @@ private fun SettingsMainHomePage(
     onQueryChange: (String) -> Unit,
     searchIndex: List<SettingsSearchEntry>,
     onNavigate: (SettingsRoute) -> Unit,
+    onOpenToolsDestination: (ToolsDestination) -> Unit,
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
 ) {
     val context = LocalContext.current
@@ -450,7 +454,12 @@ private fun SettingsMainHomePage(
                                 icon = entry.icon,
                                 iconColor = entry.color,
                                 showDividerAfter = idx < filtered.lastIndex,
-                                onClick = { onQueryChange(""); onNavigate(entry.route) },
+                                onClick = {
+                                    onQueryChange("")
+                                    val toolsTarget = entry.targetToolsDest
+                                    if (toolsTarget != null) onOpenToolsDestination(toolsTarget)
+                                    else onNavigate(entry.route)
+                                },
                             )
                         }
                     }
@@ -469,13 +478,17 @@ private fun SettingsMainHomePage(
                 )
             }
             item {
-                SettingsQuickTogglesCard(settings = settings, onUpdateSettings = onUpdateSettings)
+                SettingsQuickTogglesCard(
+                    settings = settings,
+                    onUpdateSettings = onUpdateSettings,
+                    onOpenCallerAnnouncement = { onOpenToolsDestination(ToolsDestination.CALLER_ANNOUNCEMENT) },
+                )
             }
             item {
                 SettingsSectionHeader("المكالمات وشاشة الاتصال")
                 SettingsGroupedCard {
                     SettingsNavRow("الرد على المكالمات", "نمط الرد، الرد برسالة، تذكير، إسكات", icon = Icons.Default.Call, iconColor = SettingsBadgeColors.Green, showDividerAfter = true) { onNavigate(SettingsRoute.ANSWERING) }
-                    SettingsNavRow("النغمة والاهتزاز والفلاش", "نغمة الرنين، الاهتزاز، وميض الفلاش، نطق الاسم", icon = Icons.Default.NotificationsActive, iconColor = SettingsBadgeColors.Amber, showDividerAfter = true) { onNavigate(SettingsRoute.RINGTONE_VIBRATION) }
+                    SettingsNavRow("النغمة والاهتزاز والفلاش", "نغمة الرنين، الاهتزاز، وميض الفلاش", icon = Icons.Default.NotificationsActive, iconColor = SettingsBadgeColors.Amber, showDividerAfter = true) { onNavigate(SettingsRoute.RINGTONE_VIBRATION) }
                     SettingsNavRow("شاشة المكالمة والخلفيات", "الواردة، الجارية، والصادرة مع معاينة خاصة لكل حالة", icon = Icons.Default.PhoneInTalk, iconColor = SettingsBadgeColors.Indigo, showDividerAfter = true) { onNavigate(SettingsRoute.CALL_SCREEN) }
                     SettingsNavRow("سجل المكالمات ومظهره", "التجميع، التفاصيل، السحب، والزر العائم مع معاينة حية", icon = Icons.Default.History, iconColor = SettingsBadgeColors.Blue, showDividerAfter = true) { onNavigate(SettingsRoute.RECENTS_CALLING) }
                     SettingsNavRow("جهات الاتصال ومظهرها", "العرض الشبكي أو القائمة، بطاقتي، الوسوم والأحجام مع معاينة حية", icon = Icons.Default.People, iconColor = SettingsBadgeColors.Coral, showDividerAfter = true) { onNavigate(SettingsRoute.CONTACTS_SETTINGS) }
@@ -485,7 +498,7 @@ private fun SettingsMainHomePage(
             item {
                 SettingsSectionHeader("الرسائل والشرائح والأدوات")
                 SettingsGroupedCard {
-                    SettingsNavRow("شرائح SIM والرسائل والأدوات", "الشريحة الرئيسية، التسميات والألوان، الرسائل، التسجيل والمكالمة الوهمية", icon = Icons.Default.SimCard, iconColor = SettingsBadgeColors.Amber, showDividerAfter = false) { onNavigate(SettingsRoute.TOOLS_SIMS) }
+                    SettingsNavRow("شرائح SIM والرسائل والأدوات", "الشريحة الرئيسية، التسميات والألوان، الرسائل والمكالمة الوهمية", icon = Icons.Default.SimCard, iconColor = SettingsBadgeColors.Amber, showDividerAfter = false) { onNavigate(SettingsRoute.TOOLS_SIMS) }
                 }
             }
             item {

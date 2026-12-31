@@ -89,19 +89,11 @@ fun DiagnosticsAndBackupScreen(
                         SettingSwitchRow("اهتزاز لوحة الأرقام", settings.keypadVibrate) { v -> onUpdateSettings { it.copy(keypadVibrate = v) } }
                         SettingSwitchRow("اهتزاز عند بدء المكالمة", settings.connectVibrate) { v -> onUpdateSettings { it.copy(connectVibrate = v) } }
                         SettingSwitchRow("فلاش الكاميرا عند ورود مكالمة", settings.flashAlertEnabled) { v -> onUpdateSettings { it.copy(flashAlertEnabled = v) } }
-                        SettingSwitchRow("نطق اسم المتصل صوتياً (عربي)", settings.announceCallerEnabled) { v -> onUpdateSettings { it.copy(announceCallerEnabled = v) } }
                         SettingSwitchRow("قلب الهاتف لكتم الرنين", settings.flipToSilence) { v -> onUpdateSettings { it.copy(flipToSilence = v) } }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(onClick = onTestFlash, modifier = Modifier.weight(1f)) {
-                                Icon(Icons.Default.FlashlightOn, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text("تجربة الفلاش")
-                            }
-                            OutlinedButton(onClick = onTestTts, modifier = Modifier.weight(1f)) {
-                                Icon(Icons.Default.RecordVoiceOver, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text("تجربة النطق")
-                            }
+                        OutlinedButton(onClick = onTestFlash, modifier = Modifier.fillMaxWidth()) {
+                            Icon(Icons.Default.FlashlightOn, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("تجربة الفلاش")
                         }
                     }
                 }
