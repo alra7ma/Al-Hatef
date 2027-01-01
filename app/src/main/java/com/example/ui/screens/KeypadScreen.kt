@@ -112,6 +112,7 @@ fun KeypadScreen(
 ) {
     val context = LocalContext.current
     var showAddDialog by remember { mutableStateOf(false) }
+    var numberPickerTarget by remember { mutableStateOf<Pair<ContactEntry, com.example.ui.components.ContactNumberAction>?>(null) }
     var showPrayerDialog by remember { mutableStateOf(false) }
     var prayerBannerTick by remember { mutableIntStateOf(0) }
     var newName by remember { mutableStateOf("") }
@@ -230,8 +231,16 @@ fun KeypadScreen(
                         KeypadMatchRow(
                             item = item,
                             onClick = { onContactClick(contact) },
-                            onWhatsApp = { onWhatsApp(contact.primaryNumber) },
-                            onCall = { onCall(contact.primaryNumber, contact.preferredSim) },
+                            onWhatsApp = {
+                                if (com.example.ui.components.hasMultipleNumbers(contact)) {
+                                    numberPickerTarget = contact to com.example.ui.components.ContactNumberAction.WHATSAPP
+                                } else onWhatsApp(contact.primaryNumber)
+                            },
+                            onCall = {
+                                if (com.example.ui.components.hasMultipleNumbers(contact)) {
+                                    numberPickerTarget = contact to com.example.ui.components.ContactNumberAction.CALL
+                                } else onCall(contact.primaryNumber, contact.preferredSim)
+                            },
                         )
                     }
                 }
@@ -485,6 +494,17 @@ fun KeypadScreen(
             dismissButton = {
                 TextButton(onClick = { showAddDialog = false }) { Text("إلغاء") }
             },
+        )
+    }
+    numberPickerTarget?.let { (contact, action) ->
+        com.example.ui.components.PhoneNumberPickerSheet(
+            contact = contact,
+            action = action,
+            onPickNumber = { number ->
+                if (action == com.example.ui.components.ContactNumberAction.WHATSAPP) onWhatsApp(number)
+                else onCall(number, contact.preferredSim)
+            },
+            onDismiss = { numberPickerTarget = null },
         )
     }
 }

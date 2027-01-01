@@ -149,6 +149,7 @@ fun ContactsScreen(
     onOpenMyCard: () -> Unit = {},
 ) {
     var showAddSheet by remember { mutableStateOf(false) }
+    var numberPickerContact by remember { mutableStateOf<ContactEntry?>(null) }
     var showArchived by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
@@ -334,8 +335,15 @@ fun ContactsScreen(
                 items(filtered, key = { it.id }) { contact ->
                     Card(
                         onClick = {
-                            if (settings.contactsTapAction == "CALL") onCall(contact.primaryNumber, contact.preferredSim)
-                            else onOpenContact(contact)
+                            if (settings.contactsTapAction == "CALL") {
+                                if (com.example.ui.components.hasMultipleNumbers(contact)) {
+                                    numberPickerContact = contact
+                                } else {
+                                    onCall(contact.primaryNumber, contact.preferredSim)
+                                }
+                            } else {
+                                onOpenContact(contact)
+                            }
                         },
                         shape = AppCardShape,
                         border = appCardBorder(alpha = 0.45f),
@@ -459,6 +467,15 @@ fun ContactsScreen(
                 onAddContact(name, phone, sec, email, org, job, addr, bday, note, tag, photo, expHrs)
                 showAddSheet = false
             },
+        )
+    }
+
+    numberPickerContact?.let { picked ->
+        com.example.ui.components.PhoneNumberPickerSheet(
+            contact = picked,
+            action = com.example.ui.components.ContactNumberAction.CALL,
+            onPickNumber = { number -> onCall(number, picked.preferredSim) },
+            onDismiss = { numberPickerContact = null },
         )
     }
 }

@@ -432,7 +432,15 @@ class AlHatefViewModel(application: Application) : AndroidViewModel(application)
     fun addCallNote(number: String, note: String, outcome: String = "ناجحة") = recordsHelper.addCallNote(number, note, outcome)
     fun deleteCallNote(id: Long) = recordsHelper.deleteCallNote(id)
     fun clearAllCallNotes() = recordsHelper.clearAllCallNotes()
-    fun addReminder(contactName: String, phone: String, title: String, dueAt: Long, priority: String = "عادي") = recordsHelper.addReminder(contactName, phone, title, dueAt, priority)
+    fun addReminder(
+        contactName: String,
+        phone: String,
+        title: String,
+        dueAt: Long,
+        priority: String = "عادي",
+        repeatRule: String = "NONE",
+        preferredSim: Int = 0,
+    ) = recordsHelper.addReminder(contactName, phone, title, dueAt, priority, repeatRule, preferredSim)
     fun toggleReminderDone(reminder: ReminderEntity) = recordsHelper.toggleReminderDone(reminder)
     fun deleteReminder(id: Long) = recordsHelper.deleteReminder(id)
     fun setSpeedDial(page: Int, slot: Int, label: String, phone: String) = recordsHelper.setSpeedDial(page, slot, label, phone)

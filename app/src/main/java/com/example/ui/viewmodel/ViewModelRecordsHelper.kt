@@ -322,7 +322,15 @@ internal class ViewModelRecordsHelper(
         }
     }
 
-    fun addReminder(contactName: String, phone: String, title: String, dueAt: Long, priority: String) {
+    fun addReminder(
+        contactName: String,
+        phone: String,
+        title: String,
+        dueAt: Long,
+        priority: String,
+        repeatRule: String = "NONE",
+        preferredSim: Int = 0,
+    ) {
         val cleanPhone = ArabicPhoneUtils.cleanDialInput(phone)
         if (cleanPhone.isBlank()) {
             onMessage("أدخل رقم هاتف صالح للتذكير")
@@ -336,6 +344,8 @@ internal class ViewModelRecordsHelper(
                 title = title.trim().ifBlank { "معاودة الاتصال" },
                 dueAt = safeDueAt,
                 priority = priority,
+                repeatRule = repeatRule,
+                preferredSim = preferredSim.coerceIn(0, 2),
             )
             val newId = dao.upsertReminder(entity)
             onScheduleReminder(entity.copy(id = newId))

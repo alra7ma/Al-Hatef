@@ -73,12 +73,10 @@ fun BlocklistScreen(
     events: List<BlockedEventEntity>,
     settings: AppSettings,
     isScreeningRoleHeld: Boolean,
-    onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
     onAddRule: (pattern: String, type: String, category: String, isWhitelist: Boolean) -> Unit,
     onToggleRule: (BlockedRuleEntity) -> Unit,
     onDeleteRule: (Long) -> Unit,
     onClearEvents: () -> Unit,
-    onAddSpamPack: (String) -> Unit = {},
     onBack: () -> Unit,
 ) {
     var pattern by remember { mutableStateOf("") }
@@ -117,42 +115,6 @@ fun BlocklistScreen(
                                 Text("خدمة فحص المكالمات غير مفعّلة", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                             }
                             Text("لتنفيذ الحظر التلقائي فعلياً على المكالمات الواردة، فعّل دور حماية المكالمات من الإعدادات ← النظام.", style = MaterialTheme.typography.bodySmall)
-                        }
-                    }
-                }
-            }
-
-            item {
-                Card(shape = AppCardShape, border = appCardBorder(alpha = 0.45f), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
-                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("سلوك الحظر", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                        SettingSwitchRow("رفض صامت دون إشعارات مزعجة", settings.silentBlockReject) { v -> onUpdateSettings { it.copy(silentBlockReject = v) } }
-                        Text(
-                            "قواعد حظر الأرقام المخفية وغير المسجلة والدولية موجودة في الإعدادات ← حظر المكالمات.",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
-
-            item {
-                Card(shape = AppCardShape, border = appCardBorder(alpha = 0.45f), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
-                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("حزم بادئات الحماية الإقليمية الجاهزة", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                        Text("أضف أشهر بادئات التسويق والأرقام الدولية المشبوهة بضغطة واحدة:", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            items(
-                                listOf(
-                                    "EG_MARKETING" to "تسويق مصر",
-                                    "SA_PROMO" to "ترويج السعودية",
-                                    "UAE_PROMO" to "مبيعات الإمارات",
-                                    "INTL_SCAM" to "دولي مشبوه",
-                                ),
-                                key = { it.first },
-                            ) { (key, label) ->
-                                FilterChip(selected = false, onClick = { onAddSpamPack(key) }, label = { Text("+ $label") })
-                            }
                         }
                     }
                 }

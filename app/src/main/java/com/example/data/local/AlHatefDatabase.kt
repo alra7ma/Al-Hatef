@@ -25,7 +25,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         CustomGroupEntity::class,
         CallScriptEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = false,
 )
 abstract class AlHatefDatabase : RoomDatabase() {
@@ -76,6 +76,13 @@ abstract class AlHatefDatabase : RoomDatabase() {
             }
         }
 
+        internal val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `reminders` ADD COLUMN `repeatRule` TEXT NOT NULL DEFAULT 'NONE'")
+                db.execSQL("ALTER TABLE `reminders` ADD COLUMN `preferredSim` INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
         @Volatile
         private var INSTANCE: AlHatefDatabase? = null
 
@@ -86,7 +93,7 @@ abstract class AlHatefDatabase : RoomDatabase() {
                     AlHatefDatabase::class.java,
                     "alhatef_database.db",
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                     .fallbackToDestructiveMigration(false)
                     .build()
                     .also { INSTANCE = it }

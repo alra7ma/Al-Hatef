@@ -192,6 +192,20 @@ internal fun AlHatefRoot(
         }
         viewModel.addReminder(name, phone, title, dueAt)
     }
+    fun scheduleReminderExtendedSafe(
+        name: String,
+        phone: String,
+        title: String,
+        dueAt: Long,
+        priority: String,
+        repeatRule: String,
+        preferredSim: Int,
+    ) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !viewModel.telecom.hasNotificationsPermission()) {
+            runCatching { notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }
+        }
+        viewModel.addReminder(name, phone, title, dueAt, priority, repeatRule, preferredSim)
+    }
     val requestDialerRole = {
         safeLaunchRole(viewModel.telecom.createRequestDefaultDialerIntent(), "تعذر فتح طلب التطبيق الافتراضي")
     }
@@ -421,6 +435,7 @@ internal fun AlHatefRoot(
                                 requestDialerRole = requestDialerRole,
                                 requestSmsRole = requestSmsRole,
                                 onAddReminder = ::scheduleReminderSafe,
+                                onAddReminderExtended = ::scheduleReminderExtendedSafe,
                                 onExportDocument = { content, fileName ->
                                     if (content.isNotBlank()) {
                                         pendingExportContent = content

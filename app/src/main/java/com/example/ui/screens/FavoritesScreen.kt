@@ -55,10 +55,13 @@ import com.example.data.model.ContactEntry
 import com.example.ui.components.AppCardShape
 import com.example.ui.components.AppScreenHeader
 import com.example.ui.components.ContactAvatar
+import com.example.ui.components.ContactNumberAction
 import com.example.ui.components.CopyableText
 import com.example.ui.components.LtrPhoneText
+import com.example.ui.components.PhoneNumberPickerSheet
 import com.example.ui.components.SectionHeaderRow
 import com.example.ui.components.appCardBorder
+import com.example.ui.components.hasMultipleNumbers
 import com.example.ui.theme.CallMissedRed
 import com.example.ui.theme.FavoriteGold
 import com.example.util.ArabicPhoneUtils
@@ -121,6 +124,7 @@ fun FavoritesScreen(
     var renamingPage by remember { mutableIntStateOf(-1) }
     var deletingPage by remember { mutableIntStateOf(-1) }
     var showFavoritePicker by remember { mutableStateOf(false) }
+    var numberPickerContact by remember { mutableStateOf<ContactEntry?>(null) }
 
     val dueReconnect = remember(contacts, callLogs) {
         val periodicContacts = contacts.filter { it.periodicDays > 0 }
@@ -222,7 +226,7 @@ fun FavoritesScreen(
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     items(favorites, key = { it.id }) { c ->
                         Card(
-                            onClick = { onCall(c.primaryNumber, c.preferredSim) },
+                            onClick = { if (hasMultipleNumbers(c)) numberPickerContact = c else onCall(c.primaryNumber, c.preferredSim) },
                             modifier = Modifier.width(if (settings.elderlyMode) 152.dp else 124.dp),
                             shape = AppCardShape,
                             border = appCardBorder(alpha = 0.4f),
@@ -251,6 +255,9 @@ fun FavoritesScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
                                 )
+                                extraNumbersLabel(c.numbers.size)?.let { lbl ->
+                                    Text(lbl, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, maxLines = 1)
+                                }
                                 Surface(
                                     onClick = { onOpenContact(c) },
                                     shape = RoundedCornerShape(50),
@@ -364,7 +371,7 @@ fun FavoritesScreen(
                             CopyableText(c.displayName, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text("التاريخ: ${ArabicPhoneUtils.formatLtr(c.birthday)}", style = MaterialTheme.typography.bodySmall)
                         }
-                        IconButton(onClick = { onCall(c.primaryNumber, c.preferredSim) }) {
+                        IconButton(onClick = { if (hasMultipleNumbers(c)) numberPickerContact = c else onCall(c.primaryNumber, c.preferredSim) }) {
                             Icon(Icons.Default.Call, contentDescription = "تهنئة", tint = MaterialTheme.colorScheme.primary)
                         }
                     }
@@ -377,7 +384,7 @@ fun FavoritesScreen(
             item(key = "rc_hdr") { SectionHeaderRow("حان وقت التواصل معهم (${dueReconnect.size})") }
             items(dueReconnect, key = { "rc_${it.id}" }) { c ->
                 Card(
-                    onClick = { onCall(c.primaryNumber, c.preferredSim) },
+                    onClick = { if (hasMultipleNumbers(c)) numberPickerContact = c else onCall(c.primaryNumber, c.preferredSim) },
                     shape = RoundedCornerShape(18.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f)),
                 ) {
@@ -387,7 +394,7 @@ fun FavoritesScreen(
                             Text(c.displayName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text("تذكير كل ${c.periodicDays} أيام", style = MaterialTheme.typography.bodySmall)
                         }
-                        IconButton(onClick = { onCall(c.primaryNumber, c.preferredSim) }) {
+                        IconButton(onClick = { if (hasMultipleNumbers(c)) numberPickerContact = c else onCall(c.primaryNumber, c.preferredSim) }) {
                             Icon(Icons.Default.Call, contentDescription = "اتصال", tint = MaterialTheme.colorScheme.primary)
                         }
                     }
@@ -473,6 +480,14 @@ fun FavoritesScreen(
             contacts = contacts,
             onToggleFavorite = onToggleFavorite,
             onDismiss = { showFavoritePicker = false },
+        )
+    }
+    numberPickerContact?.let { picked ->
+        PhoneNumberPickerSheet(
+            contact = picked,
+            action = ContactNumberAction.CALL,
+            onPickNumber = { number -> onCall(number, picked.preferredSim) },
+            onDismiss = { numberPickerContact = null },
         )
     }
 }

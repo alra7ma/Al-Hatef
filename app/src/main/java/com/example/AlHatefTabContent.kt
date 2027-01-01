@@ -97,6 +97,7 @@ internal fun AlHatefTabContent(
     requestDialerRole: () -> Unit,
     requestSmsRole: () -> Unit,
     onAddReminder: (String, String, String, Long) -> Unit,
+    onAddReminderExtended: (String, String, String, Long, String, String, Int) -> Unit = { n, p, t, d, _, _, _ -> onAddReminder(n, p, t, d) },
     onExportDocument: (String, String) -> Unit,
     onImportDocument: (String, String, Array<String>) -> Unit,
 ) {
@@ -326,6 +327,7 @@ internal fun AlHatefTabContent(
             campaignItems = if (isDecoyMode) emptyList() else campaignItems, emergencyCard = if (isDecoyMode) null else emergencyCard,
             customGroups = if (isDecoyMode) emptyList() else customGroups, callScripts = if (isDecoyMode) emptyList() else callScripts,
             currentRingerMode = currentRingerMode, resumeTick = resumeTick, onAddReminder = onAddReminder,
+            onAddReminderExtended = onAddReminderExtended,
             onRingerModeChanged = onRingerModeChanged,
             onLaunchPermissions = onLaunchPermissions,
             onLaunchRole = onLaunchRole,

@@ -279,7 +279,6 @@ data class AppSettings(
     val blockHiddenNumbers: Boolean = false,
     val blockUnknownNumbers: Boolean = false,
     val blockInternational: Boolean = false,
-    val repeatCallerBypass: Boolean = true,
     val silentBlockReject: Boolean = true,
     val travelMode: Boolean = false,
     val homeCountryCode: String = "+20",

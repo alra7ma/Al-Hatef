@@ -84,7 +84,6 @@ internal object SettingsJsonCodec {
         put("blockHiddenNumbers", s.blockHiddenNumbers)
         put("blockUnknownNumbers", s.blockUnknownNumbers)
         put("blockInternational", s.blockInternational)
-        put("repeatCallerBypass", s.repeatCallerBypass)
         put("silentBlockReject", s.silentBlockReject)
         put("travelMode", s.travelMode)
         put("homeCountryCode", s.homeCountryCode)
@@ -205,7 +204,6 @@ internal object SettingsJsonCodec {
         blockHiddenNumbers = o.optBoolean("blockHiddenNumbers", base.blockHiddenNumbers),
         blockUnknownNumbers = o.optBoolean("blockUnknownNumbers", base.blockUnknownNumbers),
         blockInternational = o.optBoolean("blockInternational", base.blockInternational),
-        repeatCallerBypass = o.optBoolean("repeatCallerBypass", base.repeatCallerBypass),
         silentBlockReject = o.optBoolean("silentBlockReject", base.silentBlockReject),
         travelMode = o.optBoolean("travelMode", base.travelMode),
         homeCountryCode = o.optString("homeCountryCode", base.homeCountryCode),

@@ -3,12 +3,15 @@ package com.example.ui.screens.settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.AddToHomeScreen
-import androidx.compose.material.icons.automirrored.filled.PhoneCallback
 import androidx.compose.material.icons.automirrored.filled.PhoneForwarded
 import androidx.compose.material.icons.automirrored.filled.PhoneMissed
 import androidx.compose.material.icons.filled.AccessTime
@@ -17,15 +20,21 @@ import androidx.compose.material.icons.filled.ChatBubble
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.FiberManualRecord
 import androidx.compose.material.icons.filled.FlashOn
+import androidx.compose.material.icons.filled.FormatSize
 import androidx.compose.material.icons.filled.Forum
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.NotificationsOff
+import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.SettingsApplications
 import androidx.compose.material.icons.filled.SimCard
+import androidx.compose.material.icons.filled.ViewCarousel
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -36,6 +45,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.data.model.AppSettings
@@ -193,8 +203,14 @@ internal fun CallBlockingEntryPage(
                 SettingsToggleItem("حظر المكالمات الدولية", icon = Icons.AutoMirrored.Filled.PhoneMissed, iconColor = SettingsBadgeColors.Slate, checked = settings.blockInternational, showDividerAfter = true) { v ->
                     onUpdateSettings { it.copy(blockInternational = v) }
                 }
-                SettingsToggleItem("السماح بالمتصل المتكرر", "السماح بالمكالمة الثانية من نفس الرقم", icon = Icons.AutoMirrored.Filled.PhoneCallback, iconColor = SettingsBadgeColors.Green, checked = settings.repeatCallerBypass, showDividerAfter = false) { v ->
-                    onUpdateSettings { it.copy(repeatCallerBypass = v) }
+                SettingsToggleItem(
+                    "رفض صامت دون إشعارات مزعجة",
+                    icon = Icons.Default.NotificationsOff,
+                    iconColor = SettingsBadgeColors.Indigo,
+                    checked = settings.silentBlockReject,
+                    showDividerAfter = false,
+                ) { v ->
+                    onUpdateSettings { it.copy(silentBlockReject = v) }
                 }
             }
         }
@@ -214,29 +230,94 @@ internal fun AppearanceSettingsPage(
     onBack: () -> Unit,
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
 ) {
+    @Suppress("UNUSED_EXPRESSION")
+    cornerDp
+    var selectedSection by remember { mutableStateOf("ALL") }
+    val sections = remember {
+        listOf(
+            Triple("ALL", "الكل", Icons.Default.Palette),
+            Triple("TABS", "التبويبات", Icons.Default.ViewCarousel),
+            Triple("THEME", "السمة", Icons.Default.Palette),
+            Triple("SIZES", "الخط والأحجام", Icons.Default.FormatSize),
+        )
+    }
+
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
-        contentPadding = PaddingValues(bottom = 28.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        contentPadding = PaddingValues(bottom = 36.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        item { SettingsPageHeader(title = "المظهر", subtitle = "السمة، الألوان، الخطوط، الكثافة والتبويبات", showBack = true, onBack = onBack) }
         item {
-            SettingsAppearanceCard(
-                settings = settings,
-                cornerDp = cornerDp,
-                expanded = true,
-                onExpandedChange = {},
-                hasOverlayPerm = hasOverlayPerm,
-                isFloatingShowing = isFloatingShowing,
-                onShowFloating = onShowFloating,
-                onHideFloating = onHideFloating,
-                onRequestOverlayPerm = onRequestOverlayPerm,
-                onUpdateSettings = onUpdateSettings,
-                showHeader = false,
+            SettingsPageHeader(
+                title = "المظهر والتبويبات",
+                subtitle = "السمات اللونية، الخطوط والأحجام، وتخصيص شريط التبويبات",
+                showBack = true,
+                onBack = onBack,
             )
         }
         item {
-            SettingsTabsManagerCard(settings = settings, cornerDp = cornerDp, initiallyExpanded = false, onUpdateSettings = onUpdateSettings, onPinTab = onPinTab)
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(sections, key = { it.first }) { (key, label, icon) ->
+                    val selected = selectedSection == key
+                    FilterChip(
+                        selected = selected,
+                        onClick = { selectedSection = key },
+                        label = { Text(label) },
+                        leadingIcon = if (key != "ALL") {
+                            { Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                        } else {
+                            null
+                        },
+                        colors = com.example.ui.components.appFilterChipColors(),
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("appearance_filter_${key.lowercase()}"),
+                    )
+                }
+            }
+        }
+        if (selectedSection == "ALL" || selectedSection == "THEME") {
+            item {
+                FloatingPreviewControlBar(
+                    hasOverlayPerm = hasOverlayPerm,
+                    isFloatingShowing = isFloatingShowing,
+                    onShowFloating = onShowFloating,
+                    onHideFloating = onHideFloating,
+                    onRequestOverlayPerm = onRequestOverlayPerm,
+                )
+            }
+            item {
+                AppearanceThemeGallerySection(
+                    settings = settings,
+                    onUpdateSettings = onUpdateSettings,
+                )
+            }
+            if (!isFloatingShowing && selectedSection == "THEME") {
+                item { LiveContactsPreview(settings) }
+            }
+        }
+        if (selectedSection == "ALL" || selectedSection == "TABS") {
+            item {
+                AppearanceTabsManagerSection(
+                    settings = settings,
+                    onUpdateSettings = onUpdateSettings,
+                    onPinTab = onPinTab,
+                )
+            }
+        }
+        if (selectedSection == "ALL" || selectedSection == "SIZES") {
+            item {
+                AppearanceTypographyAndSizesSection(
+                    settings = settings,
+                    onUpdateSettings = onUpdateSettings,
+                )
+            }
+            item {
+                AppearanceComfortModesSection(
+                    settings = settings,
+                    onUpdateSettings = onUpdateSettings,
+                )
+            }
         }
     }
 }

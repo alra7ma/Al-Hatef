@@ -18,6 +18,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -27,9 +31,12 @@ import androidx.compose.ui.unit.dp
 import com.example.data.model.AppSettings
 import com.example.data.model.ContactEntry
 import com.example.ui.components.ContactAvatar
+import com.example.ui.components.ContactNumberAction
 import com.example.ui.components.CopyableText
 import com.example.ui.components.LtrPhoneText
+import com.example.ui.components.PhoneNumberPickerSheet
 import com.example.ui.components.appCardBorder
+import com.example.ui.components.hasMultipleNumbers
 import com.example.ui.components.tagColorFor
 
 internal fun extraNumbersLabel(totalNumbers: Int): String? {
@@ -53,10 +60,16 @@ internal fun ContactListRow(
     else settings.listRowPaddingDp.coerceIn(6, 22).dp
     val avatarDp = settings.avatarSizeDp.coerceIn(32, 64).dp
     val extraLabel = extraNumbersLabel(contact.numbers.size)
+    var showNumberPicker by remember { mutableStateOf(false) }
+
+    val triggerCall = {
+        if (hasMultipleNumbers(contact)) showNumberPicker = true
+        else onCall(contact.primaryNumber, contact.preferredSim)
+    }
 
     Card(
         onClick = {
-            if (settings.contactsTapAction == "CALL") onCall(contact.primaryNumber, contact.preferredSim)
+            if (settings.contactsTapAction == "CALL") triggerCall()
             else onOpenContact(contact)
         },
         modifier = Modifier.fillMaxWidth(),
@@ -153,15 +166,24 @@ internal fun ContactListRow(
                     )
                 }
             } else {
-                IconButton(onClick = { onCall(contact.primaryNumber, contact.preferredSim) }) {
+                IconButton(onClick = triggerCall) {
                     Icon(
                         Icons.Default.Call,
-                        contentDescription = "اتصال",
+                        contentDescription = if (extraLabel != null) "اختيار رقم للاتصال" else "اتصال",
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(22.dp),
                     )
                 }
             }
         }
+    }
+
+    if (showNumberPicker) {
+        PhoneNumberPickerSheet(
+            contact = contact,
+            action = ContactNumberAction.CALL,
+            onPickNumber = { number -> onCall(number, contact.preferredSim) },
+            onDismiss = { showNumberPicker = false },
+        )
     }
 }

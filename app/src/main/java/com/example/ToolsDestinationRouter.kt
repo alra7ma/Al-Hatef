@@ -71,6 +71,7 @@ internal fun ToolsDestinationRouter(
     currentRingerMode: Int,
     resumeTick: Int = 0,
     onAddReminder: (String, String, String, Long) -> Unit = { n, p, t, d -> viewModel.addReminder(n, p, t, d) },
+    onAddReminderExtended: (String, String, String, Long, String, String, Int) -> Unit = { n, p, t, d, pr, rep, sim -> viewModel.addReminder(n, p, t, d, pr, rep, sim) },
     onRingerModeChanged: (Int) -> Unit,
     onLaunchPermissions: () -> Unit,
     onLaunchRole: (Intent) -> Unit,
@@ -99,12 +100,10 @@ internal fun ToolsDestinationRouter(
             events = blockedEvents,
             settings = settings,
             isScreeningRoleHeld = isScreeningHeld,
-            onUpdateSettings = { viewModel.updateSettings(it) },
             onAddRule = { pat, type, cat, wl -> viewModel.blockNumber(pat, cat, "", type, wl) },
             onToggleRule = { viewModel.toggleBlockRule(it) },
             onDeleteRule = { viewModel.deleteBlockRule(it) },
             onClearEvents = { viewModel.clearBlockedEvents() },
-            onAddSpamPack = { viewModel.addRegionalSpamPack(it) },
             onBack = { viewModel.goBackFromTools() },
         )
         }
@@ -152,6 +151,7 @@ internal fun ToolsDestinationRouter(
             campaignItems = campaignItems,
             onCall = { viewModel.requestCall(it) },
             onAddReminder = onAddReminder,
+            onAddReminderExtended = onAddReminderExtended,
             onToggleReminder = { viewModel.toggleReminderDone(it) },
             onDeleteReminder = { viewModel.deleteReminder(it) },
             onAddCampaignItem = { n, p -> viewModel.addCampaignItem(n, p) },

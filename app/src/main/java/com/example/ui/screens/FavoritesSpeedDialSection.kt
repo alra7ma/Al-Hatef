@@ -359,6 +359,7 @@ internal fun SpeedDialEditorDialog(
     var label by remember(slot, initialLabel) { mutableStateOf(initialLabel) }
     var phone by remember(slot, initialPhone) { mutableStateOf(initialPhone) }
     var showPicker by remember { mutableStateOf(false) }
+    var pendingMultiContact by remember { mutableStateOf<ContactEntry?>(null) }
     var search by remember { mutableStateOf("") }
 
     if (showPicker) {
@@ -390,9 +391,13 @@ internal fun SpeedDialEditorDialog(
                         items(filtered, key = { it.id }) { c ->
                             Surface(
                                 onClick = {
-                                    label = c.displayName
-                                    phone = c.primaryNumber
-                                    showPicker = false
+                                    if (com.example.ui.components.hasMultipleNumbers(c)) {
+                                        pendingMultiContact = c
+                                    } else {
+                                        label = c.displayName
+                                        phone = c.primaryNumber
+                                        showPicker = false
+                                    }
                                 },
                                 shape = RoundedCornerShape(12.dp),
                                 color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -405,7 +410,12 @@ internal fun SpeedDialEditorDialog(
                                     ContactAvatar(c.displayName, c.photoUri, size = 34.dp)
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(c.displayName, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        LtrPhoneText(c.primaryNumber, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            LtrPhoneText(c.primaryNumber, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            extraNumbersLabel(c.numbers.size)?.let { lbl ->
+                                                Text(lbl, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -415,6 +425,19 @@ internal fun SpeedDialEditorDialog(
             },
             confirmButton = { TextButton(onClick = { showPicker = false }) { Text("إغلاق") } },
         )
+        pendingMultiContact?.let { multi ->
+            com.example.ui.components.PhoneNumberPickerSheet(
+                contact = multi,
+                action = com.example.ui.components.ContactNumberAction.SELECT,
+                onPickNumber = { chosen ->
+                    label = multi.displayName
+                    phone = chosen
+                    pendingMultiContact = null
+                    showPicker = false
+                },
+                onDismiss = { pendingMultiContact = null },
+            )
+        }
         return
     }
 

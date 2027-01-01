@@ -102,6 +102,9 @@ class PhoneRepository(
                 ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
                 ContactsContract.CommonDataKinds.Phone.NUMBER,
                 ContactsContract.CommonDataKinds.Phone.TYPE,
+                ContactsContract.CommonDataKinds.Phone.LABEL,
+                ContactsContract.CommonDataKinds.Phone.IS_PRIMARY,
+                ContactsContract.CommonDataKinds.Phone.IS_SUPER_PRIMARY,
                 ContactsContract.CommonDataKinds.Phone.PHOTO_URI,
                 ContactsContract.CommonDataKinds.Phone.PHOTO_THUMBNAIL_URI,
                 ContactsContract.CommonDataKinds.Phone.STARRED,
@@ -117,6 +120,9 @@ class PhoneRepository(
                 val nameCol = cursor.getColumnIndexOrThrow(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME)
                 val numCol = cursor.getColumnIndexOrThrow(ContactsContract.CommonDataKinds.Phone.NUMBER)
                 val typeCol = cursor.getColumnIndexOrThrow(ContactsContract.CommonDataKinds.Phone.TYPE)
+                val labelCol = cursor.getColumnIndexOrThrow(ContactsContract.CommonDataKinds.Phone.LABEL)
+                val primaryCol = cursor.getColumnIndexOrThrow(ContactsContract.CommonDataKinds.Phone.IS_PRIMARY)
+                val superPrimaryCol = cursor.getColumnIndexOrThrow(ContactsContract.CommonDataKinds.Phone.IS_SUPER_PRIMARY)
                 val photoCol = cursor.getColumnIndexOrThrow(ContactsContract.CommonDataKinds.Phone.PHOTO_URI)
                 val thumbCol = cursor.getColumnIndexOrThrow(ContactsContract.CommonDataKinds.Phone.PHOTO_THUMBNAIL_URI)
                 val starCol = cursor.getColumnIndexOrThrow(ContactsContract.CommonDataKinds.Phone.STARRED)
@@ -127,14 +133,21 @@ class PhoneRepository(
                     val name = cursor.getString(nameCol).orEmpty().ifBlank { "بدون اسم" }
                     val num = cursor.getString(numCol).orEmpty()
                     val typeInt = cursor.getInt(typeCol)
+                    val customLabel = cursor.getString(labelCol).orEmpty().trim()
+                    val isFlaggedPrimary = cursor.getInt(superPrimaryCol) == 1 || cursor.getInt(primaryCol) == 1
                     val photo = cursor.getString(photoCol)?.takeIf { it.isNotBlank() }
                         ?: cursor.getString(thumbCol)?.takeIf { it.isNotBlank() }
                     val starred = cursor.getInt(starCol) == 1
                     val typeLabel = when (typeInt) {
+                        ContactsContract.CommonDataKinds.Phone.TYPE_CUSTOM -> customLabel.ifBlank { "مخصص" }
                         ContactsContract.CommonDataKinds.Phone.TYPE_HOME -> "منزل"
                         ContactsContract.CommonDataKinds.Phone.TYPE_WORK -> "عمل"
                         ContactsContract.CommonDataKinds.Phone.TYPE_MOBILE -> "موبايل"
-                        else -> "أخرى"
+                        ContactsContract.CommonDataKinds.Phone.TYPE_WORK_MOBILE -> "عمل (موبايل)"
+                        ContactsContract.CommonDataKinds.Phone.TYPE_MAIN -> "رئيسي"
+                        ContactsContract.CommonDataKinds.Phone.TYPE_FAX_HOME,
+                        ContactsContract.CommonDataKinds.Phone.TYPE_FAX_WORK -> "فاكس"
+                        else -> customLabel.ifBlank { "أخرى" }
                     }
                     val builder = map.getOrPut(cid) {
                         MutableContactBuilder(
@@ -145,19 +158,31 @@ class PhoneRepository(
                         )
                     }
                     val cleaned = ArabicPhoneUtils.cleanDialInput(num)
-                    if (cleaned.isNotBlank() && builder.numbers.none { ArabicPhoneUtils.numbersMatch(it.number, cleaned) }) {
-                        builder.numbers += PhoneNumberItem(cleaned, typeLabel, builder.numbers.isEmpty())
+                    if (cleaned.isNotBlank()) {
+                        val existingIdx = builder.numbers.indexOfFirst { ArabicPhoneUtils.numbersMatch(it.number, cleaned) }
+                        if (existingIdx < 0) {
+                            builder.numbers += PhoneNumberItem(cleaned, typeLabel, isFlaggedPrimary)
+                        } else if (isFlaggedPrimary && !builder.numbers[existingIdx].isPrimary) {
+                            builder.numbers[existingIdx] = builder.numbers[existingIdx].copy(isPrimary = true)
+                        }
                     }
                 }
             }
         }
         map.values.mapNotNull { b ->
-            val first = b.numbers.firstOrNull()?.number ?: return@mapNotNull null
+            if (b.numbers.isEmpty()) return@mapNotNull null
+            val sortedNumbers = b.numbers
+                .sortedByDescending { it.isPrimary }
+                .let { list ->
+                    if (list.any { it.isPrimary }) list
+                    else list.mapIndexed { idx, item -> if (idx == 0) item.copy(isPrimary = true) else item }
+                }
+            val first = sortedNumbers.first().number
             ContactEntry(
                 id = b.id,
                 displayName = b.displayName,
                 primaryNumber = first,
-                numbers = b.numbers,
+                numbers = sortedNumbers,
                 photoUri = b.photoUri,
                 isStarred = b.isStarred,
             )

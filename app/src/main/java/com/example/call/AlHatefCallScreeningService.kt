@@ -14,7 +14,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
-import java.util.concurrent.ConcurrentHashMap
 
 class AlHatefCallScreeningService : CallScreeningService() {
 
@@ -74,12 +73,6 @@ class AlHatefCallScreeningService : CallScreeningService() {
         val rules = dao.getEnabledBlockedRules()
 
         val now = System.currentTimeMillis()
-        // Prune stale timestamps older than 5 minutes and cap map size against spam floods.
-        recentCallTimestamps.entries.removeIf { now - it.value > 300_000L }
-        if (recentCallTimestamps.size > MAX_RECENT_CACHE) {
-            val oldest = recentCallTimestamps.entries.minByOrNull { it.value }?.key
-            if (oldest != null) recentCallTimestamps.remove(oldest)
-        }
 
         // Whitelist always passes without silencing
         val whitelisted = rules.any { it.isWhitelist && ArabicPhoneUtils.evaluateRuleMatch(it.pattern, it.ruleType, rawNumber) }
@@ -104,14 +97,6 @@ class AlHatefCallScreeningService : CallScreeningService() {
             recordBlockedEvent(dao, rawNumber, matched.category.ifBlank { matched.reason })
             return true to silentNotif
         }
-
-        // Repeat caller bypass: non-hidden callers calling twice within 3 minutes
-        val isRepeatBypass = if (settings.repeatCallerBypass && digits.isNotBlank()) {
-            val repeatKey = if (digits.length >= 7) digits.takeLast(9) else digits
-            val prevCall = recentCallTimestamps.put(repeatKey, now) ?: 0L
-            prevCall > 0L && (now - prevCall) < 180_000L
-        } else false
-        if (isRepeatBypass) return false to false
 
         if (settings.blockUnknownNumbers && !isHidden && app.telecomHelper.hasContactsPermission()) {
             val suffixKey = digits.takeLast(9)
@@ -174,11 +159,6 @@ class AlHatefCallScreeningService : CallScreeningService() {
     override fun onDestroy() {
         serviceScope.cancel()
         super.onDestroy()
-    }
-
-    companion object {
-        private const val MAX_RECENT_CACHE = 256
-        private val recentCallTimestamps = ConcurrentHashMap<String, Long>()
     }
 }
 

@@ -101,7 +101,6 @@ class PreferencesManager(private val context: Context) {
         val BLOCK_HIDDEN = booleanPreferencesKey("block_hidden")
         val BLOCK_UNKNOWN = booleanPreferencesKey("block_unknown")
         val BLOCK_INTL = booleanPreferencesKey("block_intl")
-        val REPEAT_BYPASS = booleanPreferencesKey("repeat_bypass")
         val SILENT_BLOCK = booleanPreferencesKey("silent_block")
         val TRAVEL_MODE = booleanPreferencesKey("travel_mode")
         val HOME_COUNTRY = stringPreferencesKey("home_country")
@@ -258,7 +257,6 @@ class PreferencesManager(private val context: Context) {
             prefs[Keys.BLOCK_HIDDEN] = updated.blockHiddenNumbers
             prefs[Keys.BLOCK_UNKNOWN] = updated.blockUnknownNumbers
             prefs[Keys.BLOCK_INTL] = updated.blockInternational
-            prefs[Keys.REPEAT_BYPASS] = updated.repeatCallerBypass
             prefs[Keys.SILENT_BLOCK] = updated.silentBlockReject
             prefs[Keys.TRAVEL_MODE] = updated.travelMode
             prefs[Keys.HOME_COUNTRY] = updated.homeCountryCode
@@ -391,7 +389,6 @@ class PreferencesManager(private val context: Context) {
         blockHiddenNumbers = this[Keys.BLOCK_HIDDEN] ?: false,
         blockUnknownNumbers = this[Keys.BLOCK_UNKNOWN] ?: false,
         blockInternational = this[Keys.BLOCK_INTL] ?: false,
-        repeatCallerBypass = this[Keys.REPEAT_BYPASS] ?: true,
         silentBlockReject = this[Keys.SILENT_BLOCK] ?: true,
         travelMode = this[Keys.TRAVEL_MODE] ?: false,
         homeCountryCode = this[Keys.HOME_COUNTRY] ?: "+20",

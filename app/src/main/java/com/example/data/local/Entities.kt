@@ -66,6 +66,8 @@ data class ReminderEntity(
     val dueAt: Long,
     val isDone: Boolean = false,
     val priority: String = "عادي",
+    val repeatRule: String = "NONE", // NONE, DAILY, WEEKLY, MONTHLY
+    val preferredSim: Int = 0, // 0 = default, 1 = SIM 1, 2 = SIM 2
     val createdAt: Long = System.currentTimeMillis(),
 )
 

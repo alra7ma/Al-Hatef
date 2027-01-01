@@ -16,6 +16,32 @@ object CallReminderScheduler {
     const val EXTRA_CONTACT_NAME = "reminder_contact_name"
     const val EXTRA_PHONE_NUMBER = "reminder_phone_number"
     const val EXTRA_TITLE = "reminder_title"
+    const val EXTRA_PRIORITY = "reminder_priority"
+    const val EXTRA_REPEAT_RULE = "reminder_repeat_rule"
+    const val EXTRA_PREFERRED_SIM = "reminder_preferred_sim"
+
+    fun nextOccurrenceMillis(dueAt: Long, repeatRule: String, now: Long = System.currentTimeMillis()): Long? {
+        val field = when (repeatRule.uppercase()) {
+            "DAILY" -> java.util.Calendar.DAY_OF_YEAR
+            "WEEKLY" -> java.util.Calendar.WEEK_OF_YEAR
+            "MONTHLY" -> java.util.Calendar.MONTH
+            else -> return null
+        }
+        val cal = java.util.Calendar.getInstance().apply { timeInMillis = dueAt }
+        var guard = 0
+        while (cal.timeInMillis <= now + 5_000L && guard < 366) {
+            cal.add(field, 1)
+            guard++
+        }
+        return cal.timeInMillis
+    }
+
+    fun repeatLabelAr(repeatRule: String): String = when (repeatRule.uppercase()) {
+        "DAILY" -> "يومياً"
+        "WEEKLY" -> "أسبوعياً"
+        "MONTHLY" -> "شهرياً"
+        else -> "مرة واحدة"
+    }
 
     fun ensureChannel(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -86,6 +112,9 @@ object CallReminderScheduler {
             putExtra(EXTRA_CONTACT_NAME, reminder.contactName)
             putExtra(EXTRA_PHONE_NUMBER, reminder.phoneNumber)
             putExtra(EXTRA_TITLE, reminder.title)
+            putExtra(EXTRA_PRIORITY, reminder.priority)
+            putExtra(EXTRA_REPEAT_RULE, reminder.repeatRule)
+            putExtra(EXTRA_PREFERRED_SIM, reminder.preferredSim)
         }
         return PendingIntent.getBroadcast(
             context,

@@ -114,7 +114,7 @@ internal fun buildSettingsSearchIndex(): List<SettingsSearchEntry> = listOf(
     SettingsSearchEntry("إدارة الوسوم والتصنيفات", "جهات الاتصال", "إضافة وتعديل وحذف وسوم جهات الاتصال", "وسوم تصنيفات مجموعات tags labels", SettingsRoute.CONTACTS_SETTINGS, Icons.AutoMirrored.Filled.Label, SettingsBadgeColors.Orange),
 
     // Blocking & Other Apps
-    SettingsSearchEntry("حظر المكالمات", "الحماية", "قائمة الحظر، المخفية، غير المسجلة، الدولية والمتصل المتكرر", "حظر إزعاج مخفي دولي غير مسجل متكرر قائمة spam block", SettingsRoute.CALL_BLOCKING, Icons.Default.Block, SettingsBadgeColors.Red),
+    SettingsSearchEntry("حظر المكالمات", "الحماية", "قائمة الحظر، المخفية، غير المسجلة، الدولية والرفض الصامت", "حظر إزعاج مخفي دولي غير مسجل رفض صامت قائمة spam block", SettingsRoute.CALL_BLOCKING, Icons.Default.Block, SettingsBadgeColors.Red),
     SettingsSearchEntry("مكالمات من تطبيقات أخرى", "التواصل", "اختصارات WhatsApp وWhatsApp Business وTelegram", "واتساب واتس تيليجرام تطبيقات أخرى whatsapp telegram", SettingsRoute.OTHER_APPS, Icons.Default.Apps, SettingsBadgeColors.Teal),
 
     // System, Security & Backup

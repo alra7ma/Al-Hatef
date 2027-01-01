@@ -74,12 +74,15 @@ import com.example.ui.components.AppCardShape
 import com.example.ui.components.AppPillShape
 import com.example.ui.components.CallReminderDialog
 import com.example.ui.components.ContactAvatar
+import com.example.ui.components.ContactNumberAction
 import com.example.ui.components.LtrPhoneText
+import com.example.ui.components.PhoneNumberPickerSheet
 import com.example.ui.components.TelegramBrandIcon
 import com.example.ui.components.VisualCardMatrix
 import com.example.ui.components.WhatsAppBrandIcon
 import com.example.ui.components.WhatsAppBusinessBrandIcon
 import com.example.ui.components.appCardBorder
+import com.example.ui.components.distinctValidNumbers
 import com.example.ui.theme.CallIncomingGreen
 import com.example.ui.theme.CallMissedRed
 import com.example.ui.theme.FavoriteGold
@@ -140,7 +143,25 @@ fun ContactDetailSheet(
     var showQr by remember { mutableStateOf(false) }
     var showReminderDialog by remember { mutableStateOf(false) }
     var showEditSheet by remember { mutableStateOf(false) }
+    var pendingNumberAction by remember { mutableStateOf<ContactNumberAction?>(null) }
+    val allNumbers = remember(contact.id, contact.numbers, contact.primaryNumber) { distinctValidNumbers(contact) }
     val ctx = LocalContext.current
+
+    fun dispatchNumberAction(action: ContactNumberAction, number: String) {
+        when (action) {
+            ContactNumberAction.CALL -> onCall(number, sim)
+            ContactNumberAction.SMS -> onSms(number)
+            ContactNumberAction.WHATSAPP -> onWhatsApp(number, false)
+            ContactNumberAction.WHATSAPP_BIZ -> onWhatsApp(number, true)
+            ContactNumberAction.TELEGRAM -> onTelegram(number)
+            ContactNumberAction.SELECT -> onCall(number, sim)
+        }
+    }
+
+    fun requestNumberAction(action: ContactNumberAction) {
+        if (allNumbers.size > 1) pendingNumberAction = action
+        else dispatchNumberAction(action, allNumbers.firstOrNull()?.number ?: contact.primaryNumber)
+    }
     var contactToneUri by remember(contact.primaryNumber) { mutableStateOf(ContactRingtoneStore.getRingtoneUri(ctx, contact.primaryNumber)) }
     val toneTitle = remember(contactToneUri) {
         if (contactToneUri.isBlank()) "الافتراضية" else SystemSettingsHelper.getRingtoneTitle(ctx, contactToneUri)
@@ -199,16 +220,45 @@ fun ContactDetailSheet(
             }
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                DetailCircleAction(Icons.Default.Call, "اتصال", CallIncomingGreen) { onCall(contact.primaryNumber, sim) }
-                if (showWhatsApp) DetailBrandAction("واتساب", WhatsAppGreen, { onWhatsApp(contact.primaryNumber, false) }) {
+                DetailCircleAction(Icons.Default.Call, "اتصال", CallIncomingGreen) { requestNumberAction(ContactNumberAction.CALL) }
+                if (showWhatsApp) DetailBrandAction("واتساب", WhatsAppGreen, { requestNumberAction(ContactNumberAction.WHATSAPP) }) {
                     WhatsAppBrandIcon(size = 26.dp, contentDescription = "واتساب")
                 }
-                if (showWhatsAppBiz) DetailBrandAction("أعمال", WhatsAppBusinessGreen, { onWhatsApp(contact.primaryNumber, true) }) {
+                if (showWhatsAppBiz) DetailBrandAction("أعمال", WhatsAppBusinessGreen, { requestNumberAction(ContactNumberAction.WHATSAPP_BIZ) }) {
                     WhatsAppBusinessBrandIcon(size = 26.dp, contentDescription = "واتساب للأعمال")
                 }
-                DetailCircleAction(Icons.Outlined.Sms, "رسالة", MaterialTheme.colorScheme.primary) { onSms(contact.primaryNumber) }
-                if (showTelegram) DetailBrandAction("تيليجرام", TelegramBlue, { onTelegram(contact.primaryNumber) }) {
+                DetailCircleAction(Icons.Outlined.Sms, "رسالة", MaterialTheme.colorScheme.primary) { requestNumberAction(ContactNumberAction.SMS) }
+                if (showTelegram) DetailBrandAction("تيليجرام", TelegramBlue, { requestNumberAction(ContactNumberAction.TELEGRAM) }) {
                     TelegramBrandIcon(size = 26.dp, contentDescription = "تيليجرام")
+                }
+            }
+
+            if (allNumbers.size > 1) {
+                Card(shape = AppCardShape, border = appCardBorder(alpha = 0.45f), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("جميع الأرقام (${allNumbers.size})", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        allNumbers.forEach { n ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        if (n.isPrimary) "${n.typeLabel} • الأساسي" else n.typeLabel,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (n.isPrimary) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    LtrPhoneText(n.number, style = MaterialTheme.typography.bodyMedium)
+                                }
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    IconButton(onClick = { onCopy(n.number) }) { Icon(Icons.Default.ContentCopy, contentDescription = "نسخ", modifier = Modifier.size(18.dp)) }
+                                    IconButton(onClick = { onSms(n.number) }) { Icon(Icons.Outlined.Sms, contentDescription = "رسالة", modifier = Modifier.size(18.dp)) }
+                                    IconButton(onClick = { onCall(n.number, sim) }) { Icon(Icons.Default.Call, contentDescription = "اتصال", tint = CallIncomingGreen) }
+                                }
+                            }
+                        }
+                    }
                 }
             }
 
@@ -249,29 +299,6 @@ fun ContactDetailSheet(
                 }
             }
 
-            if (contact.numbers.size > 1) {
-                Card(shape = AppCardShape, border = appCardBorder(alpha = 0.45f), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
-                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("جميع الأرقام", style = MaterialTheme.typography.titleSmall)
-                        contact.numbers.forEach { n ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                            ) {
-                                Column {
-                                    Text(n.typeLabel, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    LtrPhoneText(n.number, style = MaterialTheme.typography.bodyMedium)
-                                }
-                                Row {
-                                    IconButton(onClick = { onCopy(n.number) }) { Icon(Icons.Default.ContentCopy, contentDescription = "نسخ", modifier = Modifier.size(18.dp)) }
-                                    IconButton(onClick = { onCall(n.number, sim) }) { Icon(Icons.Default.Call, contentDescription = "اتصال", tint = MaterialTheme.colorScheme.primary) }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { onShare(VcfCsvBackupUtils.buildVCard(contact)) }, modifier = Modifier.weight(1f)) {
@@ -401,8 +428,18 @@ fun ContactDetailSheet(
         CallReminderDialog(
             initialName = contact.displayName,
             initialPhone = contact.primaryNumber,
+            contacts = listOf(contact),
             onDismiss = { showReminderDialog = false },
             onConfirm = onAddReminder,
+        )
+    }
+    pendingNumberAction?.let { action ->
+        PhoneNumberPickerSheet(
+            contact = contact,
+            action = action,
+            onPickNumber = { number -> dispatchNumberAction(action, number) },
+            onCopyNumber = onCopy,
+            onDismiss = { pendingNumberAction = null },
         )
     }
     if (showEditSheet) {

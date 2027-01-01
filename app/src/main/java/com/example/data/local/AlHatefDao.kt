@@ -74,6 +74,12 @@ interface AlHatefDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertReminder(reminder: ReminderEntity): Long
 
+    @Query("SELECT * FROM reminders WHERE id = :id LIMIT 1")
+    suspend fun getReminderById(id: Long): ReminderEntity?
+
+    @Query("UPDATE reminders SET dueAt = :dueAt, isDone = 0 WHERE id = :id")
+    suspend fun rescheduleReminderDueAt(id: Long, dueAt: Long)
+
     @Query("UPDATE reminders SET isDone = :done WHERE id = :id")
     suspend fun setReminderDone(id: Long, done: Boolean)
 

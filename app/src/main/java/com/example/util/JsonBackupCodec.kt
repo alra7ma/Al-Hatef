@@ -64,6 +64,8 @@ internal object JsonBackupCodec {
             put("dueAt", it.dueAt)
             put("isDone", it.isDone)
             put("priority", it.priority)
+            put("repeatRule", it.repeatRule)
+            put("preferredSim", it.preferredSim)
         })
         root.put("speedDial", dao.dumpSpeedDial().toJsonArray {
             put("slotKey", it.slotKey)
@@ -304,6 +306,8 @@ internal object JsonBackupCodec {
                     dueAt = dueAt,
                     isDone = o.optBoolean("isDone", false),
                     priority = o.optString("priority", "عادي"),
+                    repeatRule = o.optString("repeatRule", "NONE"),
+                    preferredSim = o.optInt("preferredSim", 0).coerceIn(0, 2),
                 )
                 val newId = dao.upsertReminder(entity)
                 if (!entity.isDone && entity.dueAt > now) {

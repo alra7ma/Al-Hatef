@@ -1,7 +1,10 @@
 package com.example.ui.screens.tools
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -12,7 +15,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.background
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.CheckCircle
@@ -51,17 +56,21 @@ import com.example.data.local.ReminderEntity
 import com.example.data.model.AppSettings
 import com.example.data.model.ContactEntry
 import com.example.data.model.CrmStage
+import com.example.system.CallReminderScheduler
+import com.example.ui.components.AppCardShape
 import com.example.ui.components.CallReminderDialog
 import com.example.ui.components.LtrPhoneText
-import com.example.ui.components.AppCardShape
 import com.example.ui.components.SectionHeaderRow
 import com.example.ui.components.appCardBorder
+import com.example.ui.components.formatReminderCountdownAr
+import com.example.ui.components.reminderPriorityColor
 import com.example.ui.screens.ToolsSubScreenScaffold
 import com.example.ui.theme.CallBlockedAmber
 import com.example.ui.theme.CallIncomingGreen
 import com.example.ui.theme.CallMissedRed
 import com.example.util.ArabicPhoneUtils
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun CrmAndQueueScreen(
     contacts: List<ContactEntry>,
@@ -69,6 +78,7 @@ fun CrmAndQueueScreen(
     campaignItems: List<CampaignItemEntity>,
     onCall: (String) -> Unit,
     onAddReminder: (String, String, String, Long) -> Unit,
+    onAddReminderExtended: (String, String, String, Long, String, String, Int) -> Unit = { n, p, t, d, _, _, _ -> onAddReminder(n, p, t, d) },
     onToggleReminder: (ReminderEntity) -> Unit,
     onDeleteReminder: (Long) -> Unit,
     onAddCampaignItem: (String, String) -> Unit,
@@ -129,24 +139,66 @@ fun CrmAndQueueScreen(
                         }
                     } else {
                         items(reminders, key = { it.id }) { rem ->
-                            Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+                            val priorityColor = reminderPriorityColor(rem.priority)
+                            val isOverdue = !rem.isDone && rem.dueAt < System.currentTimeMillis()
+                            Card(
+                                shape = RoundedCornerShape(18.dp),
+                                border = appCardBorder(alpha = 0.45f),
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                            ) {
                                 Row(
-                                    modifier = Modifier.fillMaxWidth().padding(start = 4.dp, end = 0.dp, top = 8.dp, bottom = 8.dp),
+                                    modifier = Modifier.fillMaxWidth().padding(start = 4.dp, end = 2.dp, top = 10.dp, bottom = 10.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Checkbox(checked = rem.isDone, onCheckedChange = { onToggleReminder(rem) })
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(rem.contactName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            Box(modifier = Modifier.size(8.dp).background(priorityColor, CircleShape))
+                                            Text(
+                                                rem.contactName,
+                                                style = MaterialTheme.typography.titleSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.weight(1f, fill = false),
+                                            )
+                                        }
                                         Text(rem.title, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         LtrPhoneText(rem.phoneNumber, style = MaterialTheme.typography.labelSmall)
-                                        Text(
-                                            ArabicPhoneUtils.formatDateTime(rem.dueAt),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = if (rem.isDone) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
-                                            fontWeight = FontWeight.Medium,
-                                        )
+                                        FlowRow(
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                                        ) {
+                                            Surface(
+                                                shape = RoundedCornerShape(8.dp),
+                                                color = if (isOverdue) CallMissedRed.copy(alpha = 0.14f) else MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f),
+                                            ) {
+                                                Text(
+                                                    if (rem.isDone) "مكتمل" else if (isOverdue) "متأخر • ${ArabicPhoneUtils.formatDateTime(rem.dueAt)}" else formatReminderCountdownAr(rem.dueAt),
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = if (rem.isDone) MaterialTheme.colorScheme.onSurfaceVariant else if (isOverdue) CallMissedRed else MaterialTheme.colorScheme.primary,
+                                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                                                )
+                                            }
+                                            if (rem.priority != "عادي") {
+                                                Surface(shape = RoundedCornerShape(8.dp), color = priorityColor.copy(alpha = 0.14f)) {
+                                                    Text(rem.priority, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = priorityColor, modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp))
+                                                }
+                                            }
+                                            if (rem.repeatRule != "NONE") {
+                                                Surface(shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.secondaryContainer) {
+                                                    Text(CallReminderScheduler.repeatLabelAr(rem.repeatRule), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp))
+                                                }
+                                            }
+                                            if (rem.preferredSim in 1..2) {
+                                                Surface(shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                                                    Text("شريحة ${rem.preferredSim}", style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp))
+                                                }
+                                            }
+                                        }
                                     }
-                                    Row(horizontalArrangement = Arrangement.spacedBy((-14).dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy((-8).dp), verticalAlignment = Alignment.CenterVertically) {
                                         IconButton(onClick = { onCall(rem.phoneNumber) }) {
                                             Icon(Icons.Default.Call, contentDescription = "اتصال", tint = CallIncomingGreen, modifier = Modifier.size(20.dp))
                                         }
@@ -161,8 +213,12 @@ fun CrmAndQueueScreen(
                 }
                 if (showReminderPicker) {
                     CallReminderDialog(
+                        contacts = contacts,
                         onDismiss = { showReminderPicker = false },
                         onConfirm = { name, phone, title, dueAt -> onAddReminder(name, phone, title, dueAt) },
+                        onConfirmExtended = { name, phone, title, dueAt, priority, repeatRule, preferredSim ->
+                            onAddReminderExtended(name, phone, title, dueAt, priority, repeatRule, preferredSim)
+                        },
                     )
                 }
             } else if (mode == 1) {
