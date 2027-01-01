@@ -6,6 +6,7 @@ import android.content.Intent
 import android.os.Build
 import android.telecom.Call
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -69,13 +70,10 @@ fun InCallScreen(
     onClose: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     var elapsedSec by remember { mutableLongStateOf(0L) }
-    var showDtmf by remember { mutableStateOf(false) }
+    var activePanel by remember { mutableStateOf<String?>(null) }
     var dtmfInput by remember { mutableStateOf("") }
-    var showQuickReply by remember { mutableStateOf(false) }
-    var showNote by remember { mutableStateOf(false) }
-    var showCalc by remember { mutableStateOf(false) }
-    var showScript by remember { mutableStateOf(false) }
     var calcExpr by remember { mutableStateOf("") }
     var calcResult by remember { mutableStateOf("") }
     var quickNote by remember { mutableStateOf("") }
@@ -84,6 +82,9 @@ fun InCallScreen(
     DisposableEffect(Unit) { onDispose { if (latestTorchOn) app.telecomHelper.setTorch(false) } }
     var lastAlertMinute by remember { mutableLongStateOf(0L) }
     val isRecording by SpeakerCallRecorder.isRecording.collectAsStateWithLifecycle()
+    val sims = remember(state.hasCall, activePanel) { app.telecomHelper.getSimCards() }
+
+    BackHandler(enabled = activePanel != null) { activePanel = null }
 
     LaunchedEffect(state.callState, state.connectedAtMillis, settings.callTimerAlertMin) {
         while (state.callState == Call.STATE_ACTIVE || isPreview) {
@@ -109,36 +110,37 @@ fun InCallScreen(
         label = "pulse_scale",
     )
 
-    val context = LocalContext.current
-    val recordPermLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted && !isPreview) {
-            val needSpeaker = settings.autoSpeakerOnRecord && !state.isSpeaker && !state.isBluetooth
-            if (needSpeaker) CallManager.setSpeaker(true)
-            val label = state.callerName.ifBlank { state.number }.ifBlank { "مكالمة" }
-            scope.launch {
-                if (needSpeaker) delay(280L)
-                val ok = withContext(Dispatchers.IO) {
-                    SpeakerCallRecorder.startRecording(
-                        context = context,
-                        label = label,
-                        preferredSource = settings.callRecordingSource,
-                        targetFolderUri = settings.recordingsFolderUri,
-                        preferredFormat = settings.callRecordingFormat,
-                        preferredQuality = settings.callRecordingQuality,
-                        preferredChannels = settings.callRecordingChannels,
-                        filenamePattern = settings.recordingFilenamePattern,
-                        phoneNumber = state.number,
-                        direction = if (state.isIncoming) "INCOMING" else "OUTGOING",
-                    )
-                }
-                val msg = if (ok) "بدأ التسجيل (${SpeakerCallRecorder.activeFormatLabel.value})"
-                else SpeakerCallRecorder.lastError.value.ifBlank { "تعذر بدء التسجيل" }
-                Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+    fun startRecNow() {
+        val needSpeaker = settings.autoSpeakerOnRecord && !state.isSpeaker && !state.isBluetooth
+        if (needSpeaker) CallManager.setSpeaker(true)
+        val label = state.callerName.ifBlank { state.number }.ifBlank { "مكالمة" }
+        scope.launch {
+            if (needSpeaker) delay(280L)
+            val ok = withContext(Dispatchers.IO) {
+                SpeakerCallRecorder.startRecording(
+                    context = context,
+                    label = label,
+                    preferredSource = settings.callRecordingSource,
+                    targetFolderUri = settings.recordingsFolderUri,
+                    preferredFormat = settings.callRecordingFormat,
+                    preferredQuality = settings.callRecordingQuality,
+                    preferredChannels = settings.callRecordingChannels,
+                    filenamePattern = settings.recordingFilenamePattern,
+                    phoneNumber = state.number,
+                    direction = if (state.isIncoming) "INCOMING" else "OUTGOING",
+                )
             }
-        } else if (!granted) {
-            Toast.makeText(context, "يلزم منح صلاحية الميكروفون للتسجيل", Toast.LENGTH_SHORT).show()
+            val msg = if (ok) "بدأ التسجيل (${SpeakerCallRecorder.activeFormatLabel.value})"
+            else SpeakerCallRecorder.lastError.value.ifBlank { "تعذر بدء التسجيل" }
+            Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
         }
     }
+
+    val recordPermLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted && !isPreview) startRecNow()
+        else if (!granted) Toast.makeText(context, "يلزم منح صلاحية الميكروفون للتسجيل", Toast.LENGTH_SHORT).show()
+    }
+
     val isDeviceLocked = remember(state.hasCall, state.isIncoming) {
         runCatching { context.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true }.getOrDefault(false)
     }
@@ -160,10 +162,7 @@ fun InCallScreen(
         val canDialEnded = ArabicPhoneUtils.digitsOnly(endedNum).isNotEmpty()
         LaunchedEffect(settings.inCallEndScreenDurationSec, endedNum) {
             val dur = settings.inCallEndScreenDurationSec
-            if (dur > 0) {
-                delay(dur * 1000L)
-                if (quickNote.isBlank()) onClose()
-            }
+            if (dur > 0) { delay(dur * 1000L); if (quickNote.isBlank()) onClose() }
         }
         PostCallSummaryCard(
             endedNum = endedNum,
@@ -179,12 +178,7 @@ fun InCallScreen(
                     scope.launch {
                         val saved = withContext(NonCancellable) {
                             suspendRunCatching {
-                                val entity = ReminderEntity(
-                                    contactName = endedNum,
-                                    phoneNumber = endedNum,
-                                    title = "معاودة الاتصال",
-                                    dueAt = System.currentTimeMillis() + 3_600_000L,
-                                )
+                                val entity = ReminderEntity(contactName = endedNum, phoneNumber = endedNum, title = "معاودة الاتصال", dueAt = System.currentTimeMillis() + 3_600_000L)
                                 val newId = app.database.dao().upsertReminder(entity)
                                 CallReminderScheduler.schedule(app, entity.copy(id = newId))
                             }.isSuccess
@@ -200,9 +194,7 @@ fun InCallScreen(
                 if (noteText.isNotBlank() && norm.isNotBlank()) {
                     scope.launch {
                         val saved = withContext(NonCancellable) {
-                            suspendRunCatching {
-                                app.database.dao().insertCallNote(CallNoteEntity(normalizedNumber = norm, note = noteText))
-                            }.isSuccess
+                            suspendRunCatching { app.database.dao().insertCallNote(CallNoteEntity(normalizedNumber = norm, note = noteText)) }.isSuccess
                         }
                         if (!saved) Toast.makeText(context, "تعذر حفظ الملاحظة", Toast.LENGTH_SHORT).show()
                         onClose()
@@ -216,33 +208,22 @@ fun InCallScreen(
 
     val isCallConnected = state.callState == Call.STATE_ACTIVE || state.callState == Call.STATE_HOLDING
     val (activeBgStyle, activeBgUri) = remember(
-        state.isIncoming,
-        isCallConnected,
-        settings.inCallIncomingBgStyle,
-        settings.inCallIncomingBgUri,
-        settings.inCallActiveBgStyle,
-        settings.inCallActiveBgUri,
-        settings.inCallOutgoingBgStyle,
-        settings.inCallOutgoingBgUri,
-        settings.inCallBgStyle,
-    ) {
-        resolveActiveCallBg(state.isIncoming, settings, isActive = isCallConnected)
-    }
-    val photoScale = when (settings.inCallPhotoSize) {
-        "LARGE" -> 1.25f
-        "XLARGE" -> 1.48f
-        else -> 1f
-    }
+        state.isIncoming, isCallConnected, settings.inCallIncomingBgStyle, settings.inCallIncomingBgUri,
+        settings.inCallActiveBgStyle, settings.inCallActiveBgUri, settings.inCallOutgoingBgStyle, settings.inCallOutgoingBgUri, settings.inCallBgStyle,
+    ) { resolveActiveCallBg(state.isIncoming, settings, isActive = isCallConnected) }
+    val photoScale = when (settings.inCallPhotoSize) { "LARGE" -> 1.25f; "XLARGE" -> 1.48f; else -> 1f }
     val avatarSizeVal = (settings.inCallAvatarSizeDp.coerceIn(72, 160) * photoScale).coerceAtMost(210f)
-    val avatarSizeDp = avatarSizeVal.dp
-    val pulseSizeDp = (avatarSizeVal + 20f).dp
-    val nameSp = settings.inCallNameSizeSp.coerceIn(20, 44).sp
-    val numSp = settings.inCallNumberSizeSp.coerceIn(13, 26).sp
-    val bottomPad = when (settings.inCallButtonsPosition) {
-        "LOWER" -> 8.dp
-        "BOTTOM" -> 0.dp
-        else -> 20.dp
+    val bottomPad = when (settings.inCallButtonsPosition) { "LOWER" -> 8.dp; "BOTTOM" -> 0.dp; else -> 20.dp }
+    val openContactsTab: () -> Unit = {
+        if (isPreview || isFakeCall) Toast.makeText(context, "معاينة: فتح جهات الاتصال", Toast.LENGTH_SHORT).show()
+        else runCatching {
+            context.startActivity(Intent(context, MainActivity::class.java).apply {
+                putExtra(AlHatefWidgetProvider.EXTRA_START_TARGET, AppTab.CONTACTS.name)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            })
+        }
     }
+    val hasActiveOverlayPanel = activePanel != null && !(state.isIncoming && !isPreview)
 
     Box(modifier = Modifier.fillMaxSize()) {
         CallBackgroundLayer(
@@ -252,108 +233,167 @@ fun InCallScreen(
             darkScrim = settings.inCallDarkScrimBehindButtons,
             modifier = Modifier.fillMaxSize(),
         )
-        Box(
+        Column(
             modifier = Modifier
                 .fillMaxSize()
                 .windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = bottomPad),
-        ) {
-        Column(
-            modifier = Modifier.fillMaxSize(),
+                .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = bottomPad),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Column(
                 modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
                 horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = if (hasActiveOverlayPanel) Arrangement.Top else Arrangement.Center,
             ) {
-            InCallCallerHeader(
-                state = state,
-                settings = settings,
-                isPreview = isPreview,
-                hideCaller = hideCaller,
-                privacyBlurActive = privacyBlurActive,
-                displayTitle = displayTitle,
-                country = country,
-                avatarSizeVal = avatarSizeVal,
-                avatarSizeDp = avatarSizeDp,
-                pulseSizeDp = pulseSizeDp,
-                pulseScale = pulseScale,
-                nameSp = nameSp,
-                numSp = numSp,
-                elapsedSec = elapsedSec,
-            )
+                if (hasActiveOverlayPanel) {
+                    InCallCompactCallerBar(
+                        displayTitle = displayTitle,
+                        simSlot = state.simSlot,
+                        settings = settings,
+                        elapsedSec = elapsedSec,
+                        showTimer = settings.inCallShowTimer && (state.callState == Call.STATE_ACTIVE || isPreview),
+                        onClosePanel = { activePanel = null },
+                    )
+                } else {
+                    InCallCallerHeader(
+                        state = state, settings = settings, isPreview = isPreview, hideCaller = hideCaller,
+                        privacyBlurActive = privacyBlurActive, displayTitle = displayTitle, country = country,
+                        avatarSizeVal = avatarSizeVal, avatarSizeDp = avatarSizeVal.dp, pulseSizeDp = (avatarSizeVal + 20f).dp,
+                        pulseScale = pulseScale, nameSp = settings.inCallNameSizeSp.coerceIn(20, 44).sp,
+                        numSp = settings.inCallNumberSizeSp.coerceIn(13, 26).sp, elapsedSec = elapsedSec,
+                    )
+                }
 
-            AnimatedVisibility(visible = showQuickReply) {
-                InCallQuickReplyPanel(
-                    quickReplies = quickReplies,
-                    onSelect = { body ->
-                        when {
-                            isFakeCall -> {
-                                Toast.makeText(context, "محاكاة: تم الرفض وإرسال «$body»", Toast.LENGTH_SHORT).show()
-                                onFakeReject()
-                            }
-                            isPreview -> Toast.makeText(context, "معاينة: سيتم إرسال «$body»", Toast.LENGTH_SHORT).show()
-                            else -> {
-                                val ok = CallManager.rejectWithMessage(body)
-                                if (ok) {
-                                    Toast.makeText(context, "تم رفض المكالمة وإرسال الرسالة", Toast.LENGTH_SHORT).show()
-                                } else {
-                                    app.telecomHelper.openSms(state.number, body, settings.defaultSmsSim)
+                AnimatedVisibility(visible = activePanel == "quick_reply") {
+                    InCallQuickReplyPanel(
+                        quickReplies = quickReplies,
+                        onSelect = { body ->
+                            when {
+                                isFakeCall -> { Toast.makeText(context, "محاكاة: تم الرفض وإرسال «$body»", Toast.LENGTH_SHORT).show(); onFakeReject() }
+                                isPreview -> Toast.makeText(context, "معاينة: سيتم إرسال «$body»", Toast.LENGTH_SHORT).show()
+                                else -> {
+                                    if (CallManager.rejectWithMessage(body)) Toast.makeText(context, "تم رفض المكالمة وإرسال الرسالة", Toast.LENGTH_SHORT).show()
+                                    else app.telecomHelper.openSms(state.number, body, settings.defaultSmsSim)
                                 }
                             }
-                        }
-                        showQuickReply = false
-                    },
-                    onDismiss = { showQuickReply = false },
-                )
-            }
-            AnimatedVisibility(visible = showNote) {
-                InCallNotePanel(
-                    quickNote = quickNote,
-                    onNoteChange = { quickNote = it },
-                    onSave = {
-                        val norm = ArabicPhoneUtils.normalizeNumberForMatch(state.number)
-                        val noteText = quickNote.trim()
-                        if (noteText.isNotBlank() && norm.isNotBlank() && !isFakeCall) {
-                            quickNote = ""
-                            scope.launch {
-                                val saved = withContext(NonCancellable) {
-                                    suspendRunCatching {
-                                        app.database.dao().insertCallNote(CallNoteEntity(normalizedNumber = norm, note = noteText))
-                                    }.isSuccess
+                            activePanel = null
+                        },
+                        onDismiss = { activePanel = null },
+                    )
+                }
+                AnimatedVisibility(visible = activePanel == "note") {
+                    InCallNotePanel(
+                        quickNote = quickNote,
+                        onNoteChange = { quickNote = it },
+                        onSave = {
+                            val norm = ArabicPhoneUtils.normalizeNumberForMatch(state.number)
+                            val noteText = quickNote.trim()
+                            if (noteText.isNotBlank() && norm.isNotBlank() && !isFakeCall) {
+                                quickNote = ""
+                                scope.launch {
+                                    val saved = withContext(NonCancellable) {
+                                        suspendRunCatching { app.database.dao().insertCallNote(CallNoteEntity(normalizedNumber = norm, note = noteText)) }.isSuccess
+                                    }
+                                    if (!saved) Toast.makeText(context, "تعذر حفظ الملاحظة", Toast.LENGTH_SHORT).show()
                                 }
-                                if (!saved) Toast.makeText(context, "تعذر حفظ الملاحظة", Toast.LENGTH_SHORT).show()
                             }
-                        }
-                        showNote = false
-                    },
-                )
-            }
-            AnimatedVisibility(visible = showDtmf) {
-                InCallDtmfPanel(
-                    dtmfInput = dtmfInput,
-                    onBackspace = { dtmfInput = dtmfInput.dropLast(1) },
-                    onDigit = { d ->
-                        dtmfInput += d
-                        if (!isPreview && !isFakeCall) CallManager.sendDtmf(d)
-                        app.telecomHelper.playDtmfTone(d, settings.inCallDialpadTones)
-                    },
-                )
-            }
-            AnimatedVisibility(visible = showCalc) {
-                InCallCalcPanel(
-                    calcExpr = calcExpr,
-                    calcResult = calcResult,
-                    onKeyPress = { key ->
-                        if (key == "C") { calcExpr = ""; calcResult = "" } else {
-                            calcExpr += key
-                            calcResult = evalSimpleExpression(calcExpr)
-                        }
-                    },
-                )
-            }
-            AnimatedVisibility(visible = showScript) { InCallScriptPanel(callScripts = callScripts) }
+                            activePanel = null
+                        },
+                        onDismiss = { activePanel = null },
+                    )
+                }
+                AnimatedVisibility(visible = activePanel == "dtmf") {
+                    InCallDtmfPanel(
+                        dtmfInput = dtmfInput,
+                        onBackspace = { dtmfInput = dtmfInput.dropLast(1) },
+                        onClear = { dtmfInput = "" },
+                        onDigit = { d ->
+                            dtmfInput += d
+                            if (!isPreview && !isFakeCall) CallManager.sendDtmf(d)
+                            app.telecomHelper.playDtmfTone(d, settings.inCallDialpadTones)
+                        },
+                        onDismiss = { activePanel = null },
+                    )
+                }
+                AnimatedVisibility(visible = activePanel == "calc") {
+                    InCallCalcPanel(
+                        calcExpr = calcExpr,
+                        calcResult = calcResult,
+                        onKeyPress = { key ->
+                            when (key) {
+                                "C" -> { calcExpr = ""; calcResult = "" }
+                                "⌫" -> { calcExpr = calcExpr.dropLast(1); calcResult = evalSimpleExpression(calcExpr) }
+                                "=" -> { val res = evalSimpleExpression(calcExpr); if (res.isNotBlank() && res != "خطأ") { calcExpr = res; calcResult = "" } else calcResult = res }
+                                else -> { calcExpr += key; calcResult = evalSimpleExpression(calcExpr) }
+                            }
+                        },
+                        onDismiss = { activePanel = null },
+                    )
+                }
+                AnimatedVisibility(visible = activePanel == "script") {
+                    InCallScriptPanel(callScripts = callScripts, onDismiss = { activePanel = null })
+                }
+                AnimatedVisibility(visible = activePanel == "add_call") {
+                    InCallAddCallPanel(
+                        settings = settings,
+                        sims = sims,
+                        defaultSimSlot = state.simSlot,
+                        onPlaceCall = { num, slot ->
+                            activePanel = null
+                            if (isPreview || isFakeCall) Toast.makeText(context, "معاينة: اتصال بـ $num عبر الشريحة $slot", Toast.LENGTH_SHORT).show()
+                            else if (app.telecomHelper.placeCall(num, slot)) {
+                                Toast.makeText(context, "جارٍ الاتصال عبر الشريحة $slot", Toast.LENGTH_SHORT).show()
+                            }
+                        },
+                        onOpenContacts = openContactsTab,
+                        onDismiss = { activePanel = null },
+                    )
+                }
+                AnimatedVisibility(visible = activePanel == "sim_switch") {
+                    InCallSimSwitchPanel(
+                        currentSimSlot = state.simSlot,
+                        number = state.number,
+                        settings = settings,
+                        sims = sims,
+                        onRedialWithSim = { slot ->
+                            activePanel = null
+                            if (isPreview || isFakeCall) {
+                                Toast.makeText(context, "معاينة: إعادة الاتصال عبر الشريحة $slot", Toast.LENGTH_SHORT).show()
+                            } else {
+                                val targetNum = state.number
+                                Toast.makeText(context, "جارٍ إعادة الاتصال عبر الشريحة $slot...", Toast.LENGTH_SHORT).show()
+                                scope.launch {
+                                    CallManager.rejectOrHangup()
+                                    delay(650L)
+                                    app.telecomHelper.placeCall(targetNum, slot)
+                                }
+                            }
+                        },
+                        onAddCallWithSim = { slot ->
+                            activePanel = null
+                            if (isPreview || isFakeCall) {
+                                Toast.makeText(context, "معاينة: مكالمة إضافية عبر الشريحة $slot", Toast.LENGTH_SHORT).show()
+                            } else {
+                                app.telecomHelper.placeCall(state.number, slot)
+                            }
+                        },
+                        onDismiss = { activePanel = null },
+                    )
+                }
+                AnimatedVisibility(visible = activePanel == "conference") {
+                    InCallConferencePanel(
+                        participants = state.conferenceParticipants,
+                        onSplit = { id ->
+                            if (!CallManager.splitParticipant(id)) Toast.makeText(context, "تعذر فصل الطرف عن المكالمة الجماعية", Toast.LENGTH_SHORT).show()
+                            else activePanel = null
+                        },
+                        onDisconnect = { id ->
+                            if (!CallManager.disconnectParticipant(id)) Toast.makeText(context, "تعذر إنهاء اتصال هذا الطرف", Toast.LENGTH_SHORT).show()
+                        },
+                        onDismiss = { activePanel = null },
+                    )
+                }
             }
 
             if (state.isIncoming && !isPreview) {
@@ -362,19 +402,14 @@ fun InCallScreen(
                     onAnswer = { if (isFakeCall) onFakeAnswer() else CallManager.answer() },
                     onReject = { if (isFakeCall) onFakeReject() else CallManager.rejectOrHangup() },
                     onSilenceRing = onSilenceRing,
-                    onToggleQuickReply = { showQuickReply = !showQuickReply },
+                    onToggleQuickReply = { activePanel = if (activePanel == "quick_reply") null else "quick_reply" },
                     onRemindLater = {
                         val targetNum = state.number
                         if (!isFakeCall && targetNum.isNotBlank() && ArabicPhoneUtils.digitsOnly(targetNum).isNotEmpty()) {
                             scope.launch {
                                 withContext(NonCancellable) {
                                     suspendRunCatching {
-                                        val entity = ReminderEntity(
-                                            contactName = displayTitle,
-                                            phoneNumber = targetNum,
-                                            title = "تذكير بمعاودة الاتصال",
-                                            dueAt = System.currentTimeMillis() + 30 * 60_000L,
-                                        )
+                                        val entity = ReminderEntity(contactName = displayTitle, phoneNumber = targetNum, title = "تذكير بمعاودة الاتصال", dueAt = System.currentTimeMillis() + 30 * 60_000L)
                                         val newId = app.database.dao().upsertReminder(entity)
                                         CallReminderScheduler.schedule(app, entity.copy(id = newId))
                                     }
@@ -388,15 +423,12 @@ fun InCallScreen(
                 )
             } else {
                 InCallActiveControls(
-                    state = state,
-                    settings = settings,
-                    isPreview = isPreview,
-                    showDtmf = showDtmf,
-                    showNote = showNote,
-                    showCalc = showCalc,
-                    showScript = showScript,
-                    torchOn = torchOn,
-                    isRecording = isRecording,
+                    state = state, settings = settings, isPreview = isPreview,
+                    showDtmf = activePanel == "dtmf", showNote = activePanel == "note",
+                    showCalc = activePanel == "calc", showScript = activePanel == "script",
+                    showAddCall = activePanel == "add_call", showSimSwitch = activePanel == "sim_switch",
+                    showConference = activePanel == "conference",
+                    torchOn = torchOn, isRecording = isRecording,
                     onToggleRecord = {
                         if (isPreview) return@InCallActiveControls
                         if (isRecording) {
@@ -413,65 +445,25 @@ fun InCallScreen(
                                 ).show()
                             }
                         } else if (SpeakerCallRecorder.hasRecordPermission(context)) {
-                            val needSpeaker = settings.autoSpeakerOnRecord && !state.isSpeaker && !state.isBluetooth
-                            if (needSpeaker) CallManager.setSpeaker(true)
-                            scope.launch {
-                                if (needSpeaker) delay(280L)
-                                val ok = withContext(Dispatchers.IO) {
-                                    SpeakerCallRecorder.startRecording(
-                                        context = context,
-                                        label = displayTitle,
-                                        preferredSource = settings.callRecordingSource,
-                                        targetFolderUri = settings.recordingsFolderUri,
-                                        preferredFormat = settings.callRecordingFormat,
-                                        preferredQuality = settings.callRecordingQuality,
-                                        preferredChannels = settings.callRecordingChannels,
-                                        filenamePattern = settings.recordingFilenamePattern,
-                                        phoneNumber = state.number,
-                                        direction = if (state.isIncoming) "INCOMING" else "OUTGOING",
-                                    )
-                                }
-                                val msg = if (ok) "بدأ التسجيل (${SpeakerCallRecorder.activeFormatLabel.value})"
-                                else SpeakerCallRecorder.lastError.value.ifBlank { "تعذر بدء التسجيل" }
-                                Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
-                            }
+                            startRecNow()
                         } else {
                             runCatching { recordPermLauncher.launch(Manifest.permission.RECORD_AUDIO) }
                                 .onFailure { Toast.makeText(context, "تعذر طلب صلاحية الميكروفون", Toast.LENGTH_SHORT).show() }
                         }
                     },
-                    onTogglePanel = { panel ->
-                        val next = when (panel) {
-                            "dtmf" -> !showDtmf
-                            "note" -> !showNote
-                            "calc" -> !showCalc
-                            else -> !showScript
-                        }
-                        showDtmf = panel == "dtmf" && next
-                        showNote = panel == "note" && next
-                        showCalc = panel == "calc" && next
-                        showScript = panel == "script" && next
+                    onTogglePanel = { panel -> activePanel = if (activePanel == panel) null else panel },
+                    onToggleTorch = { val target = !torchOn; if (app.telecomHelper.setTorch(target)) torchOn = target },
+                    onOpenContacts = openContactsTab,
+                    onAddCall = { activePanel = if (activePanel == "add_call") null else "add_call" },
+                    onSwapCalls = {
+                        if (!CallManager.swapCalls()) Toast.makeText(context, "تعذر التبديل بين المكالمتين", Toast.LENGTH_SHORT).show()
                     },
-                    onToggleTorch = {
-                        val target = !torchOn
-                        if (app.telecomHelper.setTorch(target)) torchOn = target
-                    },
-                    onOpenContacts = {
-                        if (isPreview || isFakeCall) Toast.makeText(context, "معاينة: فتح جهات الاتصال", Toast.LENGTH_SHORT).show()
-                        else runCatching {
-                            context.startActivity(Intent(context, MainActivity::class.java).apply {
-                                putExtra(AlHatefWidgetProvider.EXTRA_START_TARGET, AppTab.CONTACTS.name)
-                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                            })
-                        }
-                    },
-                    onAddCall = {
-                        if (isPreview || isFakeCall) Toast.makeText(context, "معاينة: إضافة مكالمة عبر لوحة الأرقام", Toast.LENGTH_SHORT).show()
-                        else runCatching {
-                            context.startActivity(Intent(context, MainActivity::class.java).apply {
-                                putExtra(AlHatefWidgetProvider.EXTRA_START_TARGET, AppTab.KEYPAD.name)
-                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                            })
+                    onMergeCalls = {
+                        when (CallManager.mergeConference()) {
+                            MergeAttemptResult.SUCCESS -> Toast.makeText(context, "جارٍ دمج المكالمات...", Toast.LENGTH_SHORT).show()
+                            MergeAttemptResult.DIFFERENT_SIMS -> Toast.makeText(context, "لا يمكن دمج مكالمتين على شريحتين مختلفتين", Toast.LENGTH_LONG).show()
+                            MergeAttemptResult.NOT_ENOUGH_CALLS -> Toast.makeText(context, "أضف مكالمة ثانية أولاً للدمج", Toast.LENGTH_SHORT).show()
+                            MergeAttemptResult.NOT_SUPPORTED -> Toast.makeText(context, "الشبكة أو الشريحة لا تدعم دمج هذه المكالمات حالياً", Toast.LENGTH_LONG).show()
                         }
                     },
                     onEnd = {
@@ -483,7 +475,6 @@ fun InCallScreen(
                     },
                 )
             }
-        }
         }
     }
 }

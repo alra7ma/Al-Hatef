@@ -57,7 +57,7 @@ internal fun SettingsSimAndCallsCard(
         showHeader = showHeader,
     ) {
         Text("الشريحة الافتراضية", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = settingsAccent())
-        val simOptions = listOf(0 to "تلقائي / سؤال", 1 to settings.sim1Label.ifBlank { "الشريحة 1" }, 2 to settings.sim2Label.ifBlank { "الشريحة 2" })
+        val simOptions = listOf(1 to settings.sim1Label.ifBlank { "شريحة 1" }, 2 to settings.sim2Label.ifBlank { "شريحة 2" }, 0 to "اسأل كل مرة")
 
         Text("الشريحة المفضلة للاتصال:", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

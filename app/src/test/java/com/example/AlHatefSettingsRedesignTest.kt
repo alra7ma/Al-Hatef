@@ -23,6 +23,7 @@ import com.example.util.SettingsJsonExtras
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -425,4 +426,35 @@ class AlHatefSettingsRedesignTest {
         assertTrue(isFlipped(0f, 0f, -9.81f))     // face-down (100%)
         assertFalse(isFlipped(0f, 0f, -20.0f))    // hard shake spike
     }
+
+    @Test
+    fun tabShortcuts_useDedicatedIconsForNonKeypadTabs() {
+        assertEquals(R.drawable.ic_shortcut_messages, com.example.system.TabShortcutHelper.iconResForTab(com.example.data.model.AppTab.MESSAGES))
+        assertEquals(R.mipmap.ic_launcher_round, com.example.system.TabShortcutHelper.iconResForTab(com.example.data.model.AppTab.KEYPAD))
+        com.example.data.model.AppTab.entries
+            .filter { it != com.example.data.model.AppTab.KEYPAD }
+            .forEach { tab ->
+                assertNotEquals(
+                    "Tab $tab should use its own icon instead of the phone launcher icon",
+                    R.mipmap.ic_launcher_round,
+                    com.example.system.TabShortcutHelper.iconResForTab(tab),
+                )
+            }
+    }
+
+    @Test
+    fun postCallSummaryAndDefaultSim_defaultsAndSearchIndex() {
+        val defaults = AppSettings()
+        assertFalse(defaults.showPostCallSummary)
+        assertEquals(0, defaults.defaultSim)
+
+        val encodedOff = SettingsJsonCodec.encode(defaults)
+        assertFalse(SettingsJsonCodec.decode(encodedOff, AppSettings()).showPostCallSummary)
+
+        val encodedOn = SettingsJsonCodec.encode(defaults.copy(showPostCallSummary = true, defaultSim = 2))
+        val decodedOn = SettingsJsonCodec.decode(encodedOn, AppSettings())
+        assertTrue(decodedOn.showPostCallSummary)
+        assertEquals(2, decodedOn.defaultSim)
+    }
 }
+

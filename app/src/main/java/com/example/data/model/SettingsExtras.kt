@@ -48,7 +48,7 @@ enum class InCallActionKey(val labelAr: String) {
     MUTE("كتم"),
     KEYPAD("لوحة الأرقام"),
     SPEAKER("الصوت"),
-    ADD("إضافة"),
+    ADD("إضافة مكالمة"),
     HOLD("تعليق"),
     CONTACTS("جهات الاتصال"),
 }

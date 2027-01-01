@@ -43,7 +43,7 @@ class AlHatefInCallService : InCallService() {
 
     override fun onCreate() {
         super.onCreate()
-        CallManager.attachService(this)
+        CallManager.attachService(this) { call -> resolveSimSlotFromCall(this, call) }
         ensureChannels()
         val app = application as? AlHatefApp
         if (app != null) {
@@ -397,6 +397,8 @@ class AlHatefInCallService : InCallService() {
         val title = st.callerName.ifBlank { displayNum }
         val statusText = when {
             st.isIncoming -> "مكالمة واردة"
+            st.isConference -> "مكالمة جماعية (${st.conferenceParticipants.size.coerceAtLeast(2)})"
+            st.callCount >= 2 -> "مكالمتان (${if (st.isHeld) "معلّقة" else "نشطة"})"
             st.isHeld -> "المكالمة معلّقة"
             st.callState == Call.STATE_ACTIVE -> "مكالمة جارية"
             else -> "جارٍ الاتصال..."

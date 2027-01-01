@@ -131,6 +131,12 @@ internal fun SettingsMainHomePage(
                 )
             }
             item {
+                SettingsCallSimAndSummaryCard(
+                    settings = settings,
+                    onUpdateSettings = onUpdateSettings,
+                )
+            }
+            item {
                 SettingsQuickTogglesCard(
                     settings = settings,
                     onUpdateSettings = onUpdateSettings,

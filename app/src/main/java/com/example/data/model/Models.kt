@@ -292,7 +292,7 @@ data class AppSettings(
     val businessStartHour: Int = 9,
     val businessEndHour: Int = 17,
     val focusQuietUntilMillis: Long = 0L,
-    val showPostCallSummary: Boolean = true,
+    val showPostCallSummary: Boolean = false,
     val voicemailSim1: String = "",
     val voicemailSim2: String = "",
     val userProfileMode: String = "balanced", // simple, balanced, pro, business

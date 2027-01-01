@@ -404,7 +404,7 @@ class PreferencesManager(private val context: Context) {
         businessStartHour = this[Keys.BUSINESS_START] ?: 9,
         businessEndHour = this[Keys.BUSINESS_END] ?: 17,
         focusQuietUntilMillis = this[Keys.FOCUS_QUIET_UNTIL] ?: 0L,
-        showPostCallSummary = this[Keys.POST_CALL_SUMMARY] ?: true,
+        showPostCallSummary = this[Keys.POST_CALL_SUMMARY] ?: false,
         voicemailSim1 = this[Keys.VOICEMAIL_1] ?: "",
         voicemailSim2 = this[Keys.VOICEMAIL_2] ?: "",
         userProfileMode = this[Keys.USER_PROFILE_MODE] ?: "balanced",

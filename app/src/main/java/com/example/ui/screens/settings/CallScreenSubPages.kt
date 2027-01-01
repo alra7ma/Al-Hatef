@@ -1,6 +1,10 @@
 package com.example.ui.screens.settings
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,7 +32,6 @@ import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.PictureInPictureAlt
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Receipt
-import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material.icons.filled.ScreenLockPortrait
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Sensors
@@ -369,21 +372,30 @@ internal fun OutgoingCallAppearancePage(
         item {
             SettingsSectionHeader("ما بعد انتهاء المكالمة")
             SettingsGroupedCard {
-                SettingsToggleItem("ملخص المكالمة", "بعد المكالمة: مدتها مع زرّي معاودة الاتصال والرسالة", icon = Icons.Default.Receipt, iconColor = SettingsBadgeColors.Indigo, checked = settings.showPostCallSummary, showDividerAfter = true) { v ->
+                SettingsToggleItem(
+                    title = "شاشة ملخص المكالمة",
+                    subtitle = if (settings.showPostCallSummary) {
+                        "مفعّلة • بعد المكالمة: مدتها مع زرّي معاودة الاتصال والرسالة"
+                    } else {
+                        "متوقفة افتراضياً • فعّلها لإظهار خياراتها وتخصيصها"
+                    },
+                    icon = Icons.Default.Receipt,
+                    iconColor = SettingsBadgeColors.Indigo,
+                    checked = settings.showPostCallSummary,
+                    showDividerAfter = true,
+                ) { v ->
                     onUpdateSettings { it.copy(showPostCallSummary = v) }
                 }
-                SettingsDropdownItem(
-                    title = "بقاء شاشة انتهاء المكالمة",
-                    subtitle = "المدة التي تبقى فيها شاشة «انتهت المكالمة» قبل الإغلاق",
-                    icon = Icons.Default.Timer,
-                    iconColor = SettingsBadgeColors.Orange,
-                    selectedValue = settings.inCallEndScreenDurationSec,
-                    options = listOf(1 to "ثانية واحدة (افتراضي)", 3 to "3 ثوانٍ", 5 to "5 ثوانٍ", -1 to "حتى ألمس الشاشة"),
-                    showDividerAfter = true,
-                    onSelect = { v -> onUpdateSettings { it.copy(inCallEndScreenDurationSec = v) } },
-                )
-                SettingsToggleItem("زرا «معاودة الاتصال» و«إغلاق» بعد المكالمة", icon = Icons.Default.Replay, iconColor = SettingsBadgeColors.Green, checked = settings.inCallPostCallButtons, showDividerAfter = true) { v ->
-                    onUpdateSettings { it.copy(inCallPostCallButtons = v) }
+                AnimatedVisibility(
+                    visible = settings.showPostCallSummary,
+                    enter = expandVertically() + fadeIn(),
+                    exit = shrinkVertically() + fadeOut(),
+                ) {
+                    PostCallSummarySubOptions(
+                        settings = settings,
+                        showTrailingDivider = true,
+                        onUpdateSettings = onUpdateSettings,
+                    )
                 }
                 SettingsToggleItem("اهتزاز عند انتهاء المكالمة", icon = Icons.Default.CallEnd, iconColor = SettingsBadgeColors.Red, checked = settings.disconnectVibrate, showDividerAfter = false) { v ->
                     onUpdateSettings { it.copy(disconnectVibrate = v) }

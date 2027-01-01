@@ -17,7 +17,22 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import java.lang.ref.WeakReference
+import java.util.WeakHashMap
 import java.util.concurrent.CopyOnWriteArrayList
+
+data class ConferenceParticipantUi(
+    val id: String,
+    val number: String,
+    val name: String,
+    val canSeparate: Boolean,
+)
+
+enum class MergeAttemptResult {
+    SUCCESS,
+    NOT_ENOUGH_CALLS,
+    DIFFERENT_SIMS,
+    NOT_SUPPORTED,
+}
 
 data class ActiveCallUiState(
     val hasCall: Boolean = false,
@@ -27,6 +42,7 @@ data class ActiveCallUiState(
     val callState: Int = Call.STATE_NEW,
     val isIncoming: Boolean = false,
     val simSlot: Int = 0,
+    val secondarySimSlot: Int = 0,
     val isMuted: Boolean = false,
     val isSpeaker: Boolean = false,
     val isHeld: Boolean = false,
@@ -34,7 +50,11 @@ data class ActiveCallUiState(
     val connectedAtMillis: Long = 0L,
     val callCount: Int = 0,
     val secondaryNumber: String = "",
+    val secondaryName: String = "",
     val canConference: Boolean = false,
+    val isConference: Boolean = false,
+    val canSwap: Boolean = false,
+    val conferenceParticipants: List<ConferenceParticipantUi> = emptyList(),
     val endedSummaryNumber: String? = null,
     val endedSummaryName: String? = null,
     val endedDurationSec: Long = 0L,
@@ -47,15 +67,17 @@ object CallManager {
     private var serviceRef: WeakReference<InCallService>? = null
     private val service: InCallService? get() = serviceRef?.get()
     private val calls = CopyOnWriteArrayList<Call>()
+    private val callSimSlots = WeakHashMap<Call, Int>()
     private val mainHandler = Handler(Looper.getMainLooper())
     private var pendingStopDtmf: Runnable? = null
     private var dtmfCallRef: WeakReference<Call>? = null
-    private var primaryCallRef: WeakReference<Call>? = null
+    private var simSlotResolver: ((Call) -> Int)? = null
     @Volatile private var availableEndpoints: List<Any> = emptyList()
     @Volatile private var lastCallRejectedByUser = false
     @Volatile private var resolvedNumber: String = ""
     @Volatile private var resolvedName: String = ""
     @Volatile private var resolvedPhotoUri: String? = null
+    private val resolvedCache = java.util.concurrent.ConcurrentHashMap<String, Pair<String, String?>>()
 
     private val callback = object : Call.Callback() {
         override fun onStateChanged(call: Call, state: Int) {
@@ -65,10 +87,23 @@ object CallManager {
         override fun onDetailsChanged(call: Call, details: Call.Details) {
             syncState()
         }
+
+        override fun onConferenceableCallsChanged(call: Call, conferenceableCalls: MutableList<Call>) {
+            syncState()
+        }
+
+        override fun onChildrenChanged(call: Call, children: MutableList<Call>) {
+            syncState()
+        }
+
+        override fun onParentChanged(call: Call, parent: Call?) {
+            syncState()
+        }
     }
 
-    fun attachService(inCallService: InCallService?) {
+    fun attachService(inCallService: InCallService?, slotResolver: ((Call) -> Int)? = null) {
         serviceRef = inCallService?.let { WeakReference(it) }
+        simSlotResolver = if (inCallService != null) slotResolver else null
         if (inCallService == null) {
             availableEndpoints = emptyList()
         }
@@ -94,6 +129,8 @@ object CallManager {
             calls.add(call)
             runCatching { call.registerCallback(callback) }
         }
+        val slot = runCatching { simSlotResolver?.invoke(call) ?: 0 }.getOrDefault(0)
+        if (slot in 1..2) synchronized(callSimSlots) { callSimSlots[call] = slot }
         lastCallRejectedByUser = false
         syncState()
     }
@@ -107,6 +144,7 @@ object CallManager {
         val name = runCatching { call.details?.callerDisplayName.orEmpty() }.getOrDefault("")
         runCatching { call.unregisterCallback(callback) }
         calls.remove(call)
+        synchronized(callSimSlots) { callSimSlots.remove(call) }
         if (calls.isEmpty() || dtmfCallRef?.get() === call) {
             pendingStopDtmf?.let { mainHandler.removeCallbacks(it) }
             pendingStopDtmf = null
@@ -123,21 +161,18 @@ object CallManager {
             resolvedNumber = cleanNum
             resolvedName = cleanName
             resolvedPhotoUri = photoUri?.takeIf { it.isNotBlank() }
+            val key = ArabicPhoneUtils.normalizeNumberForMatch(cleanNum).ifBlank { cleanNum }
+            resolvedCache[key] = cleanName to resolvedPhotoUri
         }
-        _state.update { cur ->
-            val matchesActive = cur.hasCall && (cur.number == cleanNum || ArabicPhoneUtils.numbersMatch(cur.number, cleanNum))
-            val matchesEnded = cur.endedSummaryNumber != null && (cur.endedSummaryNumber == cleanNum || ArabicPhoneUtils.numbersMatch(cur.endedSummaryNumber, cleanNum))
-            if (!matchesActive && !matchesEnded) cur
-            else cur.copy(
-                callerName = if (matchesActive && cleanName.isNotBlank()) cleanName else cur.callerName,
-                callerPhotoUri = if (matchesActive && !photoUri.isNullOrBlank()) photoUri else cur.callerPhotoUri,
-                endedSummaryName = if (matchesEnded && cleanName.isNotBlank()) cleanName else cur.endedSummaryName,
-            )
-        }
+        syncState()
     }
 
-    fun updateSimSlot(slot: Int) {
+    fun updateSimSlot(slot: Int, targetCall: Call? = null) {
         if (slot !in 0..2) return
+        val target = targetCall ?: primaryCall()
+        if (target != null && slot in 1..2) {
+            synchronized(callSimSlots) { callSimSlots[target] = slot }
+        }
         _state.update { cur ->
             if (cur.hasCall && cur.simSlot != slot) cur.copy(simSlot = slot) else cur
         }
@@ -231,22 +266,66 @@ object CallManager {
         runCatching { if (_state.value.isHeld) c.unhold() else c.hold() }
     }
 
-    fun swapCalls() {
-        if (calls.size < 2) return
-        val held = calls.firstOrNull { stateOf(it) == Call.STATE_HOLDING }
-        val active = calls.firstOrNull { stateOf(it) == Call.STATE_ACTIVE }
-        runCatching { active?.hold() }
-        runCatching { held?.unhold() }
+    fun swapCalls(): Boolean {
+        val top = topLevelLiveCalls()
+        if (top.size < 2) {
+            val conf = top.firstOrNull { isConferenceCall(it) } ?: return false
+            return runCatching { conf.swapConference(); true }.getOrDefault(false)
+        }
+        val held = top.firstOrNull { stateOf(it) == Call.STATE_HOLDING }
+        val active = top.firstOrNull { stateOf(it) == Call.STATE_ACTIVE }
+        if (active == null && held == null) return false
+        return runCatching {
+            active?.hold()
+            held?.unhold()
+            true
+        }.getOrDefault(false)
     }
 
-    fun mergeConference() {
-        val c = primaryCall() ?: return
-        val other = calls.firstOrNull { it != c } ?: return
-        runCatching { c.conference(other) }
+    fun mergeConference(): MergeAttemptResult {
+        val top = topLevelLiveCalls()
+        val existingConf = top.firstOrNull { isConferenceCall(it) }
+        if (existingConf != null && runCatching { existingConf.details?.can(Call.Details.CAPABILITY_MERGE_CONFERENCE) == true }.getOrDefault(false)) {
+            if (runCatching { existingConf.mergeConference(); true }.getOrDefault(false)) return MergeAttemptResult.SUCCESS
+        }
+        if (top.size < 2) return MergeAttemptResult.NOT_ENOUGH_CALLS
+        val primary = primaryCall() ?: return MergeAttemptResult.NOT_ENOUGH_CALLS
+        val other = top.firstOrNull { it !== primary } ?: return MergeAttemptResult.NOT_ENOUGH_CALLS
+        val pSlot = resolveSlot(primary)
+        val oSlot = resolveSlot(other)
+        if (pSlot in 1..2 && oSlot in 1..2 && pSlot != oSlot) {
+            return MergeAttemptResult.DIFFERENT_SIMS
+        }
+        val pConfList = runCatching { primary.conferenceableCalls }.getOrDefault(emptyList())
+        val oConfList = runCatching { other.conferenceableCalls }.getOrDefault(emptyList())
+        val tried = when {
+            pConfList.contains(other) -> runCatching { primary.conference(other); true }.getOrDefault(false)
+            oConfList.contains(primary) -> runCatching { other.conference(primary); true }.getOrDefault(false)
+            runCatching { primary.details?.can(Call.Details.CAPABILITY_MERGE_CONFERENCE) == true }.getOrDefault(false) ->
+                runCatching { primary.mergeConference(); true }.getOrDefault(false)
+            runCatching { other.details?.can(Call.Details.CAPABILITY_MERGE_CONFERENCE) == true }.getOrDefault(false) ->
+                runCatching { other.mergeConference(); true }.getOrDefault(false)
+            else -> runCatching { primary.conference(other); true }.getOrDefault(false)
+        }
+        return if (tried) MergeAttemptResult.SUCCESS else MergeAttemptResult.NOT_SUPPORTED
+    }
+
+    fun splitParticipant(participantId: String): Boolean {
+        val target = findConferenceChild(participantId) ?: return false
+        return runCatching { target.splitFromConference(); true }.getOrDefault(false)
+    }
+
+    fun disconnectParticipant(participantId: String): Boolean {
+        val target = findConferenceChild(participantId) ?: return false
+        return runCatching { target.disconnect(); true }.getOrDefault(false)
     }
 
     fun sendDtmf(digit: Char) {
-        val c = primaryCall() ?: return
+        val live = topLevelLiveCalls()
+        val c = live.firstOrNull { stateOf(it) == Call.STATE_ACTIVE }
+            ?: live.firstOrNull { stateOf(it) != Call.STATE_RINGING }
+            ?: primaryCall()
+            ?: return
         pendingStopDtmf?.let {
             mainHandler.removeCallbacks(it)
             it.run()
@@ -264,17 +343,38 @@ object CallManager {
             resolvedNumber = ""
             resolvedName = ""
             resolvedPhotoUri = null
+            resolvedCache.clear()
         }
         _state.update { it.copy(endedSummaryNumber = null, endedSummaryName = null, endedDurationSec = 0L) }
     }
 
-    private fun liveCallsList(): List<Call> = calls.filter {
-        val st = stateOf(it)
-        st != Call.STATE_DISCONNECTED && st != Call.STATE_DISCONNECTING
+    private fun isAlive(call: Call): Boolean {
+        val st = stateOf(call)
+        return st != Call.STATE_DISCONNECTED && st != Call.STATE_DISCONNECTING
+    }
+
+    private fun topLevelLiveCalls(): List<Call> = calls.filter {
+        isAlive(it) && runCatching { it.parent == null }.getOrDefault(true)
+    }
+
+    private fun isConferenceCall(call: Call): Boolean = runCatching {
+        call.details?.hasProperty(Call.Details.PROPERTY_CONFERENCE) == true || call.children.isNotEmpty()
+    }.getOrDefault(false)
+
+    private fun findConferenceChild(participantId: String): Call? = calls.firstOrNull {
+        isAlive(it) && runCatching { it.parent != null }.getOrDefault(false) && System.identityHashCode(it).toString() == participantId
+    }
+
+    private fun resolveSlot(call: Call): Int {
+        val cached = synchronized(callSimSlots) { callSimSlots[call] ?: 0 }
+        if (cached in 1..2) return cached
+        val fresh = runCatching { simSlotResolver?.invoke(call) ?: 0 }.getOrDefault(0)
+        if (fresh in 1..2) synchronized(callSimSlots) { callSimSlots[call] = fresh }
+        return fresh
     }
 
     private fun primaryCall(): Call? {
-        val liveCalls = liveCallsList()
+        val liveCalls = topLevelLiveCalls().ifEmpty { calls.filter(::isAlive) }
         return liveCalls.firstOrNull { stateOf(it) == Call.STATE_RINGING }
             ?: liveCalls.firstOrNull { stateOf(it) == Call.STATE_ACTIVE }
             ?: liveCalls.firstOrNull { stateOf(it) == Call.STATE_DIALING || stateOf(it) == Call.STATE_CONNECTING }
@@ -288,18 +388,18 @@ object CallManager {
         }.getOrDefault(Call.STATE_NEW)
 
     private fun matchResolved(num: String): Pair<String, String?> {
-        if (num.isBlank() || resolvedNumber.isBlank()) return "" to null
+        if (num.isBlank()) return "" to null
+        val key = ArabicPhoneUtils.normalizeNumberForMatch(num).ifBlank { num }
+        resolvedCache[key]?.let { return it }
+        if (resolvedNumber.isBlank()) return "" to null
         return if (num == resolvedNumber || ArabicPhoneUtils.numbersMatch(num, resolvedNumber)) {
             resolvedName to resolvedPhotoUri
-        } else {
-            "" to null
-        }
+        } else "" to null
     }
 
     private fun syncState(endedCall: Call? = null, fallbackNum: String = "", fallbackName: String = "", fallbackDur: Long = 0L) {
         val primary = primaryCall()
         if (primary == null) {
-            primaryCallRef = null
             availableEndpoints = emptyList()
             val endNum = fallbackNum.ifBlank { runCatching { endedCall?.details?.handle?.schemeSpecificPart.orEmpty() }.getOrDefault("") }
             val (resName, _) = matchResolved(endNum)
@@ -314,31 +414,73 @@ object CallManager {
             )
             return
         }
-        val primaryChanged = primaryCallRef?.get() !== primary
-        primaryCallRef = WeakReference(primary)
         val details = runCatching { primary.details }.getOrNull()
         val st = stateOf(primary)
         val rawNum = details?.handle?.schemeSpecificPart.orEmpty()
-        val num = rawNum.ifBlank { "رقم مخفي" }
+        val isConf = isConferenceCall(primary)
+        val children = if (isConf) runCatching { primary.children.filter(::isAlive) }.getOrDefault(emptyList()) else emptyList()
+        val participants = children.map { ch ->
+            val chNum = runCatching { ch.details?.handle?.schemeSpecificPart.orEmpty() }.getOrDefault("")
+            val (chResName, _) = matchResolved(chNum)
+            val chName = runCatching { ch.details?.callerDisplayName.orEmpty() }.getOrDefault("").ifBlank { chResName }
+            val canSep = runCatching { ch.details?.can(Call.Details.CAPABILITY_SEPARATE_FROM_CONFERENCE) == true }.getOrDefault(true)
+            ConferenceParticipantUi(
+                id = System.identityHashCode(ch).toString(),
+                number = chNum.ifBlank { "رقم مخفي" },
+                name = chName,
+                canSeparate = canSep,
+            )
+        }
         val (resName, resPhoto) = matchResolved(rawNum)
-        val name = details?.callerDisplayName.orEmpty().ifBlank { resName }
-        val liveCalls = liveCallsList()
-        val other = liveCalls.firstOrNull { it != primary }
-        val canMerge = liveCalls.size >= 2 && (details?.can(Call.Details.CAPABILITY_MERGE_CONFERENCE) == true)
+        val num = when {
+            isConf && rawNum.isBlank() -> participants.joinToString(" • ") { it.name.ifBlank { it.number } }.ifBlank { "مكالمة جماعية" }
+            rawNum.isNotBlank() -> rawNum
+            else -> "رقم مخفي"
+        }
+        val name = when {
+            isConf -> "مكالمة جماعية (${participants.size.coerceAtLeast(2)})"
+            else -> details?.callerDisplayName.orEmpty().ifBlank { resName }
+        }
+        val topCalls = topLevelLiveCalls()
+        val other = topCalls.firstOrNull { it !== primary }
+        val otherRawNum = runCatching { other?.details?.handle?.schemeSpecificPart.orEmpty() }.getOrDefault("")
+        val (otherResName, _) = matchResolved(otherRawNum)
+        val otherName = runCatching { other?.details?.callerDisplayName.orEmpty() }.getOrDefault("").ifBlank { otherResName }
+        val canMerge = if (topCalls.size >= 2 && other != null) {
+            val pConf = runCatching { primary.conferenceableCalls.contains(other) }.getOrDefault(false)
+            val oConf = runCatching { other.conferenceableCalls.contains(primary) }.getOrDefault(false)
+            val pCap = details?.can(Call.Details.CAPABILITY_MERGE_CONFERENCE) == true
+            val oCap = runCatching { other.details?.can(Call.Details.CAPABILITY_MERGE_CONFERENCE) == true }.getOrDefault(false)
+            val sameSim = resolveSlot(primary).let { ps ->
+                val os = resolveSlot(other)
+                ps !in 1..2 || os !in 1..2 || ps == os
+            }
+            sameSim && (pConf || oConf || pCap || oCap)
+        } else {
+            isConf && details?.can(Call.Details.CAPABILITY_MERGE_CONFERENCE) == true
+        }
+        val canSwap = topCalls.size >= 2 || (isConf && details?.can(Call.Details.CAPABILITY_SWAP_CONFERENCE) == true)
+        val pSlot = resolveSlot(primary)
+        val oSlot = other?.let(::resolveSlot) ?: 0
         _state.update { cur ->
             cur.copy(
                 hasCall = true,
                 number = num,
                 callerName = name,
-                callerPhotoUri = resPhoto,
+                callerPhotoUri = if (isConf) null else resPhoto,
                 callState = st,
                 isIncoming = st == Call.STATE_RINGING,
                 isHeld = st == Call.STATE_HOLDING,
-                simSlot = if (primaryChanged) 0 else cur.simSlot,
+                simSlot = if (pSlot in 1..2) pSlot else cur.simSlot,
+                secondarySimSlot = oSlot,
                 connectedAtMillis = details?.connectTimeMillis ?: 0L,
-                callCount = liveCalls.size,
-                secondaryNumber = runCatching { other?.details?.handle?.schemeSpecificPart.orEmpty() }.getOrDefault(""),
+                callCount = topCalls.size,
+                secondaryNumber = otherRawNum,
+                secondaryName = otherName,
                 canConference = canMerge,
+                isConference = isConf,
+                canSwap = canSwap,
+                conferenceParticipants = participants,
                 endedSummaryNumber = null,
             )
         }

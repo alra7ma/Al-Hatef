@@ -31,12 +31,14 @@ import androidx.compose.material.icons.filled.CallEnd
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Dialpad
 import androidx.compose.material.icons.filled.FlashlightOn
+import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MicOff
 import androidx.compose.material.icons.filled.NoteAlt
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.SimCard
 import androidx.compose.material.icons.filled.SwapCalls
 import androidx.compose.material.icons.outlined.AccessAlarm
 import androidx.compose.material3.Button
@@ -55,6 +57,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.data.model.AppSettings
@@ -146,13 +149,18 @@ fun InCallActiveControls(
     showNote: Boolean,
     showCalc: Boolean,
     showScript: Boolean,
+    showAddCall: Boolean = false,
+    showSimSwitch: Boolean = false,
+    showConference: Boolean = false,
     torchOn: Boolean,
     isRecording: Boolean = false,
     onToggleRecord: () -> Unit = {},
     onTogglePanel: (String) -> Unit,
     onToggleTorch: () -> Unit,
     onOpenContacts: () -> Unit = {},
-    onAddCall: () -> Unit = onOpenContacts,
+    onAddCall: () -> Unit = { onTogglePanel("add_call") },
+    onSwapCalls: () -> Unit = { CallManager.swapCalls() },
+    onMergeCalls: () -> Unit = { CallManager.mergeConference() },
     onToggleMutePreview: () -> Unit = {},
     onToggleSpeakerPreview: () -> Unit = {},
     onToggleHoldPreview: () -> Unit = {},
@@ -197,7 +205,7 @@ fun InCallActiveControls(
                         InCallActionKey.SPEAKER -> InCallActionButton(Icons.AutoMirrored.Filled.VolumeUp, "مكبر", state.isSpeaker, btnSz) {
                             if (isPreview) onToggleSpeakerPreview() else CallManager.toggleSpeaker()
                         }
-                        InCallActionKey.ADD -> InCallActionButton(Icons.Default.AddIcCall, "إضافة", false, btnSz) { onAddCall() }
+                        InCallActionKey.ADD -> InCallActionButton(Icons.Default.AddIcCall, "إضافة مكالمة", showAddCall, btnSz) { onAddCall() }
                         InCallActionKey.HOLD -> InCallActionButton(if (state.isHeld) Icons.Default.PlayArrow else Icons.Default.Pause, if (state.isHeld) "استئناف" else "تعليق", state.isHeld, btnSz) {
                             if (isPreview) onToggleHoldPreview() else CallManager.toggleHold()
                         }
@@ -257,8 +265,22 @@ fun InCallActiveControls(
                     colors = chipColors,
                     label = { Text("حاسبة") },
                     leadingIcon = { Icon(Icons.Default.Calculate, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp)) },
+                    modifier = Modifier.testTag("incall_chip_calc"),
                 )
             }
+            val simChipText = when (state.simSlot) {
+                1 -> settings.sim1Label.ifBlank { "الشريحة 1" }
+                2 -> settings.sim2Label.ifBlank { "الشريحة 2" }
+                else -> "الشريحة"
+            }
+            FilterChip(
+                selected = showSimSwitch,
+                onClick = { onTogglePanel("sim_switch") },
+                colors = chipColors,
+                label = { Text(simChipText) },
+                leadingIcon = { Icon(Icons.Default.SimCard, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp)) },
+                modifier = Modifier.testTag("incall_chip_sim"),
+            )
             if (settings.inCallShowScriptButton) {
                 FilterChip(
                     selected = showScript,
@@ -269,18 +291,44 @@ fun InCallActiveControls(
                 )
             }
         }
-        if (state.callCount >= 2) {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedButton(onClick = { CallManager.swapCalls() }) {
-                    Icon(Icons.Default.SwapCalls, contentDescription = null, tint = Color.White)
-                    Spacer(Modifier.width(4.dp))
-                    Text("تبديل", color = Color.White)
-                }
-                if (state.canConference) {
-                    OutlinedButton(onClick = { CallManager.mergeConference() }) {
-                        Icon(Icons.AutoMirrored.Filled.CallMerge, contentDescription = null, tint = Color.White)
+        if (state.callCount >= 2 || state.isConference) {
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                if (state.callCount >= 2 || state.canSwap) {
+                    OutlinedButton(
+                        onClick = onSwapCalls,
+                        modifier = Modifier.testTag("incall_btn_swap"),
+                    ) {
+                        Icon(Icons.Default.SwapCalls, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("دمج", color = Color.White)
+                        Text("تبديل", color = Color.White)
+                    }
+                }
+                if (state.callCount >= 2) {
+                    OutlinedButton(
+                        onClick = onMergeCalls,
+                        modifier = Modifier.testTag("incall_btn_merge"),
+                    ) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.CallMerge,
+                            contentDescription = null,
+                            tint = if (state.canConference) Color.White else Color.White.copy(alpha = 0.65f),
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text("دمج", color = if (state.canConference) Color.White else Color.White.copy(alpha = 0.72f))
+                    }
+                }
+                if (state.isConference) {
+                    OutlinedButton(
+                        onClick = { onTogglePanel("conference") },
+                        modifier = Modifier.testTag("incall_btn_manage_conf"),
+                    ) {
+                        Icon(Icons.Default.Groups, contentDescription = null, tint = if (showConference) Color(0xFFFFC9B9) else Color.White, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("المشاركون (${state.conferenceParticipants.size.coerceAtLeast(2)})", color = Color.White)
                     }
                 }
             }

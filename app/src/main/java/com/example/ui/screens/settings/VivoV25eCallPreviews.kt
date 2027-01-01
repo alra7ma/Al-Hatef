@@ -242,6 +242,8 @@ internal fun VivoConnectedCallViewport(
                         showNote = activePanel == "note",
                         showCalc = activePanel == "calc",
                         showScript = activePanel == "script",
+                        showAddCall = activePanel == "add_call",
+                        showSimSwitch = activePanel == "sim_switch",
                         torchOn = torchOn,
                         isRecording = isRecording,
                         onToggleRecord = {
@@ -258,6 +260,8 @@ internal fun VivoConnectedCallViewport(
                                     "note" -> "ملاحظة سريعة"
                                     "calc" -> "آلة حاسبة"
                                     "script" -> "نص المكالمة"
+                                    "add_call" -> "إضافة مكالمة"
+                                    "sim_switch" -> "تغيير الشريحة"
                                     else -> null
                                 }
                             }
@@ -266,6 +270,12 @@ internal fun VivoConnectedCallViewport(
                             if (interactive) {
                                 torchOn = !torchOn
                                 feedback = if (torchOn) "الكشاف يعمل" else "تم إطفاء الكشاف"
+                            }
+                        },
+                        onAddCall = {
+                            if (interactive) {
+                                activePanel = if (activePanel == "add_call") null else "add_call"
+                                feedback = if (activePanel == "add_call") "إضافة مكالمة" else null
                             }
                         },
                         onOpenContacts = {
