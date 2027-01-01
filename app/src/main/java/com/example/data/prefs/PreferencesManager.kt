@@ -146,7 +146,10 @@ class PreferencesManager(private val context: Context) {
 
     val settingsFlow: Flow<AppSettings> = context.dataStore.data
         .map { p -> p.toSettings() }
-        .onEach { cachedSettings = it }
+        .onEach { s ->
+            cachedSettings = s
+            syncFastPrefs(s)
+        }
 
     suspend fun current(): AppSettings = cachedSettings ?: settingsFlow.first()
 
@@ -155,12 +158,29 @@ class PreferencesManager(private val context: Context) {
         return runCatching { AppTab.valueOf(raw) }.getOrDefault(AppTab.KEYPAD)
     }
 
+    fun fastOnboardingDone(): Boolean =
+        fastPrefs.getBoolean("onboarding_done", false)
+
     fun fastShouldStartLocked(): Boolean =
         fastPrefs.getBoolean("pin_boot_lock", false)
 
+    private fun syncFastPrefs(updated: AppSettings) {
+        val bootLock = updated.pinEnabled && updated.appPinHash.isNotBlank() && !updated.lockRecentsOnly
+        val needsUpdate =
+            fastPrefs.getString("start_tab", null) != updated.startTab.name ||
+                fastPrefs.getBoolean("pin_boot_lock", false) != bootLock ||
+                fastPrefs.getBoolean("onboarding_done", false) != updated.onboardingDone
+        if (needsUpdate) {
+            fastPrefs.edit {
+                putString("start_tab", updated.startTab.name)
+                putBoolean("pin_boot_lock", bootLock)
+                putBoolean("onboarding_done", updated.onboardingDone)
+            }
+        }
+    }
+
     suspend fun update(transform: (AppSettings) -> AppSettings) {
         var committed: AppSettings? = null
-        val prevStartTab = cachedSettings?.startTab
         context.dataStore.edit { prefs ->
             val updated = transform(prefs.toSettings())
             committed = updated
@@ -278,13 +298,7 @@ class PreferencesManager(private val context: Context) {
         }
         committed?.let { updated ->
             cachedSettings = updated
-            val bootLock = updated.pinEnabled && updated.appPinHash.isNotBlank() && !updated.lockRecentsOnly
-            if (prevStartTab != updated.startTab || fastPrefs.getBoolean("pin_boot_lock", false) != bootLock) {
-                fastPrefs.edit {
-                    putString("start_tab", updated.startTab.name)
-                    putBoolean("pin_boot_lock", bootLock)
-                }
-            }
+            syncFastPrefs(updated)
         }
     }
 
@@ -295,7 +309,10 @@ class PreferencesManager(private val context: Context) {
             prefs.clear()
             prefs[Keys.ONBOARDING_DONE] = onboarded
         }
-        fastPrefs.edit { clear() }
+        fastPrefs.edit {
+            clear()
+            putBoolean("onboarding_done", onboarded)
+        }
         cachedSettings = AppSettings(onboardingDone = onboarded)
     }
 

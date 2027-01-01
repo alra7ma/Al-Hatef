@@ -88,6 +88,7 @@ internal fun AlHatefRoot(
     val stateHolder = rememberSaveableStateHolder()
 
     val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val settingsLoaded by viewModel.settingsLoaded.collectAsStateWithLifecycle()
     val selectedTab by viewModel.selectedTab.collectAsStateWithLifecycle()
     val toolsDest by viewModel.toolsDest.collectAsStateWithLifecycle()
     val dialInput by viewModel.dialInput.collectAsStateWithLifecycle()
@@ -241,6 +242,14 @@ internal fun AlHatefRoot(
     }
 
     if (!settings.onboardingDone) {
+        if (!settingsLoaded) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.background),
+            )
+            return
+        }
         OnboardingScreen { profileId, _ ->
             viewModel.updateSettings {
                 it.copy(onboardingDone = true, userProfileMode = profileId, elderlyMode = profileId == "simple", startTab = AppTab.RECENTS)

@@ -85,25 +85,23 @@ internal fun buildToolTiles(
             tint = CallMissedRed,
         ),
     )
-    if (announceCallerEnabled) {
-        val rateText = ((announceSpeechRate * 10f).roundToInt() / 10f)
-        val repeatText = when (announceRepeatCount.coerceIn(1, 3)) {
-            2 -> "مرتان"
-            3 -> "3 مرات"
-            else -> "مرة واحدة"
-        }
-        add(
-            ToolTile(
-                dest = ToolsDestination.CALLER_ANNOUNCEMENT,
-                title = "نطق اسم المتصل",
-                subtitle = "$repeatText • السرعة ${rateText}×",
-                keywords = "نطق اسم متصل صوت عربية تكرار سرعة نبرة tts announce caller",
-                category = "المكالمات والمتابعة",
-                icon = Icons.Outlined.RecordVoiceOver,
-                tint = CallIncomingGreen,
-            ),
-        )
+    val rateText = ((announceSpeechRate * 10f).roundToInt() / 10f)
+    val repeatText = when (announceRepeatCount.coerceIn(1, 3)) {
+        2 -> "مرتان"
+        3 -> "3 مرات"
+        else -> "مرة واحدة"
     }
+    add(
+        ToolTile(
+            dest = ToolsDestination.CALLER_ANNOUNCEMENT,
+            title = "نطق اسم المتصل",
+            subtitle = if (announceCallerEnabled) "$repeatText • السرعة ${rateText}×" else "متوقف • اضغط للتفعيل والإعداد",
+            keywords = "نطق اسم متصل صوت عربية تكرار سرعة نبرة tts announce caller",
+            category = "المكالمات والمتابعة",
+            icon = Icons.Outlined.RecordVoiceOver,
+            tint = CallIncomingGreen,
+        ),
+    )
     add(
         ToolTile(
             dest = ToolsDestination.CRM_QUEUE,

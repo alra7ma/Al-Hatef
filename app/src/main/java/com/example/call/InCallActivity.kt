@@ -46,6 +46,7 @@ import com.example.ui.theme.AlHatefTheme
 import com.example.util.SystemSettingsHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class InCallActivity : ComponentActivity(), SensorEventListener {
@@ -116,13 +117,21 @@ class InCallActivity : ComponentActivity(), SensorEventListener {
 
             if (isFakeCall) {
                 var fakeConnectVibrated by remember { mutableStateOf(false) }
-                LaunchedEffect(fakeAnswered, settings.customRingtoneUri, settings.sim1RingtoneUri, settings.sim2RingtoneUri, settings.defaultSim, settings.strongRingVibration) {
+                LaunchedEffect(fakeAnswered, settings.customRingtoneUri, settings.sim1RingtoneUri, settings.sim2RingtoneUri, settings.defaultSim, settings.strongRingVibration, settings.flashAlertEnabled) {
                     if (!fakeAnswered) {
                         val perContact = withContext(Dispatchers.IO) {
                             com.example.data.prefs.ContactRingtoneStore.getRingtoneUri(this@InCallActivity, fakePhone)
                         }
                         val chosenUri = resolveIncomingRingtoneUri(perContact, settings.defaultSim, settings)
                         startFakeRingtone(chosenUri)
+                        if (settings.flashAlertEnabled) {
+                            launch(Dispatchers.IO) {
+                                while (!fakeAnswered) {
+                                    app.telecomHelper.blinkFlash(times = 4)
+                                    delay(1400)
+                                }
+                            }
+                        }
                         if (settings.strongRingVibration) {
                             while (!fakeAnswered) {
                                 SystemSettingsHelper.vibrateStrongRingPulse(this@InCallActivity)
@@ -195,12 +204,14 @@ class InCallActivity : ComponentActivity(), SensorEventListener {
                         },
                         onFakeReject = {
                             stopFakeRingtone()
+                            if (settings.disconnectVibrate) app.telecomHelper.vibrateTap(enabled = true, strong = true)
                             FakeCallReceiver.cancel(this@InCallActivity)
                             finish()
                         },
                         onSilenceRing = { silenceRingNow() },
                         onClose = {
                             stopFakeRingtone()
+                            if (isFakeCall && settings.disconnectVibrate) app.telecomHelper.vibrateTap(enabled = true, strong = true)
                             if (!isFakeCall) CallManager.clearEndedSummary()
                             finish()
                         },

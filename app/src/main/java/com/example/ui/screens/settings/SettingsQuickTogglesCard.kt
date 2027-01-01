@@ -56,9 +56,9 @@ internal fun SettingsQuickTogglesCard(
         SettingsToggleItem(
             title = "نطق اسم المتصل",
             subtitle = if (settings.announceCallerEnabled) {
-                "مفعّل • يظهر الآن قسمه المخصص في تبويب الأدوات"
+                "مفعّل • التكرار والسرعة في تبويب الأدوات"
             } else {
-                "عند التفعيل سيظهر قسمه المخصص في تبويب الأدوات"
+                "متوقف • قسمه متاح دائماً في تبويب الأدوات"
             },
             icon = Icons.Default.RecordVoiceOver,
             iconColor = SettingsBadgeColors.Emerald,

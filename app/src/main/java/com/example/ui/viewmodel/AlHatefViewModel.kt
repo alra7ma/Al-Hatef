@@ -35,6 +35,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -45,8 +46,19 @@ class AlHatefViewModel(application: Application) : AndroidViewModel(application)
     val prefs = app.preferences
     val telecom = app.telecomHelper
 
+    private val _settingsLoaded = MutableStateFlow(false)
+    val settingsLoaded: StateFlow<Boolean> = _settingsLoaded.asStateFlow()
+
     val settings: StateFlow<AppSettings> = prefs.settingsFlow
-        .stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
+        .onEach { _settingsLoaded.value = true }
+        .stateIn(
+            viewModelScope,
+            SharingStarted.Eagerly,
+            AppSettings(
+                onboardingDone = prefs.fastOnboardingDone(),
+                startTab = prefs.fastStartTab(),
+            ),
+        )
 
     private val _selectedTab = MutableStateFlow(prefs.fastStartTab())
     val selectedTab: StateFlow<AppTab> = _selectedTab.asStateFlow()

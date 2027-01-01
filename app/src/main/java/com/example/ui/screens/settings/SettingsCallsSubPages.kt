@@ -20,8 +20,8 @@ import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Dialpad
 import androidx.compose.material.icons.filled.FlashOn
 import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.filled.PhoneInTalk
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.SimCard
@@ -30,7 +30,6 @@ import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.Vibration
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -47,8 +46,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.call.InCallActivity
 import com.example.call.SimRingtonePlayer
 import com.example.data.model.AppSettings
+import com.example.system.FakeCallReceiver
+import com.example.system.FloatingPreviewData
 import com.example.ui.components.simColorFor
 import com.example.util.SystemSettingsHelper
 
@@ -99,17 +102,19 @@ internal fun RingtoneVibrationPage(
     onTestFlash: () -> Unit,
     onShowMessage: (String) -> Unit,
 ) {
+    @Suppress("UNUSED_EXPRESSION")
+    onTestFlash
     val context = LocalContext.current
-    var showWriteSettingsDialog by remember { mutableStateOf(false) }
-    var pendingTarget by remember { mutableIntStateOf(0) } // 0 = default, 1 = SIM 1, 2 = SIM 2
+    var pendingTarget by remember { mutableIntStateOf(1) } // 1 = SIM 1, 2 = SIM 2
     var playingPreviewKey by remember { mutableStateOf("") }
+    val realLogs by FloatingPreviewData.callLogs.collectAsStateWithLifecycle()
+    val realContacts by FloatingPreviewData.contacts.collectAsStateWithLifecycle()
+    val (sampleName, samplePhone, _) = remember(realLogs, realContacts) {
+        FloatingPreviewData.pickCallerSample(realLogs, realContacts)
+    }
 
     DisposableEffect(Unit) {
         onDispose { SimRingtonePlayer.stop(context) }
-    }
-
-    val currentTitle = remember(settings.customRingtoneUri) {
-        SystemSettingsHelper.getRingtoneTitle(context, settings.customRingtoneUri)
     }
     val sim1Name = settings.sim1Label.ifBlank { "الشريحة 1" }
     val sim2Name = settings.sim2Label.ifBlank { "الشريحة 2" }
@@ -175,29 +180,6 @@ internal fun RingtoneVibrationPage(
         }
         runCatching { ringtonePicker.launch(intent) }
             .onFailure { onShowMessage("تعذر فتح منتقي النغمات على هذا الجهاز") }
-    }
-
-    if (showWriteSettingsDialog) {
-        AlertDialog(
-            onDismissRequest = { showWriteSettingsDialog = false },
-            title = { Text("نغمة الرنين") },
-            text = { Text("لتغيير نغمة الهاتف، اسمح لـ الهاتف بتعديل إعدادات النظام في الشاشة التالية.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    showWriteSettingsDialog = false
-                    SystemSettingsHelper.openWriteSettings(context)
-                }) { Text("فتح الإعدادات") }
-            },
-            dismissButton = {
-                Row {
-                    TextButton(onClick = { showWriteSettingsDialog = false }) { Text("إلغاء") }
-                    TextButton(onClick = {
-                        showWriteSettingsDialog = false
-                        openRingtonePicker(pendingTarget)
-                    }) { Text("للتطبيق فقط") }
-                }
-            },
-        )
     }
 
     LazyColumn(
@@ -267,32 +249,15 @@ internal fun RingtoneVibrationPage(
         item {
             SettingsSectionHeader("الصوت والاهتزاز")
             SettingsGroupedCard {
-                if (!settings.hideVibrationTip) {
-                    SettingsTipCard(
-                        title = "نصيحة: اهتزاز رنين أقوى",
-                        body = "فعّل الاهتزاز القوي أدناه لتشعر بالمكالمة الواردة أكثر.",
-                        onDismiss = { onUpdateSettings { it.copy(hideVibrationTip = true) } },
-                    )
-                }
-                SettingsNavRow(
-                    title = "نغمة الرنين الافتراضية",
-                    subtitle = "تُستخدم تلقائياً عند عدم تعيين نغمة خاصة للشريحة أو جهة الاتصال.",
-                    valueText = currentTitle,
-                    icon = Icons.Default.MusicNote,
-                    iconColor = SettingsBadgeColors.Red,
-                    showDividerAfter = true,
-                    onClick = {
-                        pendingTarget = 0
-                        if (!SystemSettingsHelper.canWriteSystemSettings(context)) showWriteSettingsDialog = true
-                        else openRingtonePicker(0)
-                    },
-                )
-                SettingsToggleItem("اهتزاز قوي", icon = Icons.Default.Vibration, iconColor = SettingsBadgeColors.Amber, checked = settings.strongRingVibration, showDividerAfter = true) { v ->
+                SettingsToggleItem("اهتزاز عند الرنين", icon = Icons.Default.Vibration, iconColor = SettingsBadgeColors.Amber, checked = settings.strongRingVibration, showDividerAfter = true) { v ->
                     onUpdateSettings { it.copy(strongRingVibration = v) }
                     if (v) SystemSettingsHelper.vibrateStrongRingPulse(context)
                 }
-                SettingsToggleItem("اهتزاز عند الرد", icon = Icons.Default.TouchApp, iconColor = SettingsBadgeColors.Teal, checked = settings.connectVibrate, showDividerAfter = false) { v ->
+                SettingsToggleItem("اهتزاز عند الرد", icon = Icons.Default.TouchApp, iconColor = SettingsBadgeColors.Teal, checked = settings.connectVibrate, showDividerAfter = true) { v ->
                     onUpdateSettings { it.copy(connectVibrate = v) }
+                }
+                SettingsToggleItem("اهتزاز عند انتهاء المكالمة", icon = Icons.Default.Vibration, iconColor = SettingsBadgeColors.Red, checked = settings.disconnectVibrate, showDividerAfter = false) { v ->
+                    onUpdateSettings { it.copy(disconnectVibrate = v) }
                 }
             }
         }
@@ -307,7 +272,25 @@ internal fun RingtoneVibrationPage(
         item {
             SettingsSectionHeader("اختبار سريع")
             SettingsGroupedCard {
-                SettingsNavRow("تجربة وميض الفلاش", icon = Icons.Default.FlashOn, iconColor = SettingsBadgeColors.Orange, showDividerAfter = false, onClick = onTestFlash)
+                SettingsNavRow(
+                    title = "تجربة مكالمة كاملة",
+                    subtitle = "مكالمة واردة واقعية بالنغمة والاهتزاز والفلاش",
+                    icon = Icons.Default.PhoneInTalk,
+                    iconColor = SettingsBadgeColors.Green,
+                    showDividerAfter = false,
+                    onClick = {
+                        SimRingtonePlayer.stop(context)
+                        playingPreviewKey = ""
+                        val intent = Intent(context, InCallActivity::class.java).apply {
+                            putExtra(FakeCallReceiver.EXTRA_FAKE_CALL, true)
+                            putExtra(FakeCallReceiver.EXTRA_FAKE_NAME, sampleName)
+                            putExtra(FakeCallReceiver.EXTRA_FAKE_PHONE, samplePhone)
+                            addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                        }
+                        runCatching { context.startActivity(intent) }
+                            .onFailure { onShowMessage("تعذر فتح تجربة المكالمة على هذا الجهاز") }
+                    },
+                )
             }
         }
     }
