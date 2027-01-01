@@ -390,7 +390,6 @@ fun TravelAndWorldClockScreen(
                 Card(shape = AppCardShape, border = appCardBorder(alpha = 0.45f), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         SettingSwitchRow("وضع السفر الذكي", settings.travelMode, "تفعيل تنبيهات المكالمات الدولية وتفضيل التطبيقات المجانية") { v -> onUpdateSettings { it.copy(travelMode = v) } }
-                        SettingSwitchRow("تأكيد قبل الاتصال الدولي", settings.confirmInternational) { v -> onUpdateSettings { it.copy(confirmInternational = v) } }
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedTextField(value = minutesInput, onValueChange = { minutesInput = it }, label = { Text("الدقائق") }, singleLine = true, modifier = Modifier.weight(1f))
                             OutlinedTextField(

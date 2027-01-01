@@ -12,22 +12,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.Call
-import androidx.compose.material.icons.filled.Contrast
-import androidx.compose.material.icons.filled.Elderly
 import androidx.compose.material.icons.filled.GridView
-import androidx.compose.material.icons.filled.Palette
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -45,10 +38,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.data.model.AppSettings
-import com.example.data.model.AppThemeMode
 import com.example.ui.components.AppInputShape
 import com.example.ui.components.appFilterChipColors
-import kotlin.math.roundToInt
 
 /**
  * Full-control Contacts appearance hub with an auto-opened, draggable,
@@ -159,15 +150,6 @@ internal fun ContactsSettingsPage(
                             }
                         }
                     }
-                    SettingsRowDivider()
-                    SettingsToggleItem(
-                        title = "كثافة مضغوطة (مساحات أقل)",
-                        subtitle = "تعرض عدداً أكبر من جهات الاتصال على الشاشة",
-                        icon = Icons.AutoMirrored.Filled.ViewList,
-                        iconColor = SettingsBadgeColors.Teal,
-                        checked = settings.compactDensity,
-                        showDividerAfter = false,
-                    ) { v -> onUpdateSettings { it.copy(compactDensity = v) } }
                 }
             }
 
@@ -185,14 +167,7 @@ internal fun ContactsSettingsPage(
                         onSelect = { v -> onUpdateSettings { it.copy(contactsTapAction = v) } },
                     )
                     SettingsToggleItem(
-                        title = "إظهار الصور الرمزية",
-                        icon = Icons.Default.Person,
-                        iconColor = SettingsBadgeColors.Coral,
-                        checked = settings.showAvatars,
-                        showDividerAfter = true,
-                    ) { v -> onUpdateSettings { it.copy(showAvatars = v) } }
-                    SettingsToggleItem(
-                        title = "إظهار الرقم تحت الاسم",
+                        title = "إظهار الرقم تحت الاسم في الأسماء",
                         icon = Icons.Default.Call,
                         iconColor = SettingsBadgeColors.Blue,
                         checked = settings.contactsShowNumber,
@@ -239,35 +214,6 @@ internal fun ContactsSettingsPage(
             }
 
             item {
-                SettingsSectionHeader("الأحجام والأبعاد")
-                SettingsSectionCard(
-                    title = "الأبعاد",
-                    cornerDp = cornerDp,
-                    icon = Icons.Default.Palette,
-                    showHeader = false,
-                ) {
-                    SettingsIntSliderRow("حجم الصورة الدائرية", settings.avatarSizeDp, 32..64, "dp") { v ->
-                        onUpdateSettings { it.copy(avatarSizeDp = v) }
-                    }
-                    SettingsIntSliderRow("المسافة العمودية لكل صف", settings.listRowPaddingDp, 6..22, "dp") { v ->
-                        onUpdateSettings { it.copy(listRowPaddingDp = v) }
-                    }
-                    SettingsIntSliderRow("استدارة بطاقات الأسماء", settings.cardCornerRadiusDp, 8..28, "dp") { v ->
-                        onUpdateSettings { it.copy(cardCornerRadiusDp = v) }
-                    }
-                }
-            }
-
-            item {
-                SettingsSectionHeader("السمة والخط والتباين")
-                SettingsQuickThemeCard(
-                    settings = settings,
-                    cornerDp = cornerDp,
-                    onUpdateSettings = onUpdateSettings,
-                )
-            }
-
-            item {
                 SettingsTagsManagerCard(
                     settings = settings,
                     cornerDp = cornerDp,
@@ -288,61 +234,5 @@ internal fun ContactsSettingsPage(
             onDismiss = { previewVisible = false },
             onRestore = { previewVisible = true },
         )
-    }
-}
-
-@Composable
-internal fun SettingsQuickThemeCard(
-    settings: AppSettings,
-    cornerDp: Dp,
-    onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
-) {
-    val chipColors = appFilterChipColors()
-    val fontPercent = (settings.fontScale * 100f).roundToInt().coerceIn(85, 140)
-    SettingsSectionCard(
-        title = "السمة والخط",
-        cornerDp = cornerDp,
-        icon = Icons.Default.Palette,
-        showHeader = false,
-    ) {
-        Text(
-            "سمة الألوان",
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.Bold,
-            color = settingsAccent(),
-        )
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            items(AppThemeMode.entries, key = { it.name }) { mode ->
-                val sel = settings.themeMode == mode
-                FilterChip(
-                    selected = sel,
-                    onClick = { onUpdateSettings { it.copy(themeMode = mode) } },
-                    label = { Text(mode.labelAr, fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium) },
-                    shape = RoundedCornerShape(50),
-                    border = null,
-                    colors = chipColors,
-                )
-            }
-        }
-        SettingsIntSliderRow("حجم الخط العام", fontPercent, 85..140, "%") { pct ->
-            onUpdateSettings { it.copy(fontScale = pct / 100f) }
-        }
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
-        SettingsToggleItem(
-            title = "تباين عالٍ",
-            subtitle = "وضوح أقوى للنصوص والحدود",
-            icon = Icons.Default.Contrast,
-            iconColor = SettingsBadgeColors.Indigo,
-            checked = settings.highContrast,
-            showDividerAfter = true,
-        ) { v -> onUpdateSettings { it.copy(highContrast = v) } }
-        SettingsToggleItem(
-            title = "وضع كبار السن",
-            subtitle = "تكبير العناصر لتسهيل القراءة واللمس",
-            icon = Icons.Default.Elderly,
-            iconColor = SettingsBadgeColors.Orange,
-            checked = settings.elderlyMode,
-            showDividerAfter = false,
-        ) { v -> onUpdateSettings { it.copy(elderlyMode = v) } }
     }
 }

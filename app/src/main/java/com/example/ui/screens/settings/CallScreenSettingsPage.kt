@@ -23,11 +23,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.CallMade
 import androidx.compose.material.icons.automirrored.filled.CallReceived
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.filled.Message
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.PhoneInTalk
-import androidx.compose.material.icons.filled.TouchApp
-import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -62,9 +59,6 @@ internal fun CallScreenSettingsPage(
     onOpenActive: () -> Unit,
     onOpenOutgoing: () -> Unit,
     onOpenCallPreview: () -> Unit,
-    onOpenButtonOrder: () -> Unit,
-    onOpenAnswerStyle: () -> Unit,
-    onOpenQuickReject: () -> Unit,
     onBack: () -> Unit,
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
 ) {
@@ -170,34 +164,8 @@ internal fun CallScreenSettingsPage(
             }
         }
         item {
-            SettingsSectionHeader("اختصارات سريعة")
-            SettingsGroupedCard {
-                SettingsNavRow(
-                    title = "نمط الرد على المكالمات",
-                    subtitle = "7 طرق مختلفة للرد والرفض",
-                    valueText = settings.answerStyle.labelAr,
-                    icon = Icons.Default.TouchApp,
-                    iconColor = SettingsBadgeColors.Green,
-                    showDividerAfter = true,
-                    onClick = onOpenAnswerStyle,
-                )
-                SettingsNavRow(
-                    title = "ترتيب أزرار شاشة المكالمة",
-                    subtitle = "نقل الأزرار للأعلى أو للأسفل",
-                    icon = Icons.Default.Tune,
-                    iconColor = SettingsBadgeColors.Amber,
-                    showDividerAfter = true,
-                    onClick = onOpenButtonOrder,
-                )
-                SettingsNavRow(
-                    title = "ردود الرفض السريعة",
-                    subtitle = "رسائل جاهزة تُرسل عند الرفض",
-                    icon = Icons.AutoMirrored.Filled.Message,
-                    iconColor = SettingsBadgeColors.Blue,
-                    showDividerAfter = false,
-                    onClick = onOpenQuickReject,
-                )
-            }
+            SettingsSectionHeader("مظهر المتصل (مشترك لجميع المكالمات)")
+            CallCallerAppearanceCard(settings = settings, onUpdateSettings = onUpdateSettings)
         }
         item {
             Button(

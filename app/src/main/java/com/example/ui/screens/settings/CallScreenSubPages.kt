@@ -15,14 +15,12 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Message
-import androidx.compose.material.icons.filled.AccessAlarm
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CallEnd
 import androidx.compose.material.icons.filled.Dialpad
 import androidx.compose.material.icons.filled.HideImage
-import androidx.compose.material.icons.filled.NotificationsOff
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.PictureInPictureAlt
 import androidx.compose.material.icons.filled.Public
@@ -33,7 +31,6 @@ import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Sensors
 import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material.icons.filled.Timer
-import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.ViewAgenda
 import androidx.compose.material.icons.filled.Visibility
@@ -118,14 +115,12 @@ private fun CallAppearancePreviewScaffold(
 internal fun IncomingCallAppearancePage(
     settings: AppSettings,
     onBack: () -> Unit,
-    onOpenAnswerStyle: () -> Unit,
-    onOpenQuickReject: () -> Unit,
     onShowMessage: (String) -> Unit,
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
 ) {
     CallAppearancePreviewScaffold(
         title = "المكالمة الواردة ومظهرها",
-        subtitle = "خلفية الرنين، طريقة الرد، والأزرار السريعة مع معاينة حية",
+        subtitle = "خلفية الرنين، حركة المكالمة، والخصوصية على شاشة القفل",
         previewMode = VivoCallPreviewMode.INCOMING,
         settings = settings,
         onBack = onBack,
@@ -152,42 +147,12 @@ internal fun IncomingCallAppearancePage(
             )
         }
         item {
-            SettingsSectionHeader("الرد والرفض السريع")
+            SettingsSectionHeader("تأثيرات شاشة الرنين")
             SettingsGroupedCard {
-                SettingsNavRow(
-                    title = "طريقة الرد على المكالمات",
-                    subtitle = "اختر من بين 7 طرق للرد والرفض",
-                    valueText = settings.answerStyle.labelAr,
-                    icon = Icons.Default.TouchApp,
-                    iconColor = SettingsBadgeColors.Green,
-                    showDividerAfter = true,
-                    onClick = onOpenAnswerStyle,
-                )
-                SettingsNavRow(
-                    title = "ردود الرفض السريعة الجاهزة",
-                    subtitle = "رسائل معدّة مسبقاً تُرسل عند رفض المكالمة",
-                    icon = Icons.AutoMirrored.Filled.Message,
-                    iconColor = SettingsBadgeColors.Blue,
-                    showDividerAfter = true,
-                    onClick = onOpenQuickReject,
-                )
-                SettingsToggleItem("إظهار زر الرد برسالة", icon = Icons.AutoMirrored.Filled.Message, iconColor = SettingsBadgeColors.Slate, checked = !settings.answerHideMsgBtn, showDividerAfter = true) { v ->
-                    onUpdateSettings { it.copy(answerHideMsgBtn = !v) }
-                }
-                SettingsToggleItem("إظهار زر تذكير", icon = Icons.Default.AccessAlarm, iconColor = SettingsBadgeColors.Amber, checked = settings.answerShowRemindBtn, showDividerAfter = true) { v ->
-                    onUpdateSettings { it.copy(answerShowRemindBtn = v) }
-                }
-                SettingsToggleItem("إظهار زر إسكات", icon = Icons.Default.NotificationsOff, iconColor = SettingsBadgeColors.Indigo, checked = settings.answerShowSilenceBtn, showDividerAfter = true) { v ->
-                    onUpdateSettings { it.copy(answerShowSilenceBtn = v) }
-                }
                 SettingsToggleItem("حركة المكالمة الواردة", "يتوهج زر الرد ويلمع شريط السحب أثناء الرنين", icon = Icons.Default.AutoAwesome, iconColor = SettingsBadgeColors.Green, checked = settings.incomingCallAnimation, showDividerAfter = false) { v ->
                     onUpdateSettings { it.copy(incomingCallAnimation = v) }
                 }
             }
-        }
-        item {
-            SettingsSectionHeader("مظهر المتصل")
-            CallCallerAppearanceCard(settings = settings, onUpdateSettings = onUpdateSettings)
         }
         item {
             SettingsSectionHeader("الخصوصية على شاشة القفل")
@@ -358,10 +323,6 @@ internal fun OutgoingCallAppearancePage(
             )
         }
         item {
-            SettingsSectionHeader("مظهر المتصل")
-            CallCallerAppearanceCard(settings = settings, onUpdateSettings = onUpdateSettings)
-        }
-        item {
             SettingsSectionHeader("ما بعد انتهاء المكالمة")
             SettingsGroupedCard {
                 SettingsToggleItem("ملخص المكالمة", "بعد المكالمة: مدتها مع زرّي معاودة الاتصال والرسالة", icon = Icons.Default.Receipt, iconColor = SettingsBadgeColors.Indigo, checked = settings.showPostCallSummary, showDividerAfter = true) { v ->
@@ -389,7 +350,7 @@ internal fun OutgoingCallAppearancePage(
 }
 
 @Composable
-private fun CallCallerAppearanceCard(
+internal fun CallCallerAppearanceCard(
     settings: AppSettings,
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
 ) {
@@ -415,7 +376,7 @@ private fun CallCallerAppearanceCard(
             }
         }
         SettingsRowDivider()
-        SettingsToggleItem("إظهار الرقم تحت الاسم", "يظهر رقم جهة الاتصال المحفوظة تحت الاسم", icon = Icons.Default.Visibility, iconColor = SettingsBadgeColors.Blue, checked = settings.inCallShowNumberUnderName, showDividerAfter = true) { v ->
+        SettingsToggleItem("إظهار الرقم تحت الاسم في شاشة المكالمة", "يظهر رقم جهة الاتصال المحفوظة تحت الاسم أثناء المكالمة", icon = Icons.Default.Visibility, iconColor = SettingsBadgeColors.Blue, checked = settings.inCallShowNumberUnderName, showDividerAfter = true) { v ->
             onUpdateSettings { it.copy(inCallShowNumberUnderName = v) }
         }
         SettingsToggleItem("إظهار اسم الدولة والعلم", icon = Icons.Default.Public, iconColor = SettingsBadgeColors.Teal, checked = settings.inCallShowCountryBadge, showDividerAfter = true) { v ->

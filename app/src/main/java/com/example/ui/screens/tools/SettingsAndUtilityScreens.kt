@@ -124,16 +124,6 @@ fun PrivacyVaultScreen(
                     }
                 }
             }
-            item {
-                Card(shape = AppCardShape, border = appCardBorder(alpha = 0.45f), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
-                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        SettingSwitchRow("إخفاء اسم المتصل على شاشة القفل", settings.hideCallerOnLockscreen) { v -> onUpdateSettings { it.copy(hideCallerOnLockscreen = v) } }
-                        SettingSwitchRow("تمويه شاشة المكالمة عند قفل الهاتف", settings.lockScreenPrivacyBlur) { v -> onUpdateSettings { it.copy(lockScreenPrivacyBlur = v) } }
-                        SettingSwitchRow("قفل سجل المكالمات فقط (ترك اللوحة للطوارئ)", settings.lockRecentsOnly) { v -> onUpdateSettings { it.copy(lockRecentsOnly = v) } }
-                        SettingSwitchRow("التقاط الأرقام المنسوخة تلقائياً", settings.clipboardAutoDetect) { v -> onUpdateSettings { it.copy(clipboardAutoDetect = v) } }
-                    }
-                }
-            }
             item { SectionHeaderRow("جهات الاتصال المخفية بالخزينة (${vaultedContacts.size})") }
             items(vaultedContacts, key = { it.id }) { c ->
                 Card(shape = AppCardShape, border = appCardBorder(alpha = 0.45f), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
@@ -154,17 +144,12 @@ fun PrivacyVaultScreen(
 
 @Composable
 fun SmartModesScreen(
-    settings: AppSettings,
     currentRingerMode: Int = android.media.AudioManager.RINGER_MODE_NORMAL,
     onSetRingerMode: (Int) -> Unit = {},
-    onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
     onOpenCallPreview: () -> Unit,
     onBack: () -> Unit,
 ) {
-    var vm1 by remember(settings.voicemailSim1) { mutableStateOf(settings.voicemailSim1) }
-    var vm2 by remember(settings.voicemailSim2) { mutableStateOf(settings.voicemailSim2) }
-
-    ToolsSubScreenScaffold(title = "الأوضاع الذكية وسهولة الاستخدام", onBack = onBack) {
+    ToolsSubScreenScaffold(title = "وضع الرنين والمعاينة", onBack = onBack) {
         LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 20.dp)) {
             item {
                 Card(shape = AppCardShape, border = appCardBorder(alpha = 0.45f), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
@@ -187,76 +172,18 @@ fun SmartModesScreen(
                 }
             }
             item {
-                Card(shape = AppCardShape, border = appCardBorder(alpha = 0.45f), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
-                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SettingSwitchRow("وضع كبار السن", settings.elderlyMode, "أزرار وخطوط عملاقة ووضوح عالٍ") { v -> onUpdateSettings { it.copy(elderlyMode = v) } }
-                        SettingSwitchRow("وضع القيادة", settings.driverMode, "تأكيد أقل وأزرار مريحة وتقليل التشتيت") { v -> onUpdateSettings { it.copy(driverMode = v) } }
-                        SettingSwitchRow("وضع اليد الواحدة للوحة الأرقام", settings.oneHandedMode, "تقريب الأرقام للجانب المريح لإبهامك") { v -> onUpdateSettings { it.copy(oneHandedMode = v) } }
-                        if (settings.oneHandedMode) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                FilterChip(selected = settings.oneHandedRight, onClick = { onUpdateSettings { it.copy(oneHandedRight = true) } }, label = { Text("اليمين") })
-                                FilterChip(selected = !settings.oneHandedRight, onClick = { onUpdateSettings { it.copy(oneHandedRight = false) } }, label = { Text("اليسار") })
-                            }
-                        }
-                        SettingSwitchRow("التباين العالي", settings.highContrast) { v -> onUpdateSettings { it.copy(highContrast = v) } }
-                        SettingSwitchRow("تحويل الأرقام العربية (٠١٢٣) تلقائياً", settings.convertEasternDigits) { v -> onUpdateSettings { it.copy(convertEasternDigits = v) } }
-                        SettingSwitchRow("تأكيد قبل أي مكالمة (حماية من الخطأ)", settings.confirmBeforeCall) { v -> onUpdateSettings { it.copy(confirmBeforeCall = v) } }
-                        SettingSwitchRow("شاشة ملخص بعد انتهاء المكالمة", settings.showPostCallSummary) { v -> onUpdateSettings { it.copy(showPostCallSummary = v) } }
-                        SettingSwitchRow("تفعيل ساعات العمل", settings.businessHoursEnabled, "${settings.businessStartHour}:00 - ${settings.businessEndHour}:00") { v -> onUpdateSettings { it.copy(businessHoursEnabled = v) } }
-                    }
-                }
-            }
-            item {
-                Card(shape = AppCardShape, border = appCardBorder(alpha = 0.45f), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
-                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("تنبيه مدة المكالمة (اهتزاز كل X دقيقة)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            items(listOf(0, 1, 3, 5, 10, 15), key = { it }) { m ->
-                                FilterChip(
-                                    selected = settings.callTimerAlertMin == m,
-                                    onClick = { onUpdateSettings { it.copy(callTimerAlertMin = m) } },
-                                    label = { Text(if (m == 0) "إيقاف" else "$m د") },
-                                )
-                            }
-                        }
-                        Text("عدد محاولات إعادة الاتصال التلقائي", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            items(listOf(0, 1, 2, 3, 5, 10), key = { it }) { n ->
-                                FilterChip(
-                                    selected = settings.autoRedialAttempts == n,
-                                    onClick = { onUpdateSettings { it.copy(autoRedialAttempts = n) } },
-                                    label = { Text(if (n == 0) "مرة واحدة" else "$n محاولات") },
-                                )
-                            }
-                        }
-                        Text("فاصل إعادة الاتصال التلقائي", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            items(listOf(5, 10, 15, 30), key = { it }) { sec ->
-                                FilterChip(
-                                    selected = settings.autoRedialIntervalSec == sec,
-                                    onClick = { onUpdateSettings { it.copy(autoRedialIntervalSec = sec) } },
-                                    label = { Text("$sec ث") },
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-            item {
-                Card(shape = AppCardShape, border = appCardBorder(alpha = 0.45f), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
-                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("أرقام البريد الصوتي (ضغط مطوّل على 1)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                        OutlinedTextField(value = vm1, onValueChange = { vm1 = it }, label = { Text("بريد SIM 1") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = vm2, onValueChange = { vm2 = it }, label = { Text("بريد SIM 2") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                        Button(onClick = { onUpdateSettings { it.copy(voicemailSim1 = vm1, voicemailSim2 = vm2) } }, modifier = Modifier.fillMaxWidth()) {
-                            Text("حفظ أرقام البريد الصوتي")
-                        }
-                    }
-                }
-            }
-            item {
                 Button(onClick = onOpenCallPreview, modifier = Modifier.fillMaxWidth()) {
                     Text("معاينة شاشة المكالمة الآن")
+                }
+            }
+            item {
+                Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+                    Text(
+                        "لضبط أوضاع كبار السن والقيادة واليد الواحدة والمؤقتات والبريد الصوتي، انتقل إلى تبويب الإعدادات حيث يظهر كل خيار مرة واحدة في مكانه المخصص.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(14.dp),
+                    )
                 }
             }
         }
@@ -265,68 +192,18 @@ fun SmartModesScreen(
 
 @Composable
 fun AppearanceScreen(
-    settings: AppSettings,
-    onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
     onBack: () -> Unit,
 ) {
     ToolsSubScreenScaffold(title = "المظهر والثيمات والخطوط", onBack = onBack) {
         LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 20.dp)) {
             item {
                 Card(shape = AppCardShape, border = appCardBorder(alpha = 0.45f), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
-                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("الثيم واللون الأساسي", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            items(AppThemeMode.entries, key = { it.name }) { m ->
-                                FilterChip(
-                                    selected = settings.themeMode == m,
-                                    onClick = { onUpdateSettings { it.copy(themeMode = m) } },
-                                    label = { Text(m.labelAr) },
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-            item {
-                Card(shape = AppCardShape, border = appCardBorder(alpha = 0.45f), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
-                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("حجم الخط العربي: ${"%.0f".format(settings.fontScale * 100)}%", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                        Slider(value = settings.fontScale.coerceIn(0.8f, 1.4f), onValueChange = { v -> onUpdateSettings { it.copy(fontScale = v) } }, valueRange = 0.8f..1.4f)
-                        Text("شكل أزرار لوحة الأرقام", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            KeypadStyle.entries.forEach { ks ->
-                                FilterChip(selected = settings.keypadStyle == ks, onClick = { onUpdateSettings { it.copy(keypadStyle = ks) } }, label = { Text(ks.labelAr) })
-                            }
-                        }
-                        Text("تبويب البداية عند فتح التطبيق", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            items(AppTab.entries.filter { it !in settings.hiddenTabs() }, key = { it.name }) { tab ->
-                                FilterChip(selected = settings.startTab == tab, onClick = { onUpdateSettings { it.copy(startTab = tab) } }, label = { Text(tab.labelAr) })
-                            }
-                        }
-                    }
-                }
-            }
-            item {
-                Card(shape = AppCardShape, border = appCardBorder(alpha = 0.45f), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
-                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        SettingSwitchRow("إظهار الصور الرمزية", settings.showAvatars) { v -> onUpdateSettings { it.copy(showAvatars = v) } }
-                        SettingSwitchRow("إظهار الأرقام تحت الأسماء", settings.showNumbersInList) { v -> onUpdateSettings { it.copy(showNumbersInList = v) } }
-                        SettingSwitchRow("تجميع المكالمات المتكررة", settings.groupCallLog) { v -> onUpdateSettings { it.copy(groupCallLog = v) } }
-                        SettingSwitchRow("عرض مضغوط لعناصر أكثر", settings.compactDensity) { v -> onUpdateSettings { it.copy(compactDensity = v) } }
-                        Text("إجراء السحب يميناً", style = MaterialTheme.typography.labelLarge)
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            items(SwipeAction.entries, key = { "right_${it.name}" }) { a ->
-                                FilterChip(selected = settings.swipeRightAction == a, onClick = { onUpdateSettings { it.copy(swipeRightAction = a) } }, label = { Text(a.labelAr) })
-                            }
-                        }
-                        Text("إجراء السحب يساراً", style = MaterialTheme.typography.labelLarge)
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            items(SwipeAction.entries, key = { "left_${it.name}" }) { a ->
-                                FilterChip(selected = settings.swipeLeftAction == a, onClick = { onUpdateSettings { it.copy(swipeLeftAction = a) } }, label = { Text(a.labelAr) })
-                            }
-                        }
-                    }
+                    Text(
+                        "تم توحيد جميع إعدادات المظهر والخطوط والتبويبات والكثافة والصور الرمزية داخل تبويب الإعدادات ← المظهر والتبويبات لتجنّب أي تكرار.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(16.dp),
+                    )
                 }
             }
         }

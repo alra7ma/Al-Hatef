@@ -25,8 +25,6 @@ import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.Numbers
-import androidx.compose.material.icons.filled.Palette
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PhoneInTalk
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.SimCard
@@ -165,10 +163,7 @@ internal fun RecentsAndCallingPage(
                     SettingsToggleItem("عدد المكالمات بجانب الاسم", icon = Icons.Default.Numbers, iconColor = SettingsBadgeColors.Indigo, checked = settings.recentsShowCallCount, showDividerAfter = true) { v ->
                         onUpdateSettings { it.copy(recentsShowCallCount = v) }
                     }
-                    SettingsToggleItem("إظهار الصور الرمزية", icon = Icons.Default.Person, iconColor = SettingsBadgeColors.Coral, checked = settings.showAvatars, showDividerAfter = true) { v ->
-                        onUpdateSettings { it.copy(showAvatars = v) }
-                    }
-                    SettingsToggleItem("إظهار الرقم تحت الاسم", icon = Icons.Default.Call, iconColor = SettingsBadgeColors.Green, checked = settings.showNumbersInList, showDividerAfter = true) { v ->
+                    SettingsToggleItem("إظهار الرقم تحت الاسم في السجل", icon = Icons.Default.Call, iconColor = SettingsBadgeColors.Green, checked = settings.showNumbersInList, showDividerAfter = true) { v ->
                         onUpdateSettings { it.copy(showNumbersInList = v) }
                     }
                     SettingsToggleItem("الاسم الأخير أولاً في السجل", icon = Icons.Default.SortByAlpha, iconColor = SettingsBadgeColors.Purple, checked = settings.recentsLastNameFirst, showDividerAfter = true) { v ->
@@ -192,34 +187,7 @@ internal fun RecentsAndCallingPage(
                 }
             }
 
-            // 3. Appearance, Theme & Sizing (all live-reflected on Vivo V25e)
-            item {
-                SettingsSectionHeader("المظهر والأحجام والكثافة")
-                SettingsSectionCard(
-                    title = "المظهر والأبعاد",
-                    subtitle = "شاهد كل تغيير فوراً على شاشة Vivo V25e",
-                    cornerDp = cornerDp,
-                    icon = Icons.Default.Palette,
-                    showHeader = false,
-                ) {
-                    SettingsSwitchRow(
-                        label = "كثافة مضغوطة (مساحات أقل)",
-                        subtitle = "تعرض عدداً أكبر من المكالمات على الشاشة",
-                        checked = settings.compactDensity,
-                    ) { v -> onUpdateSettings { it.copy(compactDensity = v) } }
-                    SettingsIntSliderRow("حجم الصورة الدائرية", settings.avatarSizeDp, 32..64, "dp") { v ->
-                        onUpdateSettings { it.copy(avatarSizeDp = v) }
-                    }
-                    SettingsIntSliderRow("المسافة العمودية لكل صف", settings.listRowPaddingDp, 6..22, "dp") { v ->
-                        onUpdateSettings { it.copy(listRowPaddingDp = v) }
-                    }
-                    SettingsIntSliderRow("استدارة بطاقات المكالمات", settings.cardCornerRadiusDp, 8..28, "dp") { v ->
-                        onUpdateSettings { it.copy(cardCornerRadiusDp = v) }
-                    }
-                }
-            }
-
-            // 4. Swipe Actions & Delete Safety
+            // 3. Swipe Actions & Delete Safety
             item {
                 SettingsSectionHeader("السحب يميناً ويساراً والحذف")
                 SettingsSectionCard(
@@ -295,16 +263,6 @@ internal fun RecentsAndCallingPage(
                         showDividerAfter = false,
                     ) { v -> onUpdateSettings { it.copy(recentsKeepKeypadOpen = v) } }
                 }
-            }
-
-            // 6. Theme, Font & Contrast inside Recents
-            item {
-                SettingsSectionHeader("السمة والخط والتباين")
-                SettingsQuickThemeCard(
-                    settings = settings,
-                    cornerDp = cornerDp,
-                    onUpdateSettings = onUpdateSettings,
-                )
             }
         }
 

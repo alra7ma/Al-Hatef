@@ -56,7 +56,7 @@ internal data class SettingsSearchEntry(
 internal fun buildSettingsSearchIndex(): List<SettingsSearchEntry> = listOf(
     // Answering & Ringtone
     SettingsSearchEntry("الرد على المكالمات", "المكالمات", "نمط الرد، إظهار الرد برسالة، تذكير، وإسكات", "الرد سحب مقبض هواوي إسكات رسالة تذكير answer remind", SettingsRoute.ANSWERING, Icons.Default.Call, SettingsBadgeColors.Green),
-    SettingsSearchEntry("نمط الرد", "المكالمات", "اختيار نمط الرد من بين 11 شكلاً للمكالمات الواردة", "نمط الرد أزرار شريط دوائر تمرير answer style", SettingsRoute.ANSWER_STYLE, Icons.Default.Swipe, SettingsBadgeColors.Green),
+    SettingsSearchEntry("نمط الرد", "المكالمات", "اختيار نمط الرد من بين 7 أشكال للمكالمات الواردة", "نمط الرد أزرار شريط دوائر تمرير answer style", SettingsRoute.ANSWER_STYLE, Icons.Default.Swipe, SettingsBadgeColors.Green),
     SettingsSearchEntry("النغمة والاهتزاز", "المكالمات", "نغمة الرنين، نغمة لكل شريحة، اهتزاز قوي، وميض الفلاش", "نغمة رنين اهتزاز فلاش وميض صوت شريحة ringtone vibration sim", SettingsRoute.RINGTONE_VIBRATION, Icons.Default.NotificationsActive, SettingsBadgeColors.Amber),
     SettingsSearchEntry("نغمة لكل شريحة", "المكالمات", "تخصيص نغمة رنين مستقلة للشريحة 1 والشريحة 2", "نغمة شريحة 1 شريحة 2 رنين مخصص sim1 sim2 ringtone", SettingsRoute.RINGTONE_VIBRATION, Icons.Default.SimCard, SettingsBadgeColors.Blue),
     SettingsSearchEntry("نطق اسم المتصل", "الأدوات", "قسم مخصص في الأدوات (التكرار، السرعة، النبرة، الشروط)", "نطق اسم متصل صوت tts announce caller ادوات", SettingsRoute.MAIN, Icons.Default.RecordVoiceOver, SettingsBadgeColors.Emerald, targetToolsDest = ToolsDestination.CALLER_ANNOUNCEMENT),
@@ -66,11 +66,13 @@ internal fun buildSettingsSearchIndex(): List<SettingsSearchEntry> = listOf(
 
     // Call Screen
     SettingsSearchEntry("شاشة المكالمة والخلفيات", "المكالمات", "مقسمة إلى 3 أقسام: الواردة، الجارية، والصادرة مع معاينة لكل حالة", "شاشة مكالمة خلفية واردة جارية صادرة صورة أزرار معاينة vivo v25e in call", SettingsRoute.CALL_SCREEN, Icons.Default.PhoneInTalk, SettingsBadgeColors.Indigo),
-    SettingsSearchEntry("المكالمة الواردة ومظهرها", "المكالمات", "خلفية الرنين، طريقة الرد، والأزرار السريعة والخصوصية", "مكالمة واردة رنين خلفية رد سريع خصوصية شاشة قفل incoming call", SettingsRoute.CALL_SCREEN_INCOMING, Icons.Default.PhoneInTalk, SettingsBadgeColors.Green),
-    SettingsSearchEntry("المكالمة الجارية ومظهرها", "المكالمات", "خلفية الاتصال، المؤقت، ترتيب وأحجام الأزرار، والفقاعة العائمة", "مكالمة جارية متصلة مؤقت أزرار فقاعة كشاف ملاحظة active ongoing call", SettingsRoute.CALL_SCREEN_ACTIVE, Icons.Default.PhoneInTalk, SettingsBadgeColors.Orange),
-    SettingsSearchEntry("المكالمة الصادرة ومظهرها", "المكالمات", "خلفية الاتصال الصادر، مظهر المتصل، وملخص ما بعد المكالمة", "مكالمة صادرة اتصال خارج ملخص بعد المكالمة outgoing call", SettingsRoute.CALL_SCREEN_OUTGOING, Icons.Default.PhoneInTalk, SettingsBadgeColors.Blue),
+    SettingsSearchEntry("مظهر المتصل (مشترك لجميع المكالمات)", "المكالمات", "حجم الصورة والاسم والرقم وإظهار شارة الدولة", "مظهر متصل صورة اسم رقم دولة avatar photo caller appearance", SettingsRoute.CALL_SCREEN, Icons.Default.PhoneInTalk, SettingsBadgeColors.Indigo),
+    SettingsSearchEntry("المكالمة الواردة ومظهرها", "المكالمات", "خلفية الرنين، حركة الظهور، والخصوصية على شاشة القفل", "مكالمة واردة رنين خلفية حركة خصوصية شاشة قفل تمويه incoming call lockscreen blur", SettingsRoute.CALL_SCREEN_INCOMING, Icons.Default.PhoneInTalk, SettingsBadgeColors.Green),
+    SettingsSearchEntry("المكالمة الجارية ومظهرها", "المكالمات", "خلفية الاتصال، المؤقت، ترتيب وأحجام الأزرار، والفقاعة العائمة", "مكالمة جارية متصلة مؤقت أزرار فقاعة كشاف ملاحظة مكبر تلقائي active ongoing call speaker", SettingsRoute.CALL_SCREEN_ACTIVE, Icons.Default.PhoneInTalk, SettingsBadgeColors.Orange),
+    SettingsSearchEntry("المكالمة الصادرة ومظهرها", "المكالمات", "خلفية الاتصال الصادر وملخص ما بعد المكالمة واهتزاز الإنهاء", "مكالمة صادرة اتصال خارج ملخص بعد المكالمة اهتزاز إنهاء outgoing post call", SettingsRoute.CALL_SCREEN_OUTGOING, Icons.Default.PhoneInTalk, SettingsBadgeColors.Blue),
     SettingsSearchEntry("ترتيب أزرار المكالمة", "المكالمات", "إعادة ترتيب كتم الصوت ولوحة الأرقام والتعليق ومكبر الصوت", "ترتيب أزرار شاشة المكالمة كتم تعليق مكبر button order", SettingsRoute.CALL_BUTTON_ORDER, Icons.Default.PhoneInTalk, SettingsBadgeColors.Teal),
-    SettingsSearchEntry("ملخص ما بعد المكالمة والخصوصية", "المكالمات", "إظهار ملخص المكالمة وتمويه شاشة القفل ومكبر الصوت التلقائي", "ملخص بعد المكالمة قفل تمويه مكبر تلقائي post call lockscreen blur speaker", SettingsRoute.CALL_SCREEN_OUTGOING, Icons.Default.Security, SettingsBadgeColors.Indigo),
+    SettingsSearchEntry("ملخص ما بعد المكالمة", "المكالمات", "إظهار ملخص المكالمة وأزرار الإجراء السريع بعد الإنهاء", "ملخص بعد المكالمة إنهاء مدة post call", SettingsRoute.CALL_SCREEN_OUTGOING, Icons.Default.Security, SettingsBadgeColors.Indigo),
+    SettingsSearchEntry("خصوصية شاشة القفل", "المكالمات", "إخفاء أو تمويه بيانات المتصل عندما يكون الهاتف مقفلاً", "قفل تمويه إخفاء متصل خصوصية lockscreen blur privacy", SettingsRoute.CALL_SCREEN_INCOMING, Icons.Default.Lock, SettingsBadgeColors.Purple),
     SettingsSearchEntry("ردود الرفض السريعة", "المكالمات", "تخصيص الرسائل الجاهزة عند رفض مكالمة واردة", "ردود رفض سريعة رسائل جاهزة quick reject reply", SettingsRoute.QUICK_REJECT_REPLIES, Icons.Default.Forum, SettingsBadgeColors.Blue),
 
     // Recents
@@ -101,12 +103,13 @@ internal fun buildSettingsSearchIndex(): List<SettingsSearchEntry> = listOf(
     SettingsSearchEntry("مسح سجل المكالمات", "الأدوات والشرائح", "حذف جميع سجلات المكالمات من الجهاز", "مسح حذف سجل مكالمات clear call log", SettingsRoute.TOOLS_SIMS, Icons.Default.History, SettingsBadgeColors.Red),
 
     // Appearance, Tabs, Tags & Contacts behavior
-    SettingsSearchEntry("جهات الاتصال ومظهرها", "المكالمات", "العرض الشبكي أو القائمة، بطاقتي، الوسوم والأحجام مع معاينة حية", "جهات اتصال أسماء عرض شبكي قائمة أعمدة بطاقتي وسوم معاينة vivo v25e contacts", SettingsRoute.CONTACTS_SETTINGS, Icons.Default.People, SettingsBadgeColors.Coral),
-    SettingsSearchEntry("المظهر والسمة والألوان", "المظهر والتنظيم", "اختيار السمة الفاتحة أو الداكنة أو AMOLED ومقياس الخط", "مظهر سمة ألوان داكن فاتح أسود خط حجم بطاقة theme font dark light amoled", SettingsRoute.APPEARANCE, Icons.Default.Palette, SettingsBadgeColors.Purple),
-    SettingsSearchEntry("إظهار بطاقتي أعلى جهات الاتصال", "المظهر والتنظيم", "عرض بطاقة معلوماتك الشخصية أعلى تبويب الأسماء", "بطاقتي شخصية أسماء my card", SettingsRoute.CONTACTS_SETTINGS, Icons.Default.Badge, SettingsBadgeColors.Blue),
-    SettingsSearchEntry("عند الضغط على جهة اتصال في الأسماء", "المظهر والتنظيم", "فتح بطاقة جهة الاتصال أو الاتصال المباشر فوراً", "ضغط أسماء جهات اتصال تفاصيل اتصال مباشر contacts tap", SettingsRoute.CONTACTS_SETTINGS, Icons.Default.People, SettingsBadgeColors.Indigo),
+    SettingsSearchEntry("جهات الاتصال ومظهرها", "جهات الاتصال", "العرض الشبكي أو القائمة، بطاقتي، الوسوم، وطريقة النقر", "جهات اتصال أسماء عرض شبكي قائمة أعمدة بطاقتي وسوم معاينة vivo v25e contacts", SettingsRoute.CONTACTS_SETTINGS, Icons.Default.People, SettingsBadgeColors.Coral),
+    SettingsSearchEntry("المظهر والسمة والألوان", "المظهر والتنظيم", "السمة الفاتحة أو الداكنة، الخط، الكثافة، الصور الرمزية والأحجام", "مظهر سمة ألوان داكن فاتح أسود خط حجم بطاقة كثافة صور رمزية حواف theme font dark light amoled compact avatar", SettingsRoute.APPEARANCE, Icons.Default.Palette, SettingsBadgeColors.Purple),
+    SettingsSearchEntry("إظهار الصور الرمزية والكثافة والأحجام", "المظهر والتنظيم", "التحكم الموحّد في إظهار الصور وحجمها وتباعد الصفوف والانحناء", "صور رمزية كثافة مدمج تباعد صفوف انحناء زوايا avatar density padding radius", SettingsRoute.APPEARANCE, Icons.Default.Palette, SettingsBadgeColors.Indigo),
+    SettingsSearchEntry("إظهار بطاقتي أعلى جهات الاتصال", "جهات الاتصال", "عرض بطاقة معلوماتك الشخصية أعلى تبويب الأسماء", "بطاقتي شخصية أسماء my card", SettingsRoute.CONTACTS_SETTINGS, Icons.Default.Badge, SettingsBadgeColors.Blue),
+    SettingsSearchEntry("عند الضغط على جهة اتصال في الأسماء", "جهات الاتصال", "فتح بطاقة جهة الاتصال أو الاتصال المباشر فوراً", "ضغط أسماء جهات اتصال تفاصيل اتصال مباشر contacts tap", SettingsRoute.CONTACTS_SETTINGS, Icons.Default.People, SettingsBadgeColors.Indigo),
     SettingsSearchEntry("ترتيب التبويبات وتبويب البداية", "المظهر والتنظيم", "تخصيص التبويب الافتراضي عند فتح الهاتف وترتيب وإخفاء التبويبات", "تبويب بداية فتح التطبيق ترتيب إخفاء شريط سفلي start tab order", SettingsRoute.APPEARANCE, Icons.Default.ViewCarousel, SettingsBadgeColors.Teal),
-    SettingsSearchEntry("إدارة الوسوم والتصنيفات", "المظهر والتنظيم", "إضافة وتعديل وحذف وسوم جهات الاتصال", "وسوم تصنيفات مجموعات tags labels", SettingsRoute.CONTACTS_SETTINGS, Icons.AutoMirrored.Filled.Label, SettingsBadgeColors.Orange),
+    SettingsSearchEntry("إدارة الوسوم والتصنيفات", "جهات الاتصال", "إضافة وتعديل وحذف وسوم جهات الاتصال", "وسوم تصنيفات مجموعات tags labels", SettingsRoute.CONTACTS_SETTINGS, Icons.AutoMirrored.Filled.Label, SettingsBadgeColors.Orange),
 
     // Blocking & Other Apps
     SettingsSearchEntry("حظر المكالمات", "الحماية", "قائمة الحظر، المخفية، غير المسجلة، الدولية والمتصل المتكرر", "حظر إزعاج مخفي دولي غير مسجل متكرر قائمة spam block", SettingsRoute.CALL_BLOCKING, Icons.Default.Block, SettingsBadgeColors.Red),
@@ -120,6 +123,7 @@ internal fun buildSettingsSearchIndex(): List<SettingsSearchEntry> = listOf(
     SettingsSearchEntry("مكان حفظ النسخ الاحتياطية والنسخ التلقائي", "النظام", "تحديد مجلد النسخ وجدولة نسخ يومي أو أسبوعي أو شهري", "مجلد نسخ تلقائي يومي أسبوعي شهري backup folder auto schedule", SettingsRoute.SYSTEM, Icons.Default.Restore, SettingsBadgeColors.Emerald),
     SettingsSearchEntry("اكتشاف الأرقام في الحافظة تلقائياً", "النظام", "فحص الحافظة لإظهار الأرقام المنسوخة بسرعة", "حافظة اكتشاف تلقائي clipboard", SettingsRoute.SYSTEM, Icons.Default.ContentPaste, SettingsBadgeColors.Indigo),
     SettingsSearchEntry("إعادة ضبط الإعدادات", "النظام", "إرجاع جميع الإعدادات إلى الوضع الافتراضي دون حذف الأسماء", "إعادة ضبط افتراضي reset", SettingsRoute.SYSTEM, Icons.Default.Restore, SettingsBadgeColors.Red),
+    SettingsSearchEntry("حول الهاتف", "النظام", "معلومات الإصدار وحالة التطبيق وتشخيص الصلاحيات", "حول تطبيق اصدار معلومات تشخيص about version", SettingsRoute.SYSTEM, Icons.Default.Settings, SettingsBadgeColors.Slate),
 )
 
 private val SETTINGS_SEARCH_WS_REGEX = Regex("\\s+")

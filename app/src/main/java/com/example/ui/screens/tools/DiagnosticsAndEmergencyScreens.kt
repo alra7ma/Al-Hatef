@@ -54,63 +54,22 @@ import com.example.util.ArabicPhoneUtils
 
 @Composable
 fun DiagnosticsAndBackupScreen(
-    settings: AppSettings,
     hasContactsPerm: Boolean,
     hasCallLogPerm: Boolean,
     hasCallPhonePerm: Boolean,
     isDefaultDialer: Boolean,
     isScreeningHolder: Boolean,
     isIgnoringBattery: Boolean,
-    onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
-    onRequestDialerRole: () -> Unit,
-    onRequestScreeningRole: () -> Unit,
-    onRequestPerms: () -> Unit,
-    onTestFlash: () -> Unit,
     onExportJsonBackup: (String) -> Unit,
     onImportJsonBackup: (String) -> Unit,
-    onExportVcf: () -> Unit,
     onImportVcf: () -> Unit,
-    onResetSettings: () -> Unit,
     onClearLocalData: () -> Unit,
     onBack: () -> Unit,
 ) {
-    var sim1Name by remember(settings.sim1Label) { mutableStateOf(settings.sim1Label) }
-    var sim2Name by remember(settings.sim2Label) { mutableStateOf(settings.sim2Label) }
     var backupPass by remember { mutableStateOf("") }
 
-    ToolsSubScreenScaffold(title = "الصوت والتشخيص والنسخ الاحتياطي", onBack = onBack) {
+    ToolsSubScreenScaffold(title = "التشخيص والنسخ المشفّر", onBack = onBack) {
         LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 20.dp)) {
-            item {
-                Card(shape = AppCardShape, border = appCardBorder(alpha = 0.45f), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
-                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("الصوت والحساسات والتنبيهات", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                        SettingSwitchRow("صوت نقرات لوحة الأرقام", settings.keypadSound) { v -> onUpdateSettings { it.copy(keypadSound = v) } }
-                        SettingSwitchRow("اهتزاز لوحة الأرقام", settings.keypadVibrate) { v -> onUpdateSettings { it.copy(keypadVibrate = v) } }
-                        SettingSwitchRow("اهتزاز عند بدء المكالمة", settings.connectVibrate) { v -> onUpdateSettings { it.copy(connectVibrate = v) } }
-                        SettingSwitchRow("فلاش الكاميرا عند ورود مكالمة", settings.flashAlertEnabled) { v -> onUpdateSettings { it.copy(flashAlertEnabled = v) } }
-                        SettingSwitchRow("قلب الهاتف لكتم الرنين", settings.flipToSilence) { v -> onUpdateSettings { it.copy(flipToSilence = v) } }
-                        OutlinedButton(onClick = onTestFlash, modifier = Modifier.fillMaxWidth()) {
-                            Icon(Icons.Default.FlashlightOn, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("تجربة الفلاش")
-                        }
-                    }
-                }
-            }
-
-            item {
-                Card(shape = AppCardShape, border = appCardBorder(alpha = 0.45f), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
-                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("تسمية شريحتي الاتصال", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                        OutlinedTextField(value = sim1Name, onValueChange = { sim1Name = it }, label = { Text("اسم SIM 1") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = sim2Name, onValueChange = { sim2Name = it }, label = { Text("اسم SIM 2") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                        Button(onClick = { onUpdateSettings { it.copy(sim1Label = sim1Name.ifBlank { "الشريحة 1" }, sim2Label = sim2Name.ifBlank { "الشريحة 2" }) } }, modifier = Modifier.fillMaxWidth()) {
-                            Text("حفظ أسماء الشرائح")
-                        }
-                    }
-                }
-            }
-
             item {
                 Card(shape = AppCardShape, border = appCardBorder(alpha = 0.45f), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -121,12 +80,12 @@ fun DiagnosticsAndBackupScreen(
                         DiagRow("التطبيق الافتراضي للهاتف", isDefaultDialer)
                         DiagRow("خدمة حظر وفحص المكالمات", isScreeningHolder)
                         DiagRow("مستثنى من قيود البطارية", isIgnoringBattery)
-                        Spacer(Modifier.height(6.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(onClick = onRequestPerms, modifier = Modifier.weight(1f)) { Text("الصلاحيات") }
-                            OutlinedButton(onClick = onRequestDialerRole, modifier = Modifier.weight(1f)) { Text("افتراضي") }
-                            OutlinedButton(onClick = onRequestScreeningRole, modifier = Modifier.weight(1f)) { Text("الحماية") }
-                        }
+                        Text(
+                            "لتعديل الصلاحيات والأدوار الافتراضية، استخدم الإعدادات ← النظام.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 4.dp),
+                        )
                     }
                 }
             }
@@ -143,15 +102,11 @@ fun DiagnosticsAndBackupScreen(
                             modifier = Modifier.fillMaxWidth(),
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(onClick = { onExportJsonBackup(backupPass) }, modifier = Modifier.weight(1f)) { Text("تصدير JSON") }
-                            OutlinedButton(onClick = { onImportJsonBackup(backupPass) }, modifier = Modifier.weight(1f)) { Text("استعادة JSON") }
+                            Button(onClick = { onExportJsonBackup(backupPass) }, modifier = Modifier.weight(1f)) { Text("تصدير مشفّر") }
+                            OutlinedButton(onClick = { onImportJsonBackup(backupPass) }, modifier = Modifier.weight(1f)) { Text("استعادة مشفّرة") }
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(onClick = onExportVcf, modifier = Modifier.weight(1f)) { Text("تصدير VCF") }
                             OutlinedButton(onClick = onImportVcf, modifier = Modifier.weight(1f)) { Text("استيراد VCF") }
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(onClick = onResetSettings, modifier = Modifier.weight(1f)) { Text("إعادة الإعدادات") }
                             OutlinedButton(
                                 onClick = onClearLocalData,
                                 colors = ButtonDefaults.outlinedButtonColors(contentColor = CallMissedRed),

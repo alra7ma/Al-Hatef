@@ -2,9 +2,12 @@ package com.example.ui.screens.settings
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
@@ -88,12 +91,18 @@ fun SettingsTabScreen(
     val isFloatingShowing by FloatingPreviewOverlay.isShowing.collectAsStateWithLifecycle()
     val cardCorner = settings.cardCornerRadiusDp.coerceIn(12, 28).dp
 
+    var isNavigatingForward by remember { mutableStateOf(true) }
+
     fun navigate(route: SettingsRoute) {
-        if (backStack.lastOrNull() != route) backStack.add(route)
+        if (backStack.lastOrNull() != route) {
+            isNavigatingForward = true
+            backStack.add(route)
+        }
     }
 
     fun goBack() {
         if (backStack.size > 1) {
+            isNavigatingForward = false
             val popped = backStack.removeAt(backStack.lastIndex)
             routeStateHolder.removeState(popped.name)
         }
@@ -153,7 +162,11 @@ fun SettingsTabScreen(
     Surface(modifier = Modifier.fillMaxSize(), color = settingsScreenBg()) {
         AnimatedContent(
             targetState = currentRoute,
-            transitionSpec = { fadeIn(tween(120)) togetherWith fadeOut(tween(90)) },
+            transitionSpec = {
+                val dir = if (isNavigatingForward) -1 else 1
+                (slideInHorizontally(tween(220, easing = FastOutSlowInEasing)) { w -> dir * (w / 5) } + fadeIn(tween(180))) togetherWith
+                    (slideOutHorizontally(tween(180, easing = FastOutSlowInEasing)) { w -> -dir * (w / 8) } + fadeOut(tween(120)))
+            },
             label = "settings_nav",
         ) { route ->
             routeStateHolder.SaveableStateProvider(key = route.name) {
@@ -174,6 +187,7 @@ fun SettingsTabScreen(
                     settings = settings,
                     onBack = ::goBack,
                     onOpenAnswerStyle = { navigate(SettingsRoute.ANSWER_STYLE) },
+                    onOpenQuickReject = { navigate(SettingsRoute.QUICK_REJECT_REPLIES) },
                     onUpdateSettings = onUpdateSettings,
                 )
                 SettingsRoute.ANSWER_STYLE -> AnswerStylePickerPage(
@@ -195,17 +209,12 @@ fun SettingsTabScreen(
                     onOpenActive = { navigate(SettingsRoute.CALL_SCREEN_ACTIVE) },
                     onOpenOutgoing = { navigate(SettingsRoute.CALL_SCREEN_OUTGOING) },
                     onOpenCallPreview = onOpenCallPreview,
-                    onOpenButtonOrder = { navigate(SettingsRoute.CALL_BUTTON_ORDER) },
-                    onOpenAnswerStyle = { navigate(SettingsRoute.ANSWER_STYLE) },
-                    onOpenQuickReject = { navigate(SettingsRoute.QUICK_REJECT_REPLIES) },
                     onBack = ::goBack,
                     onUpdateSettings = onUpdateSettings,
                 )
                 SettingsRoute.CALL_SCREEN_INCOMING -> IncomingCallAppearancePage(
                     settings = settings,
                     onBack = ::goBack,
-                    onOpenAnswerStyle = { navigate(SettingsRoute.ANSWER_STYLE) },
-                    onOpenQuickReject = { navigate(SettingsRoute.QUICK_REJECT_REPLIES) },
                     onShowMessage = onShowMessage,
                     onUpdateSettings = onUpdateSettings,
                 )
@@ -258,11 +267,6 @@ fun SettingsTabScreen(
                 SettingsRoute.TOOLS_SIMS -> ToolsAndSimsPage(
                     settings = settings,
                     cornerDp = cardCorner,
-                    isDefaultDialer = isDefaultDialer,
-                    isDefaultSms = isDefaultSms,
-                    onRequestDialerRole = onRequestDialerRole,
-                    onRequestSmsRole = onRequestSmsRole,
-                    onOpenQuickReject = { navigate(SettingsRoute.QUICK_REJECT_REPLIES) },
                     onOpenFakeCall = { navigate(SettingsRoute.FAKE_CALL) },
                     onOpenSpeedDial = onOpenSpeedDial,
                     onOpenCallRecordings = { onOpenToolsDestination(ToolsDestination.CALL_RECORDINGS) },
@@ -303,17 +307,12 @@ fun SettingsTabScreen(
                     onHideFloating = { openPreviewSection = null; FloatingPreviewOverlay.hide() },
                     onRequestOverlayPerm = onRequestOverlayPerm,
                     onPinTab = onPinTab,
-                    onAddTag = onAddTag,
-                    onRenameTag = onRenameTag,
-                    onDeleteTag = onDeleteTag,
                     onBack = ::goBack,
                     onUpdateSettings = onUpdateSettings,
                 )
                 SettingsRoute.CALL_BLOCKING -> CallBlockingEntryPage(
                     settings = settings,
-                    isScreeningHolder = isScreeningHolder,
                     onBack = ::goBack,
-                    onRequestScreeningRole = onRequestScreeningRole,
                     onOpenBlocklist = onOpenBlocklist,
                     onUpdateSettings = onUpdateSettings,
                 )
@@ -341,7 +340,6 @@ fun SettingsTabScreen(
                     onRequestDialerRole = onRequestDialerRole,
                     onRequestSmsRole = onRequestSmsRole,
                     onRequestScreeningRole = onRequestScreeningRole,
-                    onTestFlash = onTestFlash,
                     onExportBackup = onExportBackup,
                     onImportBackup = onImportBackup,
                     onExportVcf = onExportVcf,

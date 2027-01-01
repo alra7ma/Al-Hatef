@@ -6,7 +6,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.RecordVoiceOver
 import androidx.compose.material.icons.filled.ScreenRotation
 import androidx.compose.material.icons.filled.Sensors
@@ -53,7 +52,7 @@ internal fun SettingsQuickTogglesCard(
             icon = Icons.Default.RecordVoiceOver,
             iconColor = SettingsBadgeColors.Emerald,
             checked = settings.announceCallerEnabled,
-            showDividerAfter = true,
+            showDividerAfter = settings.announceCallerEnabled,
         ) { v ->
             onUpdateSettings { it.copy(announceCallerEnabled = v) }
         }
@@ -74,19 +73,9 @@ internal fun SettingsQuickTogglesCard(
                 valueText = "الأدوات",
                 icon = Icons.Default.Tune,
                 iconColor = SettingsBadgeColors.Emerald,
-                showDividerAfter = true,
+                showDividerAfter = false,
                 onClick = onOpenCallerAnnouncement,
             )
-        }
-        SettingsToggleItem(
-            title = "إظهار بطاقتي أعلى جهات الاتصال",
-            subtitle = "عرض بطاقة معلوماتك الشخصية أعلى تبويب الأسماء",
-            icon = Icons.Default.Badge,
-            iconColor = SettingsBadgeColors.Blue,
-            checked = settings.showMyCardInContacts,
-            showDividerAfter = false,
-        ) { v ->
-            onUpdateSettings { it.copy(showMyCardInContacts = v) }
         }
     }
 }

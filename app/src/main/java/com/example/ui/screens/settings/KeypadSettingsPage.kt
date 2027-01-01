@@ -301,24 +301,6 @@ internal fun KeypadSettingsPage(
                             )
                         }
                     }
-                    KeypadSimMiniPicker(
-                        title = "لون وأيقونة الشريحة 1 (${settings.sim1Label.ifBlank { "الشريحة 1" }})",
-                        selectedColorHex = settings.sim1ColorHex,
-                        selectedIconName = settings.sim1IconName,
-                        fallbackSlot = 1,
-                        chipColors = chipColors,
-                        onColorPick = { hex -> onUpdateSettings { it.copy(sim1ColorHex = hex) } },
-                        onIconPick = { key -> onUpdateSettings { it.copy(sim1IconName = key) } },
-                    )
-                    KeypadSimMiniPicker(
-                        title = "لون وأيقونة الشريحة 2 (${settings.sim2Label.ifBlank { "الشريحة 2" }})",
-                        selectedColorHex = settings.sim2ColorHex,
-                        selectedIconName = settings.sim2IconName,
-                        fallbackSlot = 2,
-                        chipColors = chipColors,
-                        onColorPick = { hex -> onUpdateSettings { it.copy(sim2ColorHex = hex) } },
-                        onIconPick = { key -> onUpdateSettings { it.copy(sim2IconName = key) } },
-                    )
                 }
             }
 

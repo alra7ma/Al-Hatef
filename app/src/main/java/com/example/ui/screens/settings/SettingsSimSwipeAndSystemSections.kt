@@ -17,22 +17,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Dialpad
 import androidx.compose.material.icons.filled.Palette
-import androidx.compose.material.icons.filled.RadioButtonUnchecked
-import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.SimCard
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -61,40 +53,21 @@ import kotlin.math.roundToInt
 internal fun SettingsSimAndCallsCard(
     settings: AppSettings,
     cornerDp: Dp,
-    isDefaultDialer: Boolean = false,
-    isDefaultSms: Boolean = false,
     expanded: Boolean? = null,
     onExpandedChange: ((Boolean) -> Unit)? = null,
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
-    onRequestDialerRole: () -> Unit = {},
-    onRequestSmsRole: () -> Unit = {},
     showHeader: Boolean = true,
 ) {
     SettingsSectionCard(
-        title = "الشرائح والاتصال والرسائل",
-        subtitle = "تعيين التطبيق الافتراضي، الشريحة المفضلة، ومكان ولون وأيقونة كل شريحة.",
+        title = "الشرائح والاتصال",
+        subtitle = "الشريحة المفضلة، تسميات وألوان وأيقونات الشرائح ومؤقتات الاتصال.",
         cornerDp = cornerDp,
         icon = Icons.Default.SimCard,
         expanded = expanded,
         onExpandedChange = onExpandedChange,
         showHeader = showHeader,
     ) {
-        if (!isDefaultDialer || !isDefaultSms) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (!isDefaultDialer) {
-                    OutlinedButton(onClick = onRequestDialerRole, modifier = Modifier.weight(1f)) {
-                        Text("تفعيل الهاتف الافتراضي", maxLines = 1)
-                    }
-                }
-                if (!isDefaultSms) {
-                    OutlinedButton(onClick = onRequestSmsRole, modifier = Modifier.weight(1f)) {
-                        Text("تفعيل الرسائل الافتراضي", maxLines = 1)
-                    }
-                }
-            }
-        }
-
-        Text("الأدوار والشريحة الافتراضية", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = settingsAccent())
+        Text("الشريحة الافتراضية", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = settingsAccent())
         val simOptions = listOf(0 to "تلقائي / سؤال", 1 to settings.sim1Label.ifBlank { "الشريحة 1" }, 2 to settings.sim2Label.ifBlank { "الشريحة 2" })
 
         Text("الشريحة المفضلة للاتصال:", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
@@ -133,28 +106,6 @@ internal fun SettingsSimAndCallsCard(
                     ),
                 )
             }
-        }
-
-        Text("مكان أزرار الشرائح في لوحة الأرقام:", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("RIGHT" to "يمين", "CENTER" to "وسط", "LEFT" to "يسار").forEach { (key, label) ->
-                val sel = settings.simButtonsAlign == key
-                FilterChip(
-                    selected = sel,
-                    onClick = { onUpdateSettings { it.copy(simButtonsAlign = key) } },
-                    label = { Text(label, fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium) },
-                    shape = RoundedCornerShape(50),
-                    border = null,
-                    colors = FilterChipDefaults.filterChipColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        selectedContainerColor = settingsAccent(),
-                        selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-                    ),
-                )
-            }
-        }
-        SettingsSwitchRow("تبديل ترتيب الشريحة 1 والشريحة 2", settings.simButtonsSwapped) { v ->
-            onUpdateSettings { it.copy(simButtonsSwapped = v) }
         }
 
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
@@ -196,7 +147,15 @@ internal fun SettingsSimAndCallsCard(
         OutlinedTextField(
             value = settings.voicemailSim1,
             onValueChange = { v -> onUpdateSettings { it.copy(voicemailSim1 = v) } },
-            label = { Text("رقم البريد الصوتي (ضغطة مطولة على 1)") },
+            label = { Text("رقم البريد الصوتي للشريحة 1 (ضغطة مطولة على 1)") },
+            singleLine = true,
+            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        OutlinedTextField(
+            value = settings.voicemailSim2,
+            onValueChange = { v -> onUpdateSettings { it.copy(voicemailSim2 = v) } },
+            label = { Text("رقم البريد الصوتي للشريحة 2") },
             singleLine = true,
             shape = RoundedCornerShape(16.dp),
             modifier = Modifier.fillMaxWidth(),
@@ -205,14 +164,14 @@ internal fun SettingsSimAndCallsCard(
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
         Text("التأكيد ومؤقتات الاتصال", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = settingsAccent())
 
-        SettingsSwitchRow("تأكيد قبل إجراء أي مكالمة", settings.confirmBeforeCall) { v ->
-            onUpdateSettings { it.copy(confirmBeforeCall = v) }
-        }
         SettingsSwitchRow("تأكيد قبل المكالمات الدولية", settings.confirmInternational) { v ->
             onUpdateSettings { it.copy(confirmInternational = v) }
         }
         SettingsIntSliderRow("تنبيه اهتزاز أثناء المكالمة كل (دقيقة)", settings.callTimerAlertMin, 0..30, "د") { v ->
             onUpdateSettings { it.copy(callTimerAlertMin = v) }
+        }
+        SettingsIntSliderRow("عدد محاولات إعادة الاتصال التلقائي", settings.autoRedialAttempts, 0..10, "") { v ->
+            onUpdateSettings { it.copy(autoRedialAttempts = v) }
         }
         SettingsIntSliderRow("مهلة إعادة الاتصال التلقائي", settings.autoRedialIntervalSec, 5..60, "ث") { v ->
             onUpdateSettings { it.copy(autoRedialIntervalSec = v) }
@@ -308,36 +267,6 @@ internal fun SettingsAppearanceCard(
         if (!isFloatingShowing) {
             LiveContactsPreview(settings)
         }
-        Text("المعاينة وطريقة العرض", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = settingsAccent())
-        Text("العرض في تبويب الأسماء:", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(
-                selected = !settings.contactsShowNumber,
-                onClick = { onUpdateSettings { it.copy(contactsShowNumber = false) } },
-                label = { Text("الاسم فقط", fontWeight = if (!settings.contactsShowNumber) FontWeight.Bold else FontWeight.Medium) },
-                shape = RoundedCornerShape(50),
-                border = null,
-                colors = FilterChipDefaults.filterChipColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    selectedContainerColor = settingsAccent(),
-                    selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-                ),
-            )
-            FilterChip(
-                selected = settings.contactsShowNumber,
-                onClick = { onUpdateSettings { it.copy(contactsShowNumber = true) } },
-                label = { Text("الاسم والرقم معاً", fontWeight = if (settings.contactsShowNumber) FontWeight.Bold else FontWeight.Medium) },
-                shape = RoundedCornerShape(50),
-                border = null,
-                colors = FilterChipDefaults.filterChipColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    selectedContainerColor = settingsAccent(),
-                    selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-                ),
-            )
-        }
-
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
         Text("السمة اللونية والأحجام", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = settingsAccent())
         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             items(AppThemeMode.entries, key = { it.name }) { mode ->
@@ -381,9 +310,6 @@ internal fun SettingsAppearanceCard(
         Text("أوضاع القراءة والراحة", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = settingsAccent())
         SettingsSwitchRow("إظهار الصور الرمزية", settings.showAvatars) { v ->
             onUpdateSettings { it.copy(showAvatars = v) }
-        }
-        SettingsSwitchRow("إظهار الأرقام تحت الأسماء في السجل", settings.showNumbersInList) { v ->
-            onUpdateSettings { it.copy(showNumbersInList = v) }
         }
         SettingsSwitchRow("كثافة مضغوطة (مساحات أقل)", settings.compactDensity) { v ->
             onUpdateSettings { it.copy(compactDensity = v) }

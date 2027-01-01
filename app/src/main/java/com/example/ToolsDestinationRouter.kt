@@ -99,10 +99,6 @@ internal fun ToolsDestinationRouter(
             events = blockedEvents,
             settings = settings,
             isScreeningRoleHeld = isScreeningHeld,
-            onRequestScreeningRole = {
-                viewModel.telecom.createRequestCallScreeningIntent()?.let(onLaunchRole)
-                    ?: viewModel.showMessage("هذا الجهاز لا يدعم دور فحص المكالمات")
-            },
             onUpdateSettings = { viewModel.updateSettings(it) },
             onAddRule = { pat, type, cat, wl -> viewModel.blockNumber(pat, cat, "", type, wl) },
             onToggleRule = { viewModel.toggleBlockRule(it) },
@@ -188,7 +184,6 @@ internal fun ToolsDestinationRouter(
             onBack = { viewModel.goBackFromTools() },
         )
         ToolsDestination.SMART_MODES -> SmartModesScreen(
-            settings = settings,
             currentRingerMode = currentRingerMode,
             onSetRingerMode = { mode ->
                 if (viewModel.telecom.setRingerMode(mode)) {
@@ -196,7 +191,6 @@ internal fun ToolsDestinationRouter(
                     viewModel.showMessage("تم تغيير وضع الرنين")
                 }
             },
-            onUpdateSettings = { viewModel.updateSettings(it) },
             onOpenCallPreview = { viewModel.openTools(ToolsDestination.CALL_PREVIEW) },
             onBack = { viewModel.goBackFromTools() },
         )
@@ -233,8 +227,6 @@ internal fun ToolsDestinationRouter(
             onBack = { viewModel.goBackFromTools() },
         )
         ToolsDestination.APPEARANCE -> AppearanceScreen(
-            settings = settings,
-            onUpdateSettings = { viewModel.updateSettings(it) },
             onBack = { viewModel.goBackFromTools() },
         )
         ToolsDestination.DIAGNOSTICS_BACKUP -> {
@@ -243,24 +235,12 @@ internal fun ToolsDestinationRouter(
             val isScreeningHolder = remember(resumeTick, hasContactsPerm, hasCallLogPerm) { viewModel.telecom.isCallScreeningHolder() }
             val isIgnoringBattery = remember(resumeTick) { viewModel.telecom.isIgnoringBatteryOptimizations() }
             DiagnosticsAndBackupScreen(
-            settings = settings,
             hasContactsPerm = hasContactsPerm,
             hasCallLogPerm = hasCallLogPerm,
             hasCallPhonePerm = hasCallPhonePerm,
             isDefaultDialer = isDefaultDialer,
             isScreeningHolder = isScreeningHolder,
             isIgnoringBattery = isIgnoringBattery,
-            onUpdateSettings = { viewModel.updateSettings(it) },
-            onRequestDialerRole = {
-                viewModel.telecom.createRequestDefaultDialerIntent()?.let(onLaunchRole)
-                    ?: viewModel.showMessage("تعذر فتح طلب التطبيق الافتراضي")
-            },
-            onRequestScreeningRole = {
-                viewModel.telecom.createRequestCallScreeningIntent()?.let(onLaunchRole)
-                    ?: viewModel.showMessage("تعذر فتح طلب خدمة الحظر")
-            },
-            onRequestPerms = onLaunchPermissions,
-            onTestFlash = { scope.launch(Dispatchers.IO) { viewModel.telecom.blinkFlash(3) } },
             onExportJsonBackup = { pass ->
                 scope.launch {
                     val out = viewModel.buildJsonBackup(pass)
@@ -270,16 +250,9 @@ internal fun ToolsDestinationRouter(
             onImportJsonBackup = { pass ->
                 onImportDocument("json", pass, arrayOf("application/json", "*/*"))
             },
-            onExportVcf = {
-                scope.launch {
-                    val vcf = withContext(Dispatchers.IO) { viewModel.buildVcfExport() }
-                    onExportDocument(vcf, "alhatef_contacts.vcf")
-                }
-            },
             onImportVcf = {
                 onImportDocument("vcf", "", arrayOf("text/x-vcard", "text/vcard", "*/*"))
             },
-            onResetSettings = { viewModel.resetSettingsOnly() },
             onClearLocalData = { viewModel.clearLocalExtras() },
             onBack = { viewModel.goBackFromTools() },
         )

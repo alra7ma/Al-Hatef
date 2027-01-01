@@ -8,13 +8,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.AddToHomeScreen
-import androidx.compose.material.icons.automirrored.filled.Message
 import androidx.compose.material.icons.automirrored.filled.PhoneCallback
 import androidx.compose.material.icons.automirrored.filled.PhoneForwarded
 import androidx.compose.material.icons.automirrored.filled.PhoneMissed
 import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.Block
-import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.ChatBubble
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.FiberManualRecord
@@ -23,16 +21,12 @@ import androidx.compose.material.icons.filled.Forum
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.Palette
-import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.SettingsApplications
 import androidx.compose.material.icons.filled.SimCard
-import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -44,7 +38,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.layout.Column
 import com.example.data.model.AppSettings
 import com.example.data.model.AppTab
 import com.example.system.SmsDeliverReceiver
@@ -55,11 +48,6 @@ import com.example.util.SystemSettingsHelper
 internal fun ToolsAndSimsPage(
     settings: AppSettings,
     cornerDp: Dp,
-    isDefaultDialer: Boolean,
-    isDefaultSms: Boolean,
-    onRequestDialerRole: () -> Unit,
-    onRequestSmsRole: () -> Unit,
-    onOpenQuickReject: () -> Unit,
     onOpenFakeCall: () -> Unit,
     onOpenSpeedDial: () -> Unit,
     onOpenCallRecordings: () -> Unit,
@@ -69,31 +57,7 @@ internal fun ToolsAndSimsPage(
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
 ) {
     val context = LocalContext.current
-    var showSimDialog by remember { mutableStateOf(false) }
     var showClearDialog by remember { mutableStateOf(false) }
-    var showSimAdvanced by remember { mutableStateOf(false) }
-
-    if (showSimDialog) {
-        var s1 by remember { mutableStateOf(settings.sim1Label) }
-        var s2 by remember { mutableStateOf(settings.sim2Label) }
-        AlertDialog(
-            onDismissRequest = { showSimDialog = false },
-            title = { Text("تسميات شرائح SIM") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedTextField(value = s1, onValueChange = { s1 = it }, label = { Text("اسم الشريحة 1") }, singleLine = true, shape = RoundedCornerShape(16.dp))
-                    OutlinedTextField(value = s2, onValueChange = { s2 = it }, label = { Text("اسم الشريحة 2") }, singleLine = true, shape = RoundedCornerShape(16.dp))
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    onUpdateSettings { it.copy(sim1Label = s1.trim().ifBlank { "الشريحة 1" }, sim2Label = s2.trim().ifBlank { "الشريحة 2" }) }
-                    showSimDialog = false
-                }) { Text("حفظ") }
-            },
-            dismissButton = { TextButton(onClick = { showSimDialog = false }) { Text("إلغاء") } },
-        )
-    }
 
     if (showClearDialog) {
         AlertDialog(
@@ -110,20 +74,17 @@ internal fun ToolsAndSimsPage(
         )
     }
 
-    val simOptions = listOf(0 to "مثل الهاتف: يسأل في كل مرة", 1 to settings.sim1Label.ifBlank { "الشريحة 1" }, 2 to settings.sim2Label.ifBlank { "الشريحة 2" })
-
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
         contentPadding = PaddingValues(bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        item { SettingsPageHeader(title = "الأدوات وشرائح SIM", subtitle = "التسجيل والردود والرسائل وإدارة الشرائح", showBack = true, onBack = onBack) }
+        item { SettingsPageHeader(title = "الأدوات وشرائح SIM", subtitle = "التسجيل والرسائل وإدارة الشرائح والصيانة", showBack = true, onBack = onBack) }
         item {
             SettingsSectionHeader("أدوات المكالمات")
             SettingsGroupedCard {
                 SettingsNavRow("تسجيل المكالمات", subtitle = "في الأدوات • التسجيل التلقائي، مجلد الحفظ والتشغيل", valueText = "الأدوات", icon = Icons.Default.FiberManualRecord, iconColor = SettingsBadgeColors.Red, showDividerAfter = true, onClick = onOpenCallRecordings)
                 SettingsNavRow("الاتصال السريع", subtitle = "ربط الأرقام المختصرة بجهات الاتصال", icon = Icons.Default.FlashOn, iconColor = SettingsBadgeColors.Amber, showDividerAfter = true, onClick = onOpenSpeedDial)
-                SettingsNavRow("ردود الرفض السريعة", subtitle = "تخصيص الرسائل الجاهزة عند رفض المكالمة", icon = Icons.AutoMirrored.Filled.Message, iconColor = SettingsBadgeColors.Green, showDividerAfter = true, onClick = onOpenQuickReject)
                 SettingsNavRow("مكالمة وهمية", subtitle = "جدولة مكالمة واردة وهمية في الوقت المناسب", icon = Icons.Default.AccessTime, iconColor = SettingsBadgeColors.Purple, showDividerAfter = false, onClick = onOpenFakeCall)
             }
         }
@@ -139,7 +100,6 @@ internal fun ToolsAndSimsPage(
                 SettingsToggleItem("إشعارات الرسائل بنمط الدردشة", icon = Icons.Default.ChatBubble, iconColor = SettingsBadgeColors.Green, checked = settings.smsChatBubbleNotifs, showDividerAfter = true) { v ->
                     onUpdateSettings { it.copy(smsChatBubbleNotifs = v) }
                 }
-                SettingsNavRow("تطبيق الرسائل الافتراضي", subtitle = "استقبال وإرسال الرسائل عبر تطبيق الهاتف", valueText = if (isDefaultSms) "مفعّل" else "غير مفعّل", icon = Icons.Default.Forum, iconColor = SettingsBadgeColors.Indigo, showDividerAfter = true, onClick = onRequestSmsRole)
                 SettingsNavRow("إضافة الرسائل إلى الشاشة الرئيسية", subtitle = "وضع اختصار مباشر للرسائل", icon = Icons.AutoMirrored.Filled.AddToHomeScreen, iconColor = SettingsBadgeColors.Blue, showDividerAfter = false) {
                     val ok = TabShortcutHelper.pinTabShortcut(context, AppTab.MESSAGES)
                     onShowMessage(if (ok) "تم إرسال طلب إضافة الاختصار" else "تعذر إضافة الاختصار على هذا المشغل")
@@ -147,46 +107,22 @@ internal fun ToolsAndSimsPage(
             }
         }
         item {
-            SettingsSectionHeader("شرائح SIM والصيانة")
+            SettingsSectionHeader("إعدادات الشرائح والألوان والمؤقتات")
+            SettingsSimAndCallsCard(
+                settings = settings,
+                cornerDp = cornerDp,
+                expanded = true,
+                onExpandedChange = {},
+                onUpdateSettings = onUpdateSettings,
+                showHeader = false,
+            )
+        }
+        item {
+            SettingsSectionHeader("الصيانة")
             SettingsGroupedCard {
-                SettingsNavRow("تسميات SIM", valueText = "${settings.sim1Label} • ${settings.sim2Label}", icon = Icons.Default.Palette, iconColor = SettingsBadgeColors.Amber, showDividerAfter = true) {
-                    showSimDialog = true
-                }
-                SettingsDropdownItem(
-                    title = "شريحة SIM الرئيسية",
-                    icon = Icons.Default.SimCard,
-                    iconColor = SettingsBadgeColors.Slate,
-                    selectedValue = settings.defaultSim,
-                    options = simOptions,
-                    showDividerAfter = true,
-                    onSelect = { v -> onUpdateSettings { it.copy(defaultSim = v) } },
-                )
                 SettingsNavRow("مسح سجل المكالمات", subtitle = "حذف جميع سجلات المكالمات من الجهاز", icon = Icons.Default.DeleteSweep, iconColor = SettingsBadgeColors.Red, showDividerAfter = false) {
                     showClearDialog = true
                 }
-            }
-        }
-        item {
-            SettingsExpandableSectionCard(
-                title = "إعدادات الشرائح والألوان المتقدمة",
-                subtitle = "الأدوار الافتراضية وألوان وأيقونات الشريحتين",
-                icon = Icons.Default.Tune,
-                iconColor = SettingsBadgeColors.Slate,
-                expanded = showSimAdvanced,
-                onToggle = { showSimAdvanced = !showSimAdvanced },
-            ) {
-                SettingsSimAndCallsCard(
-                    settings = settings,
-                    cornerDp = cornerDp,
-                    isDefaultDialer = isDefaultDialer,
-                    isDefaultSms = isDefaultSms,
-                    expanded = true,
-                    onExpandedChange = {},
-                    onUpdateSettings = onUpdateSettings,
-                    onRequestDialerRole = onRequestDialerRole,
-                    onRequestSmsRole = onRequestSmsRole,
-                    showHeader = false,
-                )
             }
         }
     }
@@ -229,9 +165,7 @@ internal fun OtherAppsCallsPage(
 @Composable
 internal fun CallBlockingEntryPage(
     settings: AppSettings,
-    isScreeningHolder: Boolean,
     onBack: () -> Unit,
-    onRequestScreeningRole: () -> Unit,
     onOpenBlocklist: () -> Unit,
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
 ) {
@@ -242,10 +176,9 @@ internal fun CallBlockingEntryPage(
     ) {
         item { SettingsPageHeader(title = "حظر المكالمات", subtitle = "حماية تلقائية من الأرقام المزعجة والمخفية", showBack = true, onBack = onBack) }
         item {
-            SettingsSectionHeader("الإدارة والفحص")
+            SettingsSectionHeader("الإدارة")
             SettingsGroupedCard {
-                SettingsNavRow("إدارة قائمة الحظر والسجل", subtitle = "إضافة أرقام، نطاقات وكلمات مفتاحية للحظر", icon = Icons.Default.Block, iconColor = SettingsBadgeColors.Red, showDividerAfter = true, onClick = onOpenBlocklist)
-                SettingsNavRow("خدمة فحص المكالمات", valueText = if (isScreeningHolder) "مفعّلة" else "اضغط للتفعيل", icon = Icons.Default.Security, iconColor = SettingsBadgeColors.Indigo, showDividerAfter = false, onClick = onRequestScreeningRole)
+                SettingsNavRow("إدارة قائمة الحظر والسجل", subtitle = "إضافة أرقام، نطاقات وكلمات مفتاحية للحظر", icon = Icons.Default.Block, iconColor = SettingsBadgeColors.Red, showDividerAfter = false, onClick = onOpenBlocklist)
             }
         }
         item {
@@ -278,9 +211,6 @@ internal fun AppearanceSettingsPage(
     onHideFloating: () -> Unit,
     onRequestOverlayPerm: () -> Unit,
     onPinTab: (AppTab) -> Unit,
-    onAddTag: (String) -> Unit,
-    onRenameTag: (String, String) -> Unit,
-    onDeleteTag: (String) -> Unit,
     onBack: () -> Unit,
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
 ) {
@@ -289,7 +219,7 @@ internal fun AppearanceSettingsPage(
         contentPadding = PaddingValues(bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        item { SettingsPageHeader(title = "المظهر", subtitle = "السمة، الألوان، الخطوط، التبويبات والوسوم", showBack = true, onBack = onBack) }
+        item { SettingsPageHeader(title = "المظهر", subtitle = "السمة، الألوان، الخطوط، الكثافة والتبويبات", showBack = true, onBack = onBack) }
         item {
             SettingsAppearanceCard(
                 settings = settings,
@@ -306,25 +236,7 @@ internal fun AppearanceSettingsPage(
             )
         }
         item {
-            SettingsSectionHeader("سلوك تبويب الأسماء")
-            SettingsGroupedCard {
-                SettingsDropdownItem(
-                    title = "عند الضغط على جهة اتصال في الأسماء",
-                    subtitle = "اختر بين فتح بطاقة جهة الاتصال أو الاتصال المباشر فوراً",
-                    icon = Icons.Default.People,
-                    iconColor = SettingsBadgeColors.Indigo,
-                    selectedValue = settings.contactsTapAction,
-                    options = listOf("DETAILS" to "عرض جهة الاتصال", "CALL" to "الاتصال المباشر"),
-                    showDividerAfter = false,
-                    onSelect = { v -> onUpdateSettings { it.copy(contactsTapAction = v) } },
-                )
-            }
-        }
-        item {
             SettingsTabsManagerCard(settings = settings, cornerDp = cornerDp, initiallyExpanded = false, onUpdateSettings = onUpdateSettings, onPinTab = onPinTab)
-        }
-        item {
-            SettingsTagsManagerCard(settings = settings, cornerDp = cornerDp, initiallyExpanded = false, onAddTag = onAddTag, onRenameTag = onRenameTag, onDeleteTag = onDeleteTag)
         }
     }
 }
@@ -349,7 +261,6 @@ internal fun SystemAndAboutPage(
     onRequestDialerRole: () -> Unit,
     onRequestSmsRole: () -> Unit,
     onRequestScreeningRole: () -> Unit,
-    onTestFlash: () -> Unit,
     onExportBackup: () -> Unit,
     onImportBackup: () -> Unit,
     onExportVcf: () -> Unit,
@@ -403,7 +314,6 @@ internal fun SystemAndAboutPage(
                 onRequestDialerRole = onRequestDialerRole,
                 onRequestSmsRole = onRequestSmsRole,
                 onRequestScreeningRole = onRequestScreeningRole,
-                onTestFlash = onTestFlash,
                 onExportBackup = onExportBackup,
                 onImportBackup = onImportBackup,
                 onExportVcf = onExportVcf,

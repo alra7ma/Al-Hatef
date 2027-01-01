@@ -23,7 +23,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Message
 import androidx.compose.material.icons.filled.AccessAlarm
-import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Dialpad
 import androidx.compose.material.icons.filled.FlashOn
@@ -32,17 +31,15 @@ import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.NotificationsOff
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Public
-import androidx.compose.material.icons.filled.RecordVoiceOver
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.SimCard
 import androidx.compose.material.icons.filled.Smartphone
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.Vibration
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -112,6 +109,7 @@ internal fun AnsweringPage(
     settings: AppSettings,
     onBack: () -> Unit,
     onOpenAnswerStyle: () -> Unit,
+    onOpenQuickReject: () -> Unit,
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
 ) {
     var previewVisible by remember { mutableStateOf(true) }
@@ -160,8 +158,16 @@ internal fun AnsweringPage(
                         valueText = settings.answerStyle.labelAr,
                         icon = Icons.Default.TouchApp,
                         iconColor = SettingsBadgeColors.Green,
-                        showDividerAfter = false,
+                        showDividerAfter = true,
                         onClick = onOpenAnswerStyle,
+                    )
+                    SettingsNavRow(
+                        title = "ردود الرفض السريعة الجاهزة",
+                        subtitle = "رسائل معدّة مسبقاً تُرسل عند رفض المكالمة",
+                        icon = Icons.AutoMirrored.Filled.Message,
+                        iconColor = SettingsBadgeColors.Blue,
+                        showDividerAfter = false,
+                        onClick = onOpenQuickReject,
                     )
                 }
             }
@@ -172,7 +178,7 @@ internal fun AnsweringPage(
                 )
             }
             item {
-                SettingsSectionHeader("أثناء الرنين والراحة")
+                SettingsSectionHeader("أزرار شاشة الرنين")
                 SettingsGroupedCard {
                     SettingsToggleItem("إظهار زر الرد برسالة", icon = Icons.AutoMirrored.Filled.Message, iconColor = SettingsBadgeColors.Slate, checked = !settings.answerHideMsgBtn, showDividerAfter = true) { v ->
                         onUpdateSettings { it.copy(answerHideMsgBtn = !v) }
@@ -180,11 +186,8 @@ internal fun AnsweringPage(
                     SettingsToggleItem("إظهار زر تذكير", icon = Icons.Default.AccessAlarm, iconColor = SettingsBadgeColors.Amber, checked = settings.answerShowRemindBtn, showDividerAfter = true) { v ->
                         onUpdateSettings { it.copy(answerShowRemindBtn = v) }
                     }
-                    SettingsToggleItem("إظهار زر إسكات", icon = Icons.Default.NotificationsOff, iconColor = SettingsBadgeColors.Indigo, checked = settings.answerShowSilenceBtn, showDividerAfter = true) { v ->
+                    SettingsToggleItem("إظهار زر إسكات", icon = Icons.Default.NotificationsOff, iconColor = SettingsBadgeColors.Indigo, checked = settings.answerShowSilenceBtn, showDividerAfter = false) { v ->
                         onUpdateSettings { it.copy(answerShowSilenceBtn = v) }
-                    }
-                    SettingsToggleItem("إظهار اسم الدولة والعلم", icon = Icons.Default.Public, iconColor = SettingsBadgeColors.Teal, checked = settings.inCallShowCountryBadge, showDividerAfter = false) { v ->
-                        onUpdateSettings { it.copy(inCallShowCountryBadge = v) }
                     }
                 }
             }
@@ -409,13 +412,10 @@ internal fun RingtoneVibrationPage(
             }
         }
         item {
-            SettingsSectionHeader("التنبيهات البصرية والصوتية")
+            SettingsSectionHeader("وميض الفلاش")
             SettingsGroupedCard {
-                SettingsToggleItem("وميض عند الرنين", icon = Icons.Default.FlashOn, iconColor = SettingsBadgeColors.Orange, checked = settings.flashAlertEnabled, showDividerAfter = true) { v ->
+                SettingsToggleItem("وميض عند الرنين", icon = Icons.Default.FlashOn, iconColor = SettingsBadgeColors.Orange, checked = settings.flashAlertEnabled, showDividerAfter = false) { v ->
                     onUpdateSettings { it.copy(flashAlertEnabled = v) }
-                }
-                SettingsToggleItem("حركة المكالمة الواردة", "يتوهج زر الرد ويلمع شريط السحب أثناء رنين المكالمة", icon = Icons.Default.AutoAwesome, iconColor = SettingsBadgeColors.Green, checked = settings.incomingCallAnimation, showDividerAfter = false) { v ->
-                    onUpdateSettings { it.copy(incomingCallAnimation = v) }
                 }
             }
         }
@@ -439,28 +439,26 @@ private fun SimRingtoneQuickActions(
     Row(
         modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        IconButton(onClick = onTogglePreview) {
+        TextButton(onClick = onTogglePreview) {
             Icon(
                 imageVector = if (isPlaying) Icons.Default.Stop else Icons.Default.PlayArrow,
                 contentDescription = if (isPlaying) "إيقاف المعاينة $previewKey" else "تشغيل المعاينة $previewKey",
                 tint = MaterialTheme.colorScheme.primary,
             )
-        }
-        TextButton(onClick = onTogglePreview) {
+            Spacer(Modifier.width(4.dp))
             Text(if (isPlaying) "إيقاف التجربة" else "تجربة النغمة")
         }
         if (hasCustom) {
-            IconButton(onClick = onReset) {
+            TextButton(onClick = onReset) {
                 Icon(
                     imageVector = Icons.Default.Refresh,
                     contentDescription = "إعادة النغمة للافتراضية $previewKey",
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-            }
-            TextButton(onClick = onReset) {
-                Text("إعادة للافتراضية")
+                Spacer(Modifier.width(4.dp))
+                Text("إعادة للافتراضية", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }

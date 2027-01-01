@@ -53,7 +53,6 @@ internal fun SettingsSoundSecurityBackupCard(
     onRequestDialerRole: () -> Unit,
     onRequestSmsRole: () -> Unit = {},
     onRequestScreeningRole: () -> Unit,
-    onTestFlash: () -> Unit,
     onExportBackup: () -> Unit,
     onImportBackup: () -> Unit,
     onExportVcf: () -> Unit,
@@ -63,7 +62,7 @@ internal fun SettingsSoundSecurityBackupCard(
     var showResetConfirm by remember { mutableStateOf(false) }
 
     SettingsSectionCard(
-        title = "الصوت والأمان والنسخ الاحتياطي الشامل",
+        title = "الحافظة والأمان والنسخ الاحتياطي الشامل",
         subtitle = "نسخة احتياطية واحدة تحفظ حرفياً كل شيء: الأسماء والسجل والإعدادات والملاحظات.",
         cornerDp = cornerDp,
         icon = Icons.Default.Security,
@@ -71,23 +70,10 @@ internal fun SettingsSoundSecurityBackupCard(
         onExpandedChange = onExpandedChange,
         showHeader = showHeader,
     ) {
-        Text("التنبيهات والحافظة", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = settingsAccent())
-        SettingsSwitchRow("نغمة ضغط الأزرار (DTMF)", settings.keypadSound) { v ->
-            onUpdateSettings { it.copy(keypadSound = v) }
-        }
-        SettingsSwitchRow("اهتزاز عند ضغط الأزرار", settings.keypadVibrate) { v ->
-            onUpdateSettings { it.copy(keypadVibrate = v) }
-        }
-        SettingsSwitchRow("اهتزاز عند بدء المكالمة", settings.connectVibrate) { v ->
-            onUpdateSettings { it.copy(connectVibrate = v) }
-        }
+        Text("الحافظة", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = settingsAccent())
         SettingsSwitchRow("اكتشاف الأرقام في الحافظة تلقائياً", settings.clipboardAutoDetect) { v ->
             onUpdateSettings { it.copy(clipboardAutoDetect = v) }
         }
-        SettingsSwitchRow("وميض الفلاش عند الرنين", settings.flashAlertEnabled) { v ->
-            onUpdateSettings { it.copy(flashAlertEnabled = v) }
-        }
-        OutlinedButton(onClick = onTestFlash, modifier = Modifier.fillMaxWidth()) { Text("تجربة الفلاش") }
 
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
         Text("حالة الصلاحيات والأدوار", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = settingsAccent())

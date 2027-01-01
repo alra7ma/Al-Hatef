@@ -116,9 +116,6 @@ internal fun SettingsHeroSummaryCard(
     isDefaultDialer: Boolean,
     isScreeningHolder: Boolean,
     themeLabel: String,
-    onOpenSystem: () -> Unit,
-    onOpenBlocking: () -> Unit,
-    onOpenAppearance: () -> Unit,
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
@@ -149,7 +146,7 @@ internal fun SettingsHeroSummaryCard(
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
-                        text = "حالة التشغيل والتخصيص السريع",
+                        text = "ملخص الحالة السريع",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -171,9 +168,6 @@ internal fun SettingsHeroSummaryCard(
                 isDefaultDialer = isDefaultDialer,
                 isScreeningHolder = isScreeningHolder,
                 themeLabel = themeLabel,
-                onOpenSystem = onOpenSystem,
-                onOpenBlocking = onOpenBlocking,
-                onOpenAppearance = onOpenAppearance,
             )
         }
     }
@@ -184,9 +178,6 @@ internal fun SettingsStatusSummaryCard(
     isDefaultDialer: Boolean,
     isScreeningHolder: Boolean,
     themeLabel: String,
-    onOpenSystem: () -> Unit,
-    onOpenBlocking: () -> Unit,
-    onOpenAppearance: () -> Unit,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -194,18 +185,16 @@ internal fun SettingsStatusSummaryCard(
     ) {
         StatusPillCard(
             label = "الهاتف",
-            status = if (isDefaultDialer) "افتراضي" else "تفعيل",
+            status = if (isDefaultDialer) "افتراضي" else "غير افتراضي",
             icon = if (isDefaultDialer) Icons.Default.CheckCircle else Icons.Default.PhoneAndroid,
             active = isDefaultDialer,
-            onClick = onOpenSystem,
             modifier = Modifier.weight(1f),
         )
         StatusPillCard(
             label = "الحماية",
-            status = if (isScreeningHolder) "نشطة" else "إعداد",
+            status = if (isScreeningHolder) "نشطة" else "متوقفة",
             icon = Icons.Default.Shield,
             active = isScreeningHolder,
-            onClick = onOpenBlocking,
             modifier = Modifier.weight(1f),
         )
         StatusPillCard(
@@ -213,7 +202,6 @@ internal fun SettingsStatusSummaryCard(
             status = themeLabel,
             icon = Icons.Default.Palette,
             active = true,
-            onClick = onOpenAppearance,
             modifier = Modifier.weight(1f),
         )
     }
@@ -225,16 +213,14 @@ private fun StatusPillCard(
     status: String,
     icon: ImageVector,
     active: Boolean,
-    onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val bg = if (active) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.7f)
     val tint = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
     Surface(
-        onClick = onClick,
         shape = RoundedCornerShape(16.dp),
         color = bg,
-        modifier = modifier.heightIn(min = 64.dp),
+        modifier = modifier.heightIn(min = 60.dp),
     ) {
         Column(
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),

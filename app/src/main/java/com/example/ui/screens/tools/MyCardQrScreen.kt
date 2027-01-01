@@ -254,32 +254,6 @@ fun MyCardQrScreen(
                             keyboardActions = KeyboardActions(onDone = { saveCard() }),
                             modifier = Modifier.fillMaxWidth().testTag("my_card_org_input"),
                         )
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            Icon(
-                                Icons.Outlined.Visibility,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(20.dp),
-                            )
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text("إظهار في أعلى جهات الاتصال", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                                Text(
-                                    "تظهر بطاقتك أول عنصر في تبويب الأسماء للوصول السريع",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            Switch(
-                                checked = settings.showMyCardInContacts,
-                                onCheckedChange = { checked -> onUpdateSettings { it.copy(showMyCardInContacts = checked) } },
-                                modifier = Modifier.testTag("my_card_visibility_switch"),
-                            )
-                        }
                     }
                 }
             }

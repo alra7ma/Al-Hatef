@@ -73,7 +73,6 @@ fun BlocklistScreen(
     events: List<BlockedEventEntity>,
     settings: AppSettings,
     isScreeningRoleHeld: Boolean,
-    onRequestScreeningRole: () -> Unit,
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
     onAddRule: (pattern: String, type: String, category: String, isWhitelist: Boolean) -> Unit,
     onToggleRule: (BlockedRuleEntity) -> Unit,
@@ -112,13 +111,12 @@ fun BlocklistScreen(
                         shape = RoundedCornerShape(20.dp),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)),
                     ) {
-                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Icon(Icons.Outlined.Shield, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                                Text("تفعيل خدمة فحص وحظر المكالمات", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                Text("خدمة فحص المكالمات غير مفعّلة", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                             }
-                            Text("لتنفيذ الحظر التلقائي فعلياً على المكالمات الواردة، فعّل دور حماية المكالمات لتطبيق الهاتف.", style = MaterialTheme.typography.bodySmall)
-                            Button(onClick = onRequestScreeningRole) { Text("تفعيل الحماية الآن") }
+                            Text("لتنفيذ الحظر التلقائي فعلياً على المكالمات الواردة، فعّل دور حماية المكالمات من الإعدادات ← النظام.", style = MaterialTheme.typography.bodySmall)
                         }
                     }
                 }
@@ -127,12 +125,13 @@ fun BlocklistScreen(
             item {
                 Card(shape = AppCardShape, border = appCardBorder(alpha = 0.45f), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("قواعد الحماية العامة", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                        SettingSwitchRow("حظر الأرقام المخفية / المجهولة", settings.blockHiddenNumbers) { v -> onUpdateSettings { it.copy(blockHiddenNumbers = v) } }
-                        SettingSwitchRow("حظر الأرقام غير المسجلة بالأسماء", settings.blockUnknownNumbers) { v -> onUpdateSettings { it.copy(blockUnknownNumbers = v) } }
-                        SettingSwitchRow("حظر الأرقام الدولية غير المسجلة", settings.blockInternational) { v -> onUpdateSettings { it.copy(blockInternational = v) } }
-                        SettingSwitchRow("السماح للمتصل المكرر (مرتين خلال 3 د)", settings.repeatCallerBypass) { v -> onUpdateSettings { it.copy(repeatCallerBypass = v) } }
+                        Text("سلوك الحظر", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                         SettingSwitchRow("رفض صامت دون إشعارات مزعجة", settings.silentBlockReject) { v -> onUpdateSettings { it.copy(silentBlockReject = v) } }
+                        Text(
+                            "قواعد حظر الأرقام المخفية وغير المسجلة والدولية موجودة في الإعدادات ← حظر المكالمات.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 }
             }

@@ -269,8 +269,6 @@ fun TemplatesAndUssdScreen(
     var ussdTitle by remember { mutableStateOf("") }
     var ussdCode by remember { mutableStateOf("") }
     var ussdCarrier by remember { mutableStateOf("") }
-    var vm1 by remember(settings.voicemailSim1) { mutableStateOf(settings.voicemailSim1) }
-    var vm2 by remember(settings.voicemailSim2) { mutableStateOf(settings.voicemailSim2) }
 
     val existingUssdSet = remember(ussdCodes) { ussdCodes.mapTo(hashSetOf()) { it.code.trim() } }
     val filteredReplies = remember(replies, search) {
@@ -361,18 +359,6 @@ fun TemplatesAndUssdScreen(
                 }
             } else {
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 20.dp)) {
-                    item {
-                        Card(shape = AppCardShape, border = appCardBorder(alpha = 0.45f), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
-                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("أرقام البريد الصوتي للشريحتين", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                                OutlinedTextField(value = vm1, onValueChange = { vm1 = it }, label = { Text("بريد SIM 1") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                                OutlinedTextField(value = vm2, onValueChange = { vm2 = it }, label = { Text("بريد SIM 2") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                                Button(onClick = { onUpdateSettings { it.copy(voicemailSim1 = vm1, voicemailSim2 = vm2) } }, modifier = Modifier.fillMaxWidth()) {
-                                    Text("حفظ أرقام البريد الصوتي")
-                                }
-                            }
-                        }
-                    }
                     item {
                         Card(shape = AppCardShape, border = appCardBorder(alpha = 0.45f), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
                             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
