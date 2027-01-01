@@ -265,7 +265,7 @@ internal fun CenterBidirectionalDrag(
                 .background(if (emptyRing) Color.Transparent else handleBg)
                 .then(
                     when {
-                        emptyRing -> Modifier.border(3.dp, Color.White, CircleShape)
+                        emptyRing -> Modifier.border(3.dp, handleBg, CircleShape)
                         glowAlpha > 0f -> Modifier.border(3.dp, CallIncomingGreen.copy(alpha = glowAlpha), CircleShape)
                         else -> Modifier
                     },
@@ -276,7 +276,7 @@ internal fun CenterBidirectionalDrag(
             Icon(
                 Icons.Default.Call,
                 contentDescription = "اسحب للرد أو الرفض",
-                tint = if (emptyRing) Color.White else handleTint,
+                tint = if (emptyRing) handleBg else handleTint,
                 modifier = Modifier.size((clampedHandle * 0.42f).coerceAtLeast(22.dp)),
             )
         }

@@ -183,13 +183,6 @@ fun SettingsTabScreen(
                     onUpdateSettings = onUpdateSettings,
                 )
                 SettingsRoute.CALLS -> CallsHubPage(onBack = ::goBack, onNavigate = ::navigate)
-                SettingsRoute.ANSWERING -> AnsweringPage(
-                    settings = settings,
-                    onBack = ::goBack,
-                    onOpenAnswerStyle = { navigate(SettingsRoute.ANSWER_STYLE) },
-                    onOpenQuickReject = { navigate(SettingsRoute.QUICK_REJECT_REPLIES) },
-                    onUpdateSettings = onUpdateSettings,
-                )
                 SettingsRoute.ANSWER_STYLE -> AnswerStylePickerPage(
                     settings = settings,
                     onBack = ::goBack,
@@ -215,6 +208,8 @@ fun SettingsTabScreen(
                 SettingsRoute.CALL_SCREEN_INCOMING -> IncomingCallAppearancePage(
                     settings = settings,
                     onBack = ::goBack,
+                    onOpenAnswerStyle = { navigate(SettingsRoute.ANSWER_STYLE) },
+                    onOpenQuickReject = { navigate(SettingsRoute.QUICK_REJECT_REPLIES) },
                     onShowMessage = onShowMessage,
                     onUpdateSettings = onUpdateSettings,
                 )

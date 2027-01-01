@@ -15,12 +15,15 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Message
+import androidx.compose.material.icons.automirrored.filled.VolumeOff
+import androidx.compose.material.icons.filled.AccessAlarm
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CallEnd
 import androidx.compose.material.icons.filled.Dialpad
 import androidx.compose.material.icons.filled.HideImage
+import androidx.compose.material.icons.filled.NotificationsOff
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.PictureInPictureAlt
 import androidx.compose.material.icons.filled.Public
@@ -31,6 +34,7 @@ import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Sensors
 import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.ViewAgenda
 import androidx.compose.material.icons.filled.Visibility
@@ -115,12 +119,14 @@ private fun CallAppearancePreviewScaffold(
 internal fun IncomingCallAppearancePage(
     settings: AppSettings,
     onBack: () -> Unit,
+    onOpenAnswerStyle: () -> Unit,
+    onOpenQuickReject: () -> Unit,
     onShowMessage: (String) -> Unit,
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
 ) {
     CallAppearancePreviewScaffold(
         title = "المكالمة الواردة ومظهرها",
-        subtitle = "خلفية الرنين، حركة المكالمة، والخصوصية على شاشة القفل",
+        subtitle = "خلفية الرنين، طريقة الرد، أزرار الرنين، والخصوصية على شاشة القفل",
         previewMode = VivoCallPreviewMode.INCOMING,
         settings = settings,
         onBack = onBack,
@@ -147,10 +153,55 @@ internal fun IncomingCallAppearancePage(
             )
         }
         item {
-            SettingsSectionHeader("تأثيرات شاشة الرنين")
+            SettingsSectionHeader("طريقة الرد الأساسية")
             SettingsGroupedCard {
-                SettingsToggleItem("حركة المكالمة الواردة", "يتوهج زر الرد ويلمع شريط السحب أثناء الرنين", icon = Icons.Default.AutoAwesome, iconColor = SettingsBadgeColors.Green, checked = settings.incomingCallAnimation, showDividerAfter = false) { v ->
+                SettingsNavRow(
+                    title = "نمط الرد",
+                    subtitle = "8 طرق مختلفة للرد والرفض",
+                    valueText = settings.answerStyle.labelAr,
+                    icon = Icons.Default.TouchApp,
+                    iconColor = SettingsBadgeColors.Green,
+                    showDividerAfter = true,
+                    onClick = onOpenAnswerStyle,
+                )
+                SettingsNavRow(
+                    title = "ردود الرفض السريعة الجاهزة",
+                    subtitle = "رسائل معدّة مسبقاً تُرسل عند رفض المكالمة",
+                    icon = Icons.AutoMirrored.Filled.Message,
+                    iconColor = SettingsBadgeColors.Blue,
+                    showDividerAfter = false,
+                    onClick = onOpenQuickReject,
+                )
+            }
+        }
+        item {
+            AnswerStyleSpecificSettingsSection(
+                settings = settings,
+                onUpdateSettings = onUpdateSettings,
+            )
+        }
+        item {
+            SettingsSectionHeader("أزرار شاشة الرنين")
+            SettingsGroupedCard {
+                SettingsToggleItem("إظهار زر الرد برسالة", icon = Icons.AutoMirrored.Filled.Message, iconColor = SettingsBadgeColors.Slate, checked = !settings.answerHideMsgBtn, showDividerAfter = true) { v ->
+                    onUpdateSettings { it.copy(answerHideMsgBtn = !v) }
+                }
+                SettingsToggleItem("إظهار زر تذكير", icon = Icons.Default.AccessAlarm, iconColor = SettingsBadgeColors.Amber, checked = settings.answerShowRemindBtn, showDividerAfter = true) { v ->
+                    onUpdateSettings { it.copy(answerShowRemindBtn = v) }
+                }
+                SettingsToggleItem("إظهار زر إسكات", icon = Icons.Default.NotificationsOff, iconColor = SettingsBadgeColors.Indigo, checked = settings.answerShowSilenceBtn, showDividerAfter = false) { v ->
+                    onUpdateSettings { it.copy(answerShowSilenceBtn = v) }
+                }
+            }
+        }
+        item {
+            SettingsSectionHeader("التأثيرات وكتم الرنين")
+            SettingsGroupedCard {
+                SettingsToggleItem("حركة المكالمة الواردة", "يتوهج زر الرد ويلمع شريط السحب أثناء الرنين", icon = Icons.Default.AutoAwesome, iconColor = SettingsBadgeColors.Green, checked = settings.incomingCallAnimation, showDividerAfter = true) { v ->
                     onUpdateSettings { it.copy(incomingCallAnimation = v) }
+                }
+                SettingsToggleItem("كتم الرنين بزر الصوت", "تفعيل الصامت عند الضغط على زر رفع أو خفض الصوت", icon = Icons.AutoMirrored.Filled.VolumeOff, iconColor = SettingsBadgeColors.Blue, checked = settings.volumeKeySilence, showDividerAfter = false) { v ->
+                    onUpdateSettings { it.copy(volumeKeySilence = v) }
                 }
             }
         }

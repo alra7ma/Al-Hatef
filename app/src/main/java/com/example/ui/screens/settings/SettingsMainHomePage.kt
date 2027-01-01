@@ -136,9 +136,8 @@ internal fun SettingsMainHomePage(
             item {
                 SettingsSectionHeader("المكالمات وشاشة الاتصال")
                 SettingsGroupedCard {
-                    SettingsNavRow("الرد على المكالمات", "نمط الرد (7 طرق)، ردود الرفض السريعة، تذكير وإسكات", icon = Icons.Default.Call, iconColor = SettingsBadgeColors.Green, showDividerAfter = true) { onNavigate(SettingsRoute.ANSWERING) }
                     SettingsNavRow("النغمة والاهتزاز والفلاش", "نغمة الرنين والشرائح، الاهتزاز، وميض الفلاش", icon = Icons.Default.NotificationsActive, iconColor = SettingsBadgeColors.Amber, showDividerAfter = true) { onNavigate(SettingsRoute.RINGTONE_VIBRATION) }
-                    SettingsNavRow("شاشة المكالمة والخلفيات", "خلفيات الواردة والجارية والصادرة ومظهر المتصل والأزرار", icon = Icons.Default.PhoneInTalk, iconColor = SettingsBadgeColors.Indigo, showDividerAfter = true) { onNavigate(SettingsRoute.CALL_SCREEN) }
+                    SettingsNavRow("شاشة المكالمة والخلفيات", "خلفيات الواردة (طريقة الرد والأزرار) والجارية والصادرة ومظهر المتصل", icon = Icons.Default.PhoneInTalk, iconColor = SettingsBadgeColors.Indigo, showDividerAfter = true) { onNavigate(SettingsRoute.CALL_SCREEN) }
                     SettingsNavRow("سجل المكالمات ومظهره", "التجميع، تفاصيل الصفوف، السحب والزر العائم", icon = Icons.Default.History, iconColor = SettingsBadgeColors.Blue, showDividerAfter = true) { onNavigate(SettingsRoute.RECENTS_CALLING) }
                     SettingsNavRow("جهات الاتصال ومظهرها", "الشبكة أو القائمة، بطاقتي، الوسوم والضغط المباشر", icon = Icons.Default.People, iconColor = SettingsBadgeColors.Coral, showDividerAfter = true) { onNavigate(SettingsRoute.CONTACTS_SETTINGS) }
                     SettingsNavRow("لوحة الأرقام ومظهرها", "الأحرف T9، زر الاتصال، ترتيب الشريحتين، الصوت ووضع الصلاة", icon = Icons.Default.Dialpad, iconColor = SettingsBadgeColors.Teal, showDividerAfter = false) { onNavigate(SettingsRoute.KEYPAD) }

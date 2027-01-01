@@ -18,6 +18,7 @@ internal object PreferencesExtraKeys {
     val ANSWER_HUAWEI_STYLE = booleanPreferencesKey("answer_huawei_style")
     val ANSWER_DOTTED_RING_TRACK = booleanPreferencesKey("answer_dotted_ring_track")
     val ANSWER_GOLD_HANDLE = booleanPreferencesKey("answer_gold_handle")
+    val ANSWER_EMPTY_CIRCLE = booleanPreferencesKey("answer_empty_circle")
     val ANSWER_CIRCLE_MUST_REACH = booleanPreferencesKey("answer_circle_must_reach")
     val ANSWER_LONGER_CIRCLE_DRAG = booleanPreferencesKey("answer_longer_circle_drag")
     val ANSWER_SHOW_SILENCE_BTN = booleanPreferencesKey("answer_show_silence_btn")
@@ -29,6 +30,7 @@ internal object PreferencesExtraKeys {
     val ANSWER_TRACK_OPACITY_PCT = intPreferencesKey("answer_track_opacity_pct")
     val ANSWER_HANDLE_SIZE_DP = intPreferencesKey("answer_handle_size_dp")
     val POCKET_MODE = booleanPreferencesKey("pocket_mode_enabled")
+    val VOLUME_KEY_SILENCE = booleanPreferencesKey("volume_key_silence")
 
     val STRONG_RING_VIBRATION = booleanPreferencesKey("strong_ring_vibration")
     val INCOMING_CALL_ANIM = booleanPreferencesKey("incoming_call_anim")
@@ -132,6 +134,7 @@ internal fun MutablePreferences.writeSettingsExtras(updated: AppSettings) {
     this[k.ANSWER_HUAWEI_STYLE] = updated.answerHuaweiStyle
     this[k.ANSWER_DOTTED_RING_TRACK] = updated.answerDottedRingTrack
     this[k.ANSWER_GOLD_HANDLE] = updated.answerGoldHandle
+    this[k.ANSWER_EMPTY_CIRCLE] = updated.answerEmptyCircle
     this[k.ANSWER_CIRCLE_MUST_REACH] = updated.answerCircleMustReachBtn
     this[k.ANSWER_LONGER_CIRCLE_DRAG] = updated.answerLongerCircleDrag
     this[k.ANSWER_SHOW_SILENCE_BTN] = updated.answerShowSilenceBtn
@@ -143,6 +146,7 @@ internal fun MutablePreferences.writeSettingsExtras(updated: AppSettings) {
     this[k.ANSWER_TRACK_OPACITY_PCT] = updated.answerTrackOpacityPct
     this[k.ANSWER_HANDLE_SIZE_DP] = updated.answerHandleSizeDp
     this[k.POCKET_MODE] = updated.pocketModeEnabled
+    this[k.VOLUME_KEY_SILENCE] = updated.volumeKeySilence
     this[k.STRONG_RING_VIBRATION] = updated.strongRingVibration
     this[k.INCOMING_CALL_ANIM] = updated.incomingCallAnimation
     this[k.HIDE_VIBRATION_TIP] = updated.hideVibrationTip
@@ -232,13 +236,21 @@ internal fun MutablePreferences.writeSettingsExtras(updated: AppSettings) {
 
 internal fun Preferences.applySettingsExtras(base: AppSettings): AppSettings {
     val k = PreferencesExtraKeys
+    val rawAnswerStyle = this[k.ANSWER_STYLE] ?: ""
+    val migratedEmptyCircle = rawAnswerStyle == "EMPTY_CIRCLE"
+    val resolvedAnswerStyle = if (migratedEmptyCircle) {
+        AnswerStyle.CIRCLE_DRAG
+    } else {
+        runCatching { AnswerStyle.valueOf(rawAnswerStyle) }.getOrDefault(AnswerStyle.SLIDE)
+    }
     return base.copy(
-        answerStyle = runCatching { AnswerStyle.valueOf(this[k.ANSWER_STYLE] ?: "") }.getOrDefault(AnswerStyle.SLIDE),
+        answerStyle = resolvedAnswerStyle,
         answerBarSize = this[k.ANSWER_BAR_SIZE] ?: "NORMAL",
         answerGreenHandle = this[k.ANSWER_GREEN_HANDLE] ?: false,
         answerHuaweiStyle = this[k.ANSWER_HUAWEI_STYLE] ?: false,
         answerDottedRingTrack = this[k.ANSWER_DOTTED_RING_TRACK] ?: false,
         answerGoldHandle = this[k.ANSWER_GOLD_HANDLE] ?: false,
+        answerEmptyCircle = this[k.ANSWER_EMPTY_CIRCLE] ?: migratedEmptyCircle,
         answerCircleMustReachBtn = this[k.ANSWER_CIRCLE_MUST_REACH] ?: false,
         answerLongerCircleDrag = this[k.ANSWER_LONGER_CIRCLE_DRAG] ?: false,
         answerShowSilenceBtn = this[k.ANSWER_SHOW_SILENCE_BTN] ?: false,
@@ -250,6 +262,7 @@ internal fun Preferences.applySettingsExtras(base: AppSettings): AppSettings {
         answerTrackOpacityPct = (this[k.ANSWER_TRACK_OPACITY_PCT] ?: 26).coerceIn(10, 60),
         answerHandleSizeDp = (this[k.ANSWER_HANDLE_SIZE_DP] ?: 64).coerceIn(52, 92),
         pocketModeEnabled = this[k.POCKET_MODE] ?: false,
+        volumeKeySilence = this[k.VOLUME_KEY_SILENCE] ?: true,
         strongRingVibration = this[k.STRONG_RING_VIBRATION] ?: false,
         incomingCallAnimation = this[k.INCOMING_CALL_ANIM] ?: true,
         hideVibrationTip = this[k.HIDE_VIBRATION_TIP] ?: false,

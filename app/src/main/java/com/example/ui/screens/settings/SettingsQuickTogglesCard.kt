@@ -6,6 +6,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.filled.RecordVoiceOver
 import androidx.compose.material.icons.filled.ScreenRotation
 import androidx.compose.material.icons.filled.Sensors
@@ -24,13 +25,23 @@ internal fun SettingsQuickTogglesCard(
     SettingsGroupedCard {
         SettingsToggleItem(
             title = "تفعيل الصامت عند قلب الهاتف",
-            subtitle = "قلب الهاتف على وجهه يكتم صوت الرنين فوراً",
+            subtitle = "قلب الهاتف على وجهه بنسبة 85% تقريباً يكتم الرنين",
             icon = Icons.Default.ScreenRotation,
             iconColor = SettingsBadgeColors.Purple,
             checked = settings.flipToSilence,
             showDividerAfter = true,
         ) { v ->
             onUpdateSettings { it.copy(flipToSilence = v) }
+        }
+        SettingsToggleItem(
+            title = "كتم الرنين بزر الصوت",
+            subtitle = "تفعيل الصامت عند الضغط على زر رفع أو خفض الصوت",
+            icon = Icons.AutoMirrored.Filled.VolumeOff,
+            iconColor = SettingsBadgeColors.Blue,
+            checked = settings.volumeKeySilence,
+            showDividerAfter = true,
+        ) { v ->
+            onUpdateSettings { it.copy(volumeKeySilence = v) }
         }
         SettingsToggleItem(
             title = "وضع الجيب",

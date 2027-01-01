@@ -68,7 +68,6 @@ import com.example.ui.theme.TagService
 internal enum class SettingsRoute {
     MAIN,
     CALLS,
-    ANSWERING,
     ANSWER_STYLE,
     RINGTONE_VIBRATION,
     CALL_SCREEN,

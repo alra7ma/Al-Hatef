@@ -94,7 +94,7 @@ internal fun androidx.compose.foundation.layout.BoxScope.VivoPreviewChromeOverla
             .absoluteOffset {
                 IntOffset(
                     x = (smoothX + visualWPx / 2f - handleW / 2f).roundToInt(),
-                    y = (smoothY - with(density) { 28.dp.toPx() }).roundToInt().coerceAtLeast(0),
+                    y = (smoothY - with(density) { 28.dp.toPx() }).roundToInt(),
                 )
             }
             .minimumInteractiveComponentSize()
@@ -150,8 +150,7 @@ internal fun androidx.compose.foundation.layout.BoxScope.VivoPreviewChromeOverla
                 IntOffset(
                     x = (smoothX + visualWPx - closeSizePx * 0.56f).roundToInt()
                         .coerceIn(0, (maxWPx - closeSizePx).roundToInt().coerceAtLeast(0)),
-                    y = (smoothY - closeSizePx * 0.42f).roundToInt()
-                        .coerceIn(0, (maxHPx - closeSizePx).roundToInt().coerceAtLeast(0)),
+                    y = (smoothY - closeSizePx * 0.42f).roundToInt(),
                 )
             }
             .size(48.dp)
@@ -182,8 +181,7 @@ internal fun androidx.compose.foundation.layout.BoxScope.VivoPreviewChromeOverla
                     IntOffset(
                         x = (smoothX + visualWPx - resizeSizePx * 0.58f).roundToInt()
                             .coerceIn(0, (maxWPx - resizeSizePx).roundToInt().coerceAtLeast(0)),
-                        y = (smoothY + visualHPx - resizeSizePx * 0.58f).roundToInt()
-                            .coerceIn(0, (maxHPx - resizeSizePx).roundToInt().coerceAtLeast(0)),
+                        y = (smoothY + visualHPx - resizeSizePx * 0.58f).roundToInt(),
                     )
                 }
                 .size(48.dp)

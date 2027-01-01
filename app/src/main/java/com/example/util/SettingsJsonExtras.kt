@@ -12,6 +12,7 @@ internal object SettingsJsonExtras {
         o.put("answerHuaweiStyle", s.answerHuaweiStyle)
         o.put("answerDottedRingTrack", s.answerDottedRingTrack)
         o.put("answerGoldHandle", s.answerGoldHandle)
+        o.put("answerEmptyCircle", s.answerEmptyCircle)
         o.put("answerCircleMustReachBtn", s.answerCircleMustReachBtn)
         o.put("answerLongerCircleDrag", s.answerLongerCircleDrag)
         o.put("answerShowSilenceBtn", s.answerShowSilenceBtn)
@@ -23,6 +24,7 @@ internal object SettingsJsonExtras {
         o.put("answerTrackOpacityPct", s.answerTrackOpacityPct)
         o.put("answerHandleSizeDp", s.answerHandleSizeDp)
         o.put("pocketModeEnabled", s.pocketModeEnabled)
+        o.put("volumeKeySilence", s.volumeKeySilence)
         o.put("strongRingVibration", s.strongRingVibration)
         o.put("incomingCallAnimation", s.incomingCallAnimation)
         o.put("hideVibrationTip", s.hideVibrationTip)
@@ -108,15 +110,30 @@ internal object SettingsJsonExtras {
         o.put("recordingsRetentionDays", s.recordingsRetentionDays)
     }
 
-    fun decodeFrom(o: JSONObject, base: AppSettings): AppSettings = base.copy(
-        answerStyle = runCatching { AnswerStyle.valueOf(o.optString("answerStyle")) }.getOrDefault(base.answerStyle),
-        answerBarSize = o.optString("answerBarSize", base.answerBarSize).takeIf { it in setOf("NORMAL", "LARGE") } ?: "NORMAL",
-        answerGreenHandle = o.optBoolean("answerGreenHandle", base.answerGreenHandle),
-        answerHuaweiStyle = o.optBoolean("answerHuaweiStyle", base.answerHuaweiStyle),
-        answerDottedRingTrack = o.optBoolean("answerDottedRingTrack", base.answerDottedRingTrack),
-        answerGoldHandle = o.optBoolean("answerGoldHandle", base.answerGoldHandle),
-        answerCircleMustReachBtn = o.optBoolean("answerCircleMustReachBtn", base.answerCircleMustReachBtn),
-        answerLongerCircleDrag = o.optBoolean("answerLongerCircleDrag", base.answerLongerCircleDrag),
+    fun decodeFrom(o: JSONObject, base: AppSettings): AppSettings {
+        val rawAnswerStyle = o.optString("answerStyle")
+        val migratedEmptyCircle = rawAnswerStyle == "EMPTY_CIRCLE"
+        val resolvedAnswerStyle = if (migratedEmptyCircle) {
+            AnswerStyle.CIRCLE_DRAG
+        } else {
+            runCatching { AnswerStyle.valueOf(rawAnswerStyle) }.getOrDefault(base.answerStyle)
+        }
+        return base.copy(
+            answerStyle = resolvedAnswerStyle,
+            answerBarSize = o.optString("answerBarSize", base.answerBarSize).takeIf { it in setOf("NORMAL", "LARGE") } ?: "NORMAL",
+            answerGreenHandle = o.optBoolean("answerGreenHandle", base.answerGreenHandle),
+            answerHuaweiStyle = o.optBoolean("answerHuaweiStyle", base.answerHuaweiStyle),
+            answerDottedRingTrack = o.optBoolean("answerDottedRingTrack", base.answerDottedRingTrack),
+            answerGoldHandle = o.optBoolean("answerGoldHandle", base.answerGoldHandle),
+            answerEmptyCircle = if (o.has("answerEmptyCircle")) {
+                o.optBoolean("answerEmptyCircle", base.answerEmptyCircle)
+            } else if (migratedEmptyCircle) {
+                true
+            } else {
+                base.answerEmptyCircle
+            },
+            answerCircleMustReachBtn = o.optBoolean("answerCircleMustReachBtn", base.answerCircleMustReachBtn),
+            answerLongerCircleDrag = o.optBoolean("answerLongerCircleDrag", base.answerLongerCircleDrag),
         answerShowSilenceBtn = o.optBoolean("answerShowSilenceBtn", base.answerShowSilenceBtn),
         answerHideMsgBtn = o.optBoolean("answerHideMsgBtn", base.answerHideMsgBtn),
         answerShowRemindBtn = o.optBoolean("answerShowRemindBtn", base.answerShowRemindBtn),
@@ -126,6 +143,7 @@ internal object SettingsJsonExtras {
         answerTrackOpacityPct = o.optInt("answerTrackOpacityPct", base.answerTrackOpacityPct).coerceIn(10, 60),
         answerHandleSizeDp = o.optInt("answerHandleSizeDp", base.answerHandleSizeDp).coerceIn(52, 92),
         pocketModeEnabled = o.optBoolean("pocketModeEnabled", base.pocketModeEnabled),
+        volumeKeySilence = o.optBoolean("volumeKeySilence", base.volumeKeySilence),
         strongRingVibration = o.optBoolean("strongRingVibration", base.strongRingVibration),
         incomingCallAnimation = o.optBoolean("incomingCallAnimation", base.incomingCallAnimation),
         hideVibrationTip = o.optBoolean("hideVibrationTip", base.hideVibrationTip),
@@ -216,7 +234,8 @@ internal object SettingsJsonExtras {
         announceSpeakTagOrOrg = o.optBoolean("announceSpeakTagOrOrg", base.announceSpeakTagOrOrg),
         announceNeverListCsv = o.optString("announceNeverListCsv", base.announceNeverListCsv),
         announceAlwaysVipListCsv = o.optString("announceAlwaysVipListCsv", base.announceAlwaysVipListCsv),
-        recordingsRetentionDays = o.optInt("recordingsRetentionDays", base.recordingsRetentionDays)
-            .takeIf { it in setOf(0, 7, 30, 90) } ?: 0,
-    )
+            recordingsRetentionDays = o.optInt("recordingsRetentionDays", base.recordingsRetentionDays)
+                .takeIf { it in setOf(0, 7, 30, 90) } ?: 0,
+        )
+    }
 }

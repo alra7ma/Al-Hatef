@@ -270,8 +270,8 @@ fun InCallIncomingControls(
                     }
                 }
             }
-            AnswerStyle.CIRCLE_DRAG, AnswerStyle.EMPTY_CIRCLE -> CenterBidirectionalDrag(
-                emptyRing = settings.answerStyle == AnswerStyle.EMPTY_CIRCLE,
+            AnswerStyle.CIRCLE_DRAG -> CenterBidirectionalDrag(
+                emptyRing = settings.answerEmptyCircle,
                 dotted = settings.answerDottedRingTrack,
                 handleSize = handleSize,
                 handleBg = handleBg,
@@ -282,6 +282,33 @@ fun InCallIncomingControls(
                 threshold = threshold,
                 horizontalPad = extraPad,
                 glowAlpha = pulseAlpha,
+                onAnswer = onAnswer,
+                onReject = onReject,
+            )
+            AnswerStyle.OPPO_STYLE -> OppoVerticalSwipeControls(
+                trackHeight = if (settings.answerBarSize == "LARGE") 142.dp else 118.dp,
+                knobSize = handleSize,
+                trackAlpha = trackAlpha,
+                threshold = threshold,
+                dotted = settings.answerDottedRingTrack,
+                huaweiStyle = settings.answerHuaweiStyle,
+                swapSides = settings.answerSwapButtons,
+                showLabels = settings.answerShowLabels,
+                animate = animateIncoming,
+                horizontalPad = extraPad,
+                onAnswer = onAnswer,
+                onReject = onReject,
+            )
+            AnswerStyle.IPHONE_STYLE -> IphoneSlideToAnswer(
+                barHeight = barHeight,
+                handleBg = handleBg,
+                handleTint = handleTint,
+                trackAlpha = trackAlpha,
+                threshold = threshold,
+                dotted = settings.answerDottedRingTrack,
+                showLabels = settings.answerShowLabels,
+                animate = animateIncoming,
+                horizontalPad = extraPad,
                 onAnswer = onAnswer,
                 onReject = onReject,
             )

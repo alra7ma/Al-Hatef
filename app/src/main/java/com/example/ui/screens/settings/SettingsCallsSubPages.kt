@@ -7,29 +7,21 @@ import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Message
-import androidx.compose.material.icons.filled.AccessAlarm
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Dialpad
 import androidx.compose.material.icons.filled.FlashOn
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.NotificationsActive
-import androidx.compose.material.icons.filled.NotificationsOff
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.SimCard
@@ -52,9 +44,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import com.example.call.SimRingtonePlayer
@@ -74,15 +64,12 @@ internal fun CallsHubPage(
     ) {
         item { SettingsPageHeader(title = "المكالمات", subtitle = "اختر القسم لتنظيم تجربة الاتصال", showBack = true, onBack = onBack) }
         item {
-            SettingsSectionHeader("الرد وشاشة المكالمة")
+            SettingsSectionHeader("شاشة المكالمة والنغمة")
             SettingsGroupedCard {
-                SettingsNavRow("الرد", subtitle = "نمط الرد، الرد برسالة، التذكير، والإسكات", icon = Icons.Default.TouchApp, iconColor = SettingsBadgeColors.Green, showDividerAfter = true) {
-                    onNavigate(SettingsRoute.ANSWERING)
-                }
                 SettingsNavRow("النغمة والاهتزاز", subtitle = "نغمة الرنين، الاهتزاز، وميض الفلاش", icon = Icons.Default.NotificationsActive, iconColor = SettingsBadgeColors.Amber, showDividerAfter = true) {
                     onNavigate(SettingsRoute.RINGTONE_VIBRATION)
                 }
-                SettingsNavRow("شاشة المكالمة", subtitle = "خلفيات الواردة والصادرة، الصورة والأزرار مع معاينة Vivo V25e حية", icon = Icons.Default.Smartphone, iconColor = SettingsBadgeColors.Indigo, showDividerAfter = false) {
+                SettingsNavRow("شاشة المكالمة", subtitle = "خلفيات الواردة (وطريقة الرد) والصادرة والأزرار مع معاينة Vivo V25e حية", icon = Icons.Default.Smartphone, iconColor = SettingsBadgeColors.Indigo, showDividerAfter = false) {
                     onNavigate(SettingsRoute.CALL_SCREEN)
                 }
             }
@@ -101,108 +88,6 @@ internal fun CallsHubPage(
                 }
             }
         }
-    }
-}
-
-@Composable
-internal fun AnsweringPage(
-    settings: AppSettings,
-    onBack: () -> Unit,
-    onOpenAnswerStyle: () -> Unit,
-    onOpenQuickReject: () -> Unit,
-    onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
-) {
-    var previewVisible by remember { mutableStateOf(true) }
-    val listState = rememberLazyListState()
-    val density = LocalDensity.current
-    var headerHeightPx by remember { mutableIntStateOf(0) }
-    val previewScale = VIVO_DEFAULT_PREVIEW_SLOT_SCALE
-    val previewSlotHeightDp = rememberVivoPreviewSlotHeightDp(previewScale)
-    val initialOffsetYDp = remember(headerHeightPx, density) {
-        if (headerHeightPx > 0) with(density) { headerHeightPx.toDp() } + 8.dp else 88.dp
-    }
-    Box(modifier = Modifier.fillMaxSize()) {
-        LazyColumn(
-            state = listState,
-            modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
-            contentPadding = PaddingValues(bottom = 120.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            item {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    Box(modifier = Modifier.onSizeChanged { headerHeightPx = it.height }) {
-                        SettingsPageHeader(
-                            title = "الرد",
-                            subtitle = "تخصيص طريقة الرد والسحب وسلوك الهاتف أثناء الرنين",
-                            showBack = true,
-                            onBack = onBack,
-                            trailingAction = {
-                                VivoSingleCallPreviewToggle(
-                                    previewVisible = previewVisible,
-                                    onToggle = { previewVisible = !previewVisible },
-                                )
-                            },
-                        )
-                    }
-                    AnimatedVisibility(visible = previewVisible) {
-                        Spacer(modifier = Modifier.fillMaxWidth().height(previewSlotHeightDp))
-                    }
-                }
-            }
-            item {
-                SettingsSectionHeader("طريقة الرد الأساسية")
-                SettingsGroupedCard {
-                    SettingsNavRow(
-                        title = "نمط الرد",
-                        subtitle = "7 طرق مختلفة للرد والرفض",
-                        valueText = settings.answerStyle.labelAr,
-                        icon = Icons.Default.TouchApp,
-                        iconColor = SettingsBadgeColors.Green,
-                        showDividerAfter = true,
-                        onClick = onOpenAnswerStyle,
-                    )
-                    SettingsNavRow(
-                        title = "ردود الرفض السريعة الجاهزة",
-                        subtitle = "رسائل معدّة مسبقاً تُرسل عند رفض المكالمة",
-                        icon = Icons.AutoMirrored.Filled.Message,
-                        iconColor = SettingsBadgeColors.Blue,
-                        showDividerAfter = false,
-                        onClick = onOpenQuickReject,
-                    )
-                }
-            }
-            item {
-                AnswerStyleSpecificSettingsSection(
-                    settings = settings,
-                    onUpdateSettings = onUpdateSettings,
-                )
-            }
-            item {
-                SettingsSectionHeader("أزرار شاشة الرنين")
-                SettingsGroupedCard {
-                    SettingsToggleItem("إظهار زر الرد برسالة", icon = Icons.AutoMirrored.Filled.Message, iconColor = SettingsBadgeColors.Slate, checked = !settings.answerHideMsgBtn, showDividerAfter = true) { v ->
-                        onUpdateSettings { it.copy(answerHideMsgBtn = !v) }
-                    }
-                    SettingsToggleItem("إظهار زر تذكير", icon = Icons.Default.AccessAlarm, iconColor = SettingsBadgeColors.Amber, checked = settings.answerShowRemindBtn, showDividerAfter = true) { v ->
-                        onUpdateSettings { it.copy(answerShowRemindBtn = v) }
-                    }
-                    SettingsToggleItem("إظهار زر إسكات", icon = Icons.Default.NotificationsOff, iconColor = SettingsBadgeColors.Indigo, checked = settings.answerShowSilenceBtn, showDividerAfter = false) { v ->
-                        onUpdateSettings { it.copy(answerShowSilenceBtn = v) }
-                    }
-                }
-            }
-        }
-        VivoV25eCallFloatingPreviewHost(
-            mode = VivoCallPreviewMode.INCOMING,
-            settings = settings,
-            visible = previewVisible,
-            initialScale = previewScale,
-            initialOffsetYDp = initialOffsetYDp,
-            listState = listState,
-            onDismiss = { previewVisible = false },
-            onRestore = { previewVisible = true },
-            onSelectAnswerStyle = { style -> onUpdateSettings { it.copy(answerStyle = style) } },
-        )
     }
 }
 

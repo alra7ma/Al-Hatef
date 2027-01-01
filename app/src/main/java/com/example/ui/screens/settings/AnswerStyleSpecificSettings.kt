@@ -15,6 +15,7 @@ import androidx.compose.material.icons.automirrored.filled.Label
 import androidx.compose.material.icons.filled.Opacity
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.RadioButtonChecked
+import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.RoundedCorner
 import androidx.compose.material.icons.filled.Smartphone
 import androidx.compose.material.icons.filled.SwapHoriz
@@ -159,8 +160,16 @@ internal fun AnswerStyleSpecificSettingsSection(
             }
 
             AnswerStyleGroup.CIRCLE_DRAG -> {
+                SettingsToggleItem(
+                    title = "جعل الدائرة فارغة",
+                    subtitle = "عرض حلقة مفرغة بدلاً من دائرة ممتلئة",
+                    icon = Icons.Default.RadioButtonUnchecked,
+                    iconColor = SettingsBadgeColors.Indigo,
+                    checked = settings.answerEmptyCircle,
+                    showDividerAfter = true,
+                ) { v -> onUpdateSettings { it.copy(answerEmptyCircle = v) } }
                 HandleSizeSliderRow(
-                    title = if (style == AnswerStyle.EMPTY_CIRCLE) "حجم الدائرة الفارغة" else "حجم دائرة السحب",
+                    title = if (settings.answerEmptyCircle) "حجم الدائرة الفارغة" else "حجم دائرة السحب",
                     value = settings.answerHandleSizeDp,
                     range = 52..74,
                 ) { v -> onUpdateSettings { it.copy(answerHandleSizeDp = v) } }
@@ -182,6 +191,69 @@ internal fun AnswerStyleSpecificSettingsSection(
                     onUpdateSettings { it.copy(answerCircleMustReachBtn = v) }
                 }
                 SettingsToggleItem("سحب أطول للدائرة", "مسافة سحب أفقية إضافية لمنع الرد العرضي", icon = Icons.Default.SwapHoriz, iconColor = SettingsBadgeColors.Amber, checked = settings.answerLongerCircleDrag, showDividerAfter = false) { v ->
+                    onUpdateSettings { it.copy(answerLongerCircleDrag = v) }
+                }
+            }
+
+            AnswerStyleGroup.OPPO_VERTICAL -> {
+                SettingsDropdownItem(
+                    title = "طول مساري السحب العمودي",
+                    icon = Icons.Default.SwapVert,
+                    iconColor = SettingsBadgeColors.Indigo,
+                    selectedValue = settings.answerBarSize,
+                    options = listOf("NORMAL" to "عادي", "LARGE" to "طويل"),
+                    showDividerAfter = true,
+                    onSelect = { v -> onUpdateSettings { it.copy(answerBarSize = v) } },
+                )
+                HandleSizeSliderRow("حجم دائرة السحب", settings.answerHandleSizeDp, 50..68) { v ->
+                    onUpdateSettings { it.copy(answerHandleSizeDp = v) }
+                }
+                SettingsRowDivider()
+                TrackOpacitySliderRow(settings.answerTrackOpacityPct) { v ->
+                    onUpdateSettings { it.copy(answerTrackOpacityPct = v) }
+                }
+                SettingsRowDivider()
+                SettingsToggleItem("إطار شفاف للأزرار", "أسلوب زجاجي خفيف بإطار ملون", icon = Icons.Default.Smartphone, iconColor = SettingsBadgeColors.Red, checked = settings.answerHuaweiStyle, showDividerAfter = true) { v ->
+                    onUpdateSettings { it.copy(answerHuaweiStyle = v) }
+                }
+                SettingsToggleItem("تبديل جهة الرد والرفض", "عكس اليمين واليسار لراحة يدك", icon = Icons.Default.SwapHoriz, iconColor = SettingsBadgeColors.Purple, checked = settings.answerSwapButtons, showDividerAfter = true) { v ->
+                    onUpdateSettings { it.copy(answerSwapButtons = v) }
+                }
+                SettingsToggleItem("إظهار تسمية «رد» و«رفض»", icon = Icons.AutoMirrored.Filled.Label, iconColor = SettingsBadgeColors.Blue, checked = settings.answerShowLabels, showDividerAfter = true) { v ->
+                    onUpdateSettings { it.copy(answerShowLabels = v) }
+                }
+                SettingsToggleItem("حلقة منقطة حول المقبض", icon = Icons.Default.RadioButtonChecked, iconColor = SettingsBadgeColors.Coral, checked = settings.answerDottedRingTrack, showDividerAfter = true) { v ->
+                    onUpdateSettings { it.copy(answerDottedRingTrack = v) }
+                }
+                SettingsToggleItem("يجب الوصول لأعلى المسار", "يقلل الرد العرضي داخل الجيب", icon = Icons.Default.TouchApp, iconColor = SettingsBadgeColors.Teal, checked = settings.answerCircleMustReachBtn, showDividerAfter = false) { v ->
+                    onUpdateSettings { it.copy(answerCircleMustReachBtn = v) }
+                }
+            }
+
+            AnswerStyleGroup.IPHONE_SLIDER -> {
+                SettingsDropdownItem(
+                    title = "ارتفاع شريط التمرير الزجاجي",
+                    icon = Icons.Default.Swipe,
+                    iconColor = SettingsBadgeColors.Indigo,
+                    selectedValue = settings.answerBarSize,
+                    options = listOf("NORMAL" to "عادي", "LARGE" to "كبير"),
+                    showDividerAfter = true,
+                    onSelect = { v -> onUpdateSettings { it.copy(answerBarSize = v) } },
+                )
+                TrackOpacitySliderRow(settings.answerTrackOpacityPct) { v ->
+                    onUpdateSettings { it.copy(answerTrackOpacityPct = v) }
+                }
+                SettingsRowDivider()
+                SettingsToggleItem("إظهار نص «مرّر للرد» وتسمية الرفض", icon = Icons.AutoMirrored.Filled.Label, iconColor = SettingsBadgeColors.Blue, checked = settings.answerShowLabels, showDividerAfter = true) { v ->
+                    onUpdateSettings { it.copy(answerShowLabels = v) }
+                }
+                SettingsToggleItem("حلقة منقطة حول المقبض", icon = Icons.Default.RadioButtonChecked, iconColor = SettingsBadgeColors.Coral, checked = settings.answerDottedRingTrack, showDividerAfter = true) { v ->
+                    onUpdateSettings { it.copy(answerDottedRingTrack = v) }
+                }
+                SettingsToggleItem("مسافة سحب كاملة للرد", "يقلل الرد العرضي داخل الجيب", icon = Icons.Default.TouchApp, iconColor = SettingsBadgeColors.Teal, checked = settings.answerCircleMustReachBtn, showDividerAfter = true) { v ->
+                    onUpdateSettings { it.copy(answerCircleMustReachBtn = v) }
+                }
+                SettingsToggleItem("توسيع عرض الشريط", "مسافة تمرير أطول وأوضح", icon = Icons.Default.SwapHoriz, iconColor = SettingsBadgeColors.Amber, checked = settings.answerLongerCircleDrag, showDividerAfter = false) { v ->
                     onUpdateSettings { it.copy(answerLongerCircleDrag = v) }
                 }
             }

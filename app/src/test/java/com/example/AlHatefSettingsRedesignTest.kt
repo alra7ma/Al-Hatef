@@ -55,6 +55,7 @@ class AlHatefSettingsRedesignTest {
             answerHuaweiStyle = true,
             answerDottedRingTrack = true,
             answerGoldHandle = true,
+            answerEmptyCircle = true,
             answerCircleMustReachBtn = true,
             answerLongerCircleDrag = true,
             answerShowSilenceBtn = true,
@@ -67,6 +68,7 @@ class AlHatefSettingsRedesignTest {
             answerHandleSizeDp = 72,
             keypadShowSpeedDialLabels = true,
             pocketModeEnabled = true,
+            volumeKeySilence = false,
             strongRingVibration = true,
             incomingCallAnimation = false,
             hideVibrationTip = true,
@@ -130,6 +132,7 @@ class AlHatefSettingsRedesignTest {
         assertTrue(decoded.answerHuaweiStyle)
         assertTrue(decoded.answerDottedRingTrack)
         assertTrue(decoded.answerGoldHandle)
+        assertTrue(decoded.answerEmptyCircle)
         assertTrue(decoded.answerCircleMustReachBtn)
         assertTrue(decoded.answerLongerCircleDrag)
         assertTrue(decoded.answerShowSilenceBtn)
@@ -142,6 +145,7 @@ class AlHatefSettingsRedesignTest {
         assertEquals(72, decoded.answerHandleSizeDp)
         assertTrue(decoded.keypadShowSpeedDialLabels)
         assertTrue(decoded.pocketModeEnabled)
+        assertFalse(decoded.volumeKeySilence)
         assertTrue(decoded.strongRingVibration)
         assertFalse(decoded.incomingCallAnimation)
         assertTrue(decoded.hideVibrationTip)
@@ -221,18 +225,20 @@ class AlHatefSettingsRedesignTest {
     @Test
     fun answerStyleHelpers_identifyBuiltInRejectAndSettingsGroups() {
         assertFalse(AnswerStyle.SLIDE.hasBuiltInReject())
-        AnswerStyle.entries.filter { it != AnswerStyle.SLIDE }.forEach { style ->
+        assertFalse(AnswerStyle.IPHONE_STYLE.hasBuiltInReject())
+        AnswerStyle.entries.filter { it != AnswerStyle.SLIDE && it != AnswerStyle.IPHONE_STYLE }.forEach { style ->
             assertTrue("Expected built-in reject for $style", style.hasBuiltInReject())
         }
-        assertEquals(7, AnswerStyle.entries.size)
+        assertEquals(8, AnswerStyle.entries.size)
         assertEquals(
             listOf(
                 AnswerStyle.CIRCLE_BUTTONS,
                 AnswerStyle.BIG_BUTTONS,
                 AnswerStyle.CIRCLE_DRAG,
-                AnswerStyle.EMPTY_CIRCLE,
                 AnswerStyle.DUAL_TRACKS,
                 AnswerStyle.CENTER_TRACKS,
+                AnswerStyle.OPPO_STYLE,
+                AnswerStyle.IPHONE_STYLE,
                 AnswerStyle.SLIDE,
             ),
             AnswerStyle.entries,
@@ -241,13 +247,28 @@ class AlHatefSettingsRedesignTest {
         assertEquals(AnswerStyleGroup.DUAL_SLIDERS, AnswerStyle.DUAL_TRACKS.settingsGroup())
         assertEquals(AnswerStyleGroup.DUAL_SLIDERS, AnswerStyle.CENTER_TRACKS.settingsGroup())
         assertEquals(AnswerStyleGroup.CIRCLE_DRAG, AnswerStyle.CIRCLE_DRAG.settingsGroup())
-        assertEquals(AnswerStyleGroup.CIRCLE_DRAG, AnswerStyle.EMPTY_CIRCLE.settingsGroup())
+        assertEquals(AnswerStyleGroup.OPPO_VERTICAL, AnswerStyle.OPPO_STYLE.settingsGroup())
+        assertEquals(AnswerStyleGroup.IPHONE_SLIDER, AnswerStyle.IPHONE_STYLE.settingsGroup())
         assertEquals(AnswerStyleGroup.ROUND_BUTTONS, AnswerStyle.CIRCLE_BUTTONS.settingsGroup())
         assertEquals(AnswerStyleGroup.BIG_BUTTONS, AnswerStyle.BIG_BUTTONS.settingsGroup())
         assertTrue(AnswerStyle.SLIDE.supportsHandleColor())
         assertTrue(AnswerStyle.CIRCLE_DRAG.supportsHandleColor())
+        assertTrue(AnswerStyle.IPHONE_STYLE.supportsHandleColor())
+        assertFalse(AnswerStyle.OPPO_STYLE.supportsHandleColor())
         assertFalse(AnswerStyle.CIRCLE_BUTTONS.supportsHandleColor())
         assertFalse(AnswerStyle.BIG_BUTTONS.supportsHandleColor())
+
+        val legacyObj = JSONObject().put("answerStyle", "EMPTY_CIRCLE")
+        val migrated = SettingsJsonExtras.decodeFrom(legacyObj, AppSettings())
+        assertEquals(AnswerStyle.CIRCLE_DRAG, migrated.answerStyle)
+        assertTrue(migrated.answerEmptyCircle)
+
+        val legacyOverride = JSONObject()
+            .put("answerStyle", "EMPTY_CIRCLE")
+            .put("answerEmptyCircle", false)
+        val migratedOverride = SettingsJsonExtras.decodeFrom(legacyOverride, AppSettings())
+        assertEquals(AnswerStyle.CIRCLE_DRAG, migratedOverride.answerStyle)
+        assertFalse(migratedOverride.answerEmptyCircle)
     }
 
     @Test
@@ -269,7 +290,7 @@ class AlHatefSettingsRedesignTest {
         assertEquals("EMERALD_DARK" to "", resolveActiveCallBg(false, fallbackActive, isActive = true))
         assertEquals(resolveCallBgColors("WARM_DARK"), resolveCallBgColors("CUSTOM_IMAGE", "WARM_DARK"))
         assertTrue(CALL_BG_PRESETS.size >= 6)
-        assertTrue(AnswerStyle.entries.size > 6)
+        assertEquals(8, AnswerStyle.entries.size)
     }
 
     @Test
@@ -322,5 +343,17 @@ class AlHatefSettingsRedesignTest {
         assertTrue(com.example.data.repository.ContactEditorHelper.isReadOnlyAccountType("org.telegram.messenger"))
         assertFalse(com.example.data.repository.ContactEditorHelper.isReadOnlyAccountType("com.google"))
         assertFalse(com.example.data.repository.ContactEditorHelper.isReadOnlyAccountType(null))
+    }
+
+    @Test
+    fun flipToSilence_requiresAlmostCompleteFlipAndRejectsShakes() {
+        val isFlipped = com.example.call.InCallActivity::isAlmostFaceDownFlip
+        assertFalse(isFlipped(0f, 0f, 9.81f))     // face-up (0%)
+        assertFalse(isFlipped(0f, 9.81f, 0f))     // upright (50%)
+        assertFalse(isFlipped(0f, 6.94f, -6.94f)) // 135° (75%)
+        assertFalse(isFlipped(0f, 5.70f, -8.00f)) // old threshold (~80%)
+        assertTrue(isFlipped(0f, 4.45f, -8.75f))  // ~153° (85%)
+        assertTrue(isFlipped(0f, 0f, -9.81f))     // face-down (100%)
+        assertFalse(isFlipped(0f, 0f, -20.0f))    // hard shake spike
     }
 }

@@ -13,7 +13,9 @@ import android.media.RingtoneManager
 import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
+import android.os.SystemClock
 import android.telecom.Call
+import android.view.KeyEvent
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -54,11 +56,13 @@ class InCallActivity : ComponentActivity(), SensorEventListener {
     private var proximityWakeLock: PowerManager.WakeLock? = null
     private var fakeRingtone: Ringtone? = null
     @Volatile private var flipSilenceEnabled = true
+    @Volatile private var volumeKeySilenceEnabled = true
     @Volatile private var autoSpeakerOnMove = false
     @Volatile private var pocketModeEnabled = false
     @Volatile private var bubbleEnabled = true
     @Volatile private var isProximityNear = false
     @Volatile private var flipSilenced = false
+    @Volatile private var flipFaceDownSinceMs = 0L
     @Volatile private var weMutedRing = false
     private val proximityNearState = mutableStateOf(false)
     private val resumedTick = mutableLongStateOf(0L)
@@ -98,8 +102,9 @@ class InCallActivity : ComponentActivity(), SensorEventListener {
                     controller.hide(WindowInsetsCompat.Type.navigationBars())
                 }
             }
-            LaunchedEffect(settings.flipToSilence, settings.autoSpeakerOnMove, settings.pocketModeEnabled, settings.inCallBubbleEnabled) {
+            LaunchedEffect(settings.flipToSilence, settings.volumeKeySilence, settings.autoSpeakerOnMove, settings.pocketModeEnabled, settings.inCallBubbleEnabled) {
                 flipSilenceEnabled = settings.flipToSilence
+                volumeKeySilenceEnabled = settings.volumeKeySilence
                 autoSpeakerOnMove = settings.autoSpeakerOnMove
                 pocketModeEnabled = settings.pocketModeEnabled
                 bubbleEnabled = settings.inCallBubbleEnabled
@@ -136,6 +141,7 @@ class InCallActivity : ComponentActivity(), SensorEventListener {
                 LaunchedEffect(realCallState.isIncoming, realCallState.hasCall) {
                     if (!realCallState.isIncoming) {
                         flipSilenced = false
+                        flipFaceDownSinceMs = 0L
                         restoreRingMuteIfNeeded()
                     }
                 }
@@ -331,13 +337,41 @@ class InCallActivity : ComponentActivity(), SensorEventListener {
         }
     }
 
+    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
+        if (
+            volumeKeySilenceEnabled &&
+            (keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) &&
+            (CallManager.state.value.isIncoming || fakeRingtone?.isPlaying == true)
+        ) {
+            silenceRingNow()
+            return true
+        }
+        return super.onKeyDown(keyCode, event)
+    }
+
     override fun onSensorChanged(event: SensorEvent?) {
         if (event == null || event.values.isEmpty()) return
         when (event.sensor.type) {
             Sensor.TYPE_ACCELEROMETER -> {
-                if (!flipSilenceEnabled || flipSilenced || event.values.size < 3) return
-                if ((CallManager.state.value.isIncoming || fakeRingtone?.isPlaying == true) && event.values[2] < -8.0f) {
-                    silenceRingNow()
+                if (!flipSilenceEnabled || flipSilenced || event.values.size < 3) {
+                    flipFaceDownSinceMs = 0L
+                    return
+                }
+                val isRinging = CallManager.state.value.isIncoming || fakeRingtone?.isPlaying == true
+                if (!isRinging) {
+                    flipFaceDownSinceMs = 0L
+                    return
+                }
+                if (isAlmostFaceDownFlip(event.values[0], event.values[1], event.values[2])) {
+                    val now = SystemClock.elapsedRealtime()
+                    if (flipFaceDownSinceMs == 0L) {
+                        flipFaceDownSinceMs = now
+                    } else if (now - flipFaceDownSinceMs >= FLIP_HOLD_DURATION_MS) {
+                        flipFaceDownSinceMs = 0L
+                        silenceRingNow()
+                    }
+                } else {
+                    flipFaceDownSinceMs = 0L
                 }
             }
             Sensor.TYPE_PROXIMITY -> {
@@ -354,4 +388,16 @@ class InCallActivity : ComponentActivity(), SensorEventListener {
     }
 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+
+    companion object {
+        // 85% of a full 180° flip = 153° from face-up => cos(153°) ≈ -0.891f.
+        internal const val FLIP_FACE_DOWN_COS_THRESHOLD = -0.891f
+        internal const val FLIP_HOLD_DURATION_MS = 350L
+
+        internal fun isAlmostFaceDownFlip(x: Float, y: Float, z: Float): Boolean {
+            val mag = kotlin.math.sqrt(x * x + y * y + z * z)
+            if (mag < 7.0f || mag > 12.8f) return false
+            return (z / mag) <= FLIP_FACE_DOWN_COS_THRESHOLD
+        }
+    }
 }
