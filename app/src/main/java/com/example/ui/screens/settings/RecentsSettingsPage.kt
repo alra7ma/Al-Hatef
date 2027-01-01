@@ -4,12 +4,15 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -19,23 +22,31 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccessAlarm
 import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Dialpad
+import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.FormatColorText
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Keyboard
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Numbers
 import androidx.compose.material.icons.filled.PhoneInTalk
 import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SimCard
 import androidx.compose.material.icons.filled.SortByAlpha
 import androidx.compose.material.icons.filled.Swipe
+import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -43,14 +54,20 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.data.model.AppSettings
+import com.example.data.model.CallFilter
 import com.example.data.model.SwipeAction
+import com.example.data.model.hiddenRecentsFilters
 import com.example.ui.components.appFilterChipColors
 
 /**
@@ -113,7 +130,7 @@ internal fun RecentsAndCallingPage(
                 SettingsGroupedCard {
                     SettingsDropdownItem(
                         title = "عند الضغط على جهة اتصال في السجل",
-                        subtitle = "اختر بين عرض التفاصيل أو الاتصال المباشر فوراً",
+                        subtitle = "اختر بين عرض التفاصيل أو الاتصال المباشر (الضغط على الصورة يعرض التفاصيل دائماً)",
                         icon = Icons.Default.TouchApp,
                         iconColor = SettingsBadgeColors.Green,
                         selectedValue = settings.recentsTapAction,
@@ -183,6 +200,123 @@ internal fun RecentsAndCallingPage(
                     }
                     SettingsToggleItem("شارة الشريحة ولونها في السجل", icon = Icons.Default.SimCard, iconColor = SettingsBadgeColors.Teal, checked = settings.recentsShowSimBadge, showDividerAfter = false) { v ->
                         onUpdateSettings { it.copy(recentsShowSimBadge = v) }
+                    }
+                }
+            }
+
+            // 2b. Header count & search bar elements
+            item {
+                SettingsSectionHeader("العدد وشريط البحث أعلى السجل")
+                SettingsGroupedCard {
+                    SettingsToggleItem(
+                        title = "إظهار عدد المكالمات أسفل العنوان",
+                        icon = Icons.Default.Numbers,
+                        iconColor = SettingsBadgeColors.Indigo,
+                        checked = settings.recentsShowCountHeader,
+                        showDividerAfter = true,
+                    ) { v -> onUpdateSettings { it.copy(recentsShowCountHeader = v) } }
+                    SettingsToggleItem(
+                        title = "إظهار شريط البحث في السجل",
+                        icon = Icons.Default.Search,
+                        iconColor = SettingsBadgeColors.Blue,
+                        checked = settings.recentsShowSearchBar,
+                        showDividerAfter = settings.recentsShowSearchBar,
+                    ) { v -> onUpdateSettings { it.copy(recentsShowSearchBar = v) } }
+                    AnimatedVisibility(visible = settings.recentsShowSearchBar) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            SettingsToggleItem(
+                                title = "إظهار أيقونة البحث داخل الشريط",
+                                icon = Icons.Default.Search,
+                                iconColor = SettingsBadgeColors.Teal,
+                                checked = settings.recentsShowSearchIcon,
+                                showDividerAfter = true,
+                            ) { v -> onUpdateSettings { it.copy(recentsShowSearchIcon = v) } }
+                            SettingsToggleItem(
+                                title = "إظهار نص التلميح (ابحث في السجل)",
+                                icon = Icons.Default.TextFields,
+                                iconColor = SettingsBadgeColors.Purple,
+                                checked = settings.recentsShowSearchHint,
+                                showDividerAfter = true,
+                            ) { v -> onUpdateSettings { it.copy(recentsShowSearchHint = v) } }
+                            SettingsToggleItem(
+                                title = "إظهار زر مسح البحث (×)",
+                                icon = Icons.Default.Close,
+                                iconColor = SettingsBadgeColors.Slate,
+                                checked = settings.recentsShowSearchClear,
+                                showDividerAfter = false,
+                            ) { v -> onUpdateSettings { it.copy(recentsShowSearchClear = v) } }
+                        }
+                    }
+                }
+            }
+
+            // 2c. Top Filter Bar Visibility (4 core filters locked in place)
+            item {
+                val hiddenFilters = remember(settings.recentsHiddenFiltersCsv) { settings.hiddenRecentsFilters() }
+                val fixedFilters = remember { CallFilter.entries.filter { it in AppSettings.FIXED_RECENTS_FILTERS } }
+                val extraFilters = remember { CallFilter.entries.filter { it !in AppSettings.FIXED_RECENTS_FILTERS } }
+                SettingsSectionHeader("شريط الفلاتر أعلى السجل")
+                SettingsSectionCard(title = "شريط الفلاتر", cornerDp = cornerDp, icon = Icons.Default.FilterList, showHeader = false) {
+                    Text(
+                        "الفلاتر الأساسية ثابتة في أماكنها ولا يمكن إخفاؤها:",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = settingsAccent(),
+                    )
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        fixedFilters.forEach { f ->
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
+                                modifier = Modifier.semantics(mergeDescendants = true) {
+                                    contentDescription = "${f.labelAr} ثابت ولا يمكن إخفاؤه"
+                                }.testTag("recents_filter_fixed_${f.name.lowercase()}"),
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    Icon(Icons.Default.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(14.dp))
+                                    Text(f.labelAr, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                                }
+                            }
+                        }
+                    }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+                    Text(
+                        "الفلاتر الإضافية (اضغط لإظهار أو إخفاء):",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        extraFilters.forEach { f ->
+                            val visible = f !in hiddenFilters
+                            FilterChip(
+                                selected = visible,
+                                onClick = {
+                                    val next = if (visible) hiddenFilters + f else hiddenFilters - f
+                                    onUpdateSettings { it.copy(recentsHiddenFiltersCsv = next.joinToString(",") { item -> item.name }) }
+                                },
+                                leadingIcon = if (visible) ({ Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }) else null,
+                                label = { Text(f.labelAr, fontWeight = if (visible) FontWeight.Bold else FontWeight.Medium) },
+                                shape = RoundedCornerShape(50),
+                                border = null,
+                                colors = chipColors,
+                                modifier = Modifier.testTag("recents_filter_toggle_${f.name.lowercase()}"),
+                            )
+                        }
+                    }
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(
+                            onClick = { onUpdateSettings { it.copy(recentsHiddenFiltersCsv = "") } },
+                            modifier = Modifier.weight(1f).testTag("recents_filters_show_all"),
+                        ) { Text("إظهار الكل") }
+                        OutlinedButton(
+                            onClick = { onUpdateSettings { it.copy(recentsHiddenFiltersCsv = extraFilters.joinToString(",") { item -> item.name }) } },
+                            modifier = Modifier.weight(1f).testTag("recents_filters_core_only"),
+                        ) { Text("الأساسية فقط") }
                     }
                 }
             }

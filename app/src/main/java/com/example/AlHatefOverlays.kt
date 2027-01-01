@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Context
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
@@ -19,17 +20,21 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.model.ContactEntry
 import com.example.data.repository.ContactEditorHelper
 import com.example.system.FloatingPreviewOverlay
 import com.example.ui.components.LtrPhoneText
 import com.example.ui.screens.ContactDetailSheet
 import com.example.ui.viewmodel.AlHatefViewModel
+import com.example.util.ArabicPhoneUtils
 
 internal class OverlayPermissionState(
     val hasPermission: Boolean,
@@ -139,13 +144,35 @@ internal fun AlHatefOverlays(
     }
 
     pendingConfirm?.let { (number, _) ->
+        val allContacts by viewModel.allContacts.collectAsStateWithLifecycle()
+        val matchedName = remember(number, allContacts) {
+            allContacts.firstOrNull { c ->
+                ArabicPhoneUtils.numbersMatch(c.primaryNumber, number) ||
+                    c.numbers.any { ArabicPhoneUtils.numbersMatch(it.number, number) }
+            }?.displayName?.takeIf { it.isNotBlank() }
+        }
         AlertDialog(
             onDismissRequest = { viewModel.dismissPendingCall() },
             title = { Text("تأكيد إجراء المكالمة") },
             text = {
-                Column {
-                    Text("هل تريد الاتصال بالرقم التالي؟")
-                    LtrPhoneText(number, style = MaterialTheme.typography.titleMedium)
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (matchedName != null) {
+                        Text("هل تريد الاتصال بـ:")
+                        Text(
+                            text = matchedName,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        LtrPhoneText(
+                            number = number,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    } else {
+                        Text("هل تريد الاتصال بالرقم التالي؟")
+                        LtrPhoneText(number, style = MaterialTheme.typography.titleMedium)
+                    }
                 }
             },
             confirmButton = { Button(onClick = { viewModel.confirmPendingCall() }) { Text("نعم، اتصال") } },

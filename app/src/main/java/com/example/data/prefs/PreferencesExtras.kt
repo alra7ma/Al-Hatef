@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import com.example.data.model.AnswerStyle
 import com.example.data.model.AppSettings
 import com.example.data.model.DEFAULT_INCALL_BTN_ORDER_CSV
+import com.example.data.model.SwipeAction
 
 internal object PreferencesExtraKeys {
     val ANSWER_STYLE = stringPreferencesKey("answer_style")
@@ -96,7 +97,24 @@ internal object PreferencesExtraKeys {
     val INCALL_OUTGOING_BG_STYLE = stringPreferencesKey("incall_outgoing_bg_style")
     val INCALL_OUTGOING_BG_URI = stringPreferencesKey("incall_outgoing_bg_uri")
     val CONTACTS_TAP_ACTION = stringPreferencesKey("contacts_tap_action")
+    val CONTACTS_SWIPE_RIGHT = stringPreferencesKey("contacts_swipe_right_action")
+    val CONTACTS_SWIPE_LEFT = stringPreferencesKey("contacts_swipe_left_action")
     val RECENTS_TAP_ACTION = stringPreferencesKey("recents_tap_action")
+    val RECENTS_HIDDEN_FILTERS_CSV = stringPreferencesKey("recents_hidden_filters_csv")
+    val RECENTS_SHOW_COUNT_HEADER = booleanPreferencesKey("recents_show_count_header")
+    val RECENTS_SHOW_SEARCH_BAR = booleanPreferencesKey("recents_show_search_bar")
+    val RECENTS_SHOW_SEARCH_ICON = booleanPreferencesKey("recents_show_search_icon")
+    val RECENTS_SHOW_SEARCH_HINT = booleanPreferencesKey("recents_show_search_hint")
+    val RECENTS_SHOW_SEARCH_CLEAR = booleanPreferencesKey("recents_show_search_clear")
+    val CONTACTS_SHOW_FILTER_BAR = booleanPreferencesKey("contacts_show_filter_bar")
+    val CONTACTS_HIDDEN_FILTER_TAGS_CSV = stringPreferencesKey("contacts_hidden_filter_tags_csv")
+    val CONTACTS_SHOW_EXPORT_VCF_CHIP = booleanPreferencesKey("contacts_show_export_vcf_chip")
+    val CONTACTS_SHOW_COUNT_HEADER = booleanPreferencesKey("contacts_show_count_header")
+    val CONTACTS_SHOW_SEARCH_BAR = booleanPreferencesKey("contacts_show_search_bar")
+    val CONTACTS_SHOW_SEARCH_ICON = booleanPreferencesKey("contacts_show_search_icon")
+    val CONTACTS_SHOW_SEARCH_HINT = booleanPreferencesKey("contacts_show_search_hint")
+    val CONTACTS_SHOW_SEARCH_CLEAR = booleanPreferencesKey("contacts_show_search_clear")
+    val CONTACTS_SHOW_LETTER_INDEX = booleanPreferencesKey("contacts_show_letter_index")
 
     val RECORDINGS_FOLDER_URI = stringPreferencesKey("recordings_folder_uri")
     val BACKUPS_FOLDER_URI = stringPreferencesKey("backups_folder_uri")
@@ -208,7 +226,24 @@ internal fun MutablePreferences.writeSettingsExtras(updated: AppSettings) {
     this[k.INCALL_OUTGOING_BG_STYLE] = updated.inCallOutgoingBgStyle
     this[k.INCALL_OUTGOING_BG_URI] = updated.inCallOutgoingBgUri
     this[k.CONTACTS_TAP_ACTION] = updated.contactsTapAction
+    this[k.CONTACTS_SWIPE_RIGHT] = updated.contactsSwipeRightAction.name
+    this[k.CONTACTS_SWIPE_LEFT] = updated.contactsSwipeLeftAction.name
     this[k.RECENTS_TAP_ACTION] = updated.recentsTapAction
+    this[k.RECENTS_HIDDEN_FILTERS_CSV] = updated.recentsHiddenFiltersCsv
+    this[k.RECENTS_SHOW_COUNT_HEADER] = updated.recentsShowCountHeader
+    this[k.RECENTS_SHOW_SEARCH_BAR] = updated.recentsShowSearchBar
+    this[k.RECENTS_SHOW_SEARCH_ICON] = updated.recentsShowSearchIcon
+    this[k.RECENTS_SHOW_SEARCH_HINT] = updated.recentsShowSearchHint
+    this[k.RECENTS_SHOW_SEARCH_CLEAR] = updated.recentsShowSearchClear
+    this[k.CONTACTS_SHOW_FILTER_BAR] = updated.contactsShowFilterBar
+    this[k.CONTACTS_HIDDEN_FILTER_TAGS_CSV] = updated.contactsHiddenFilterTagsCsv
+    this[k.CONTACTS_SHOW_EXPORT_VCF_CHIP] = updated.contactsShowExportVcfChip
+    this[k.CONTACTS_SHOW_COUNT_HEADER] = updated.contactsShowCountHeader
+    this[k.CONTACTS_SHOW_SEARCH_BAR] = updated.contactsShowSearchBar
+    this[k.CONTACTS_SHOW_SEARCH_ICON] = updated.contactsShowSearchIcon
+    this[k.CONTACTS_SHOW_SEARCH_HINT] = updated.contactsShowSearchHint
+    this[k.CONTACTS_SHOW_SEARCH_CLEAR] = updated.contactsShowSearchClear
+    this[k.CONTACTS_SHOW_LETTER_INDEX] = updated.contactsShowLetterIndex
     this[k.RECORDINGS_FOLDER_URI] = updated.recordingsFolderUri
     this[k.BACKUPS_FOLDER_URI] = updated.backupsFolderUri
     this[k.CALL_RECORDING_SOURCE] = updated.callRecordingSource
@@ -327,7 +362,24 @@ internal fun Preferences.applySettingsExtras(base: AppSettings): AppSettings {
         inCallOutgoingBgStyle = this[k.INCALL_OUTGOING_BG_STYLE] ?: "",
         inCallOutgoingBgUri = this[k.INCALL_OUTGOING_BG_URI] ?: "",
         contactsTapAction = this[k.CONTACTS_TAP_ACTION] ?: "DETAILS",
+        contactsSwipeRightAction = runCatching { SwipeAction.valueOf(this[k.CONTACTS_SWIPE_RIGHT] ?: "") }.getOrDefault(base.contactsSwipeRightAction),
+        contactsSwipeLeftAction = runCatching { SwipeAction.valueOf(this[k.CONTACTS_SWIPE_LEFT] ?: "") }.getOrDefault(base.contactsSwipeLeftAction),
         recentsTapAction = this[k.RECENTS_TAP_ACTION] ?: "DETAILS",
+        recentsHiddenFiltersCsv = this[k.RECENTS_HIDDEN_FILTERS_CSV] ?: "",
+        recentsShowCountHeader = this[k.RECENTS_SHOW_COUNT_HEADER] ?: true,
+        recentsShowSearchBar = this[k.RECENTS_SHOW_SEARCH_BAR] ?: true,
+        recentsShowSearchIcon = this[k.RECENTS_SHOW_SEARCH_ICON] ?: true,
+        recentsShowSearchHint = this[k.RECENTS_SHOW_SEARCH_HINT] ?: true,
+        recentsShowSearchClear = this[k.RECENTS_SHOW_SEARCH_CLEAR] ?: true,
+        contactsShowFilterBar = this[k.CONTACTS_SHOW_FILTER_BAR] ?: true,
+        contactsHiddenFilterTagsCsv = this[k.CONTACTS_HIDDEN_FILTER_TAGS_CSV] ?: "",
+        contactsShowExportVcfChip = this[k.CONTACTS_SHOW_EXPORT_VCF_CHIP] ?: true,
+        contactsShowCountHeader = this[k.CONTACTS_SHOW_COUNT_HEADER] ?: true,
+        contactsShowSearchBar = this[k.CONTACTS_SHOW_SEARCH_BAR] ?: true,
+        contactsShowSearchIcon = this[k.CONTACTS_SHOW_SEARCH_ICON] ?: true,
+        contactsShowSearchHint = this[k.CONTACTS_SHOW_SEARCH_HINT] ?: true,
+        contactsShowSearchClear = this[k.CONTACTS_SHOW_SEARCH_CLEAR] ?: true,
+        contactsShowLetterIndex = this[k.CONTACTS_SHOW_LETTER_INDEX] ?: true,
         recordingsFolderUri = this[k.RECORDINGS_FOLDER_URI] ?: "",
         backupsFolderUri = this[k.BACKUPS_FOLDER_URI] ?: "",
         callRecordingSource = this[k.CALL_RECORDING_SOURCE] ?: "AUTO",

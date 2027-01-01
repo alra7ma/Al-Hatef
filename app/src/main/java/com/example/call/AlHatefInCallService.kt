@@ -415,7 +415,7 @@ class AlHatefInCallService : InCallService() {
             .setVisibility(visibility)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
-            .setSilent(true)
+            .setSilent(!st.isIncoming)
             .setContentIntent(contentPi)
 
         val nm = getSystemService(NotificationManager::class.java)

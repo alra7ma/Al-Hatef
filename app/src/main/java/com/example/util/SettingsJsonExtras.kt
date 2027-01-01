@@ -2,6 +2,8 @@ package com.example.util
 
 import com.example.data.model.AnswerStyle
 import com.example.data.model.AppSettings
+import com.example.data.model.CallFilter
+import com.example.data.model.SwipeAction
 import org.json.JSONObject
 
 internal object SettingsJsonExtras {
@@ -81,7 +83,24 @@ internal object SettingsJsonExtras {
         o.put("inCallOutgoingBgStyle", s.inCallOutgoingBgStyle)
         o.put("inCallOutgoingBgUri", s.inCallOutgoingBgUri)
         o.put("contactsTapAction", s.contactsTapAction)
+        o.put("contactsSwipeRightAction", s.contactsSwipeRightAction.name)
+        o.put("contactsSwipeLeftAction", s.contactsSwipeLeftAction.name)
         o.put("recentsTapAction", s.recentsTapAction)
+        o.put("recentsHiddenFiltersCsv", s.recentsHiddenFiltersCsv)
+        o.put("recentsShowCountHeader", s.recentsShowCountHeader)
+        o.put("recentsShowSearchBar", s.recentsShowSearchBar)
+        o.put("recentsShowSearchIcon", s.recentsShowSearchIcon)
+        o.put("recentsShowSearchHint", s.recentsShowSearchHint)
+        o.put("recentsShowSearchClear", s.recentsShowSearchClear)
+        o.put("contactsShowFilterBar", s.contactsShowFilterBar)
+        o.put("contactsHiddenFilterTagsCsv", s.contactsHiddenFilterTagsCsv)
+        o.put("contactsShowExportVcfChip", s.contactsShowExportVcfChip)
+        o.put("contactsShowCountHeader", s.contactsShowCountHeader)
+        o.put("contactsShowSearchBar", s.contactsShowSearchBar)
+        o.put("contactsShowSearchIcon", s.contactsShowSearchIcon)
+        o.put("contactsShowSearchHint", s.contactsShowSearchHint)
+        o.put("contactsShowSearchClear", s.contactsShowSearchClear)
+        o.put("contactsShowLetterIndex", s.contactsShowLetterIndex)
         o.put("recordingsFolderUri", s.recordingsFolderUri)
         o.put("backupsFolderUri", s.backupsFolderUri)
         o.put("callRecordingSource", s.callRecordingSource)
@@ -203,7 +222,29 @@ internal object SettingsJsonExtras {
         inCallOutgoingBgStyle = o.optString("inCallOutgoingBgStyle", base.inCallOutgoingBgStyle),
         inCallOutgoingBgUri = o.optString("inCallOutgoingBgUri", base.inCallOutgoingBgUri),
         contactsTapAction = o.optString("contactsTapAction", base.contactsTapAction).takeIf { it in setOf("DETAILS", "CALL") } ?: "DETAILS",
+        contactsSwipeRightAction = runCatching { SwipeAction.valueOf(o.optString("contactsSwipeRightAction")) }.getOrDefault(base.contactsSwipeRightAction),
+        contactsSwipeLeftAction = runCatching { SwipeAction.valueOf(o.optString("contactsSwipeLeftAction")) }.getOrDefault(base.contactsSwipeLeftAction),
         recentsTapAction = o.optString("recentsTapAction", base.recentsTapAction).takeIf { it in setOf("DETAILS", "CALL") } ?: "DETAILS",
+        recentsHiddenFiltersCsv = o.optString("recentsHiddenFiltersCsv", base.recentsHiddenFiltersCsv)
+            .split(",")
+            .mapNotNull { raw -> runCatching { CallFilter.valueOf(raw.trim()) }.getOrNull() }
+            .filter { it !in AppSettings.FIXED_RECENTS_FILTERS }
+            .distinct()
+            .joinToString(",") { it.name },
+        recentsShowCountHeader = o.optBoolean("recentsShowCountHeader", base.recentsShowCountHeader),
+        recentsShowSearchBar = o.optBoolean("recentsShowSearchBar", base.recentsShowSearchBar),
+        recentsShowSearchIcon = o.optBoolean("recentsShowSearchIcon", base.recentsShowSearchIcon),
+        recentsShowSearchHint = o.optBoolean("recentsShowSearchHint", base.recentsShowSearchHint),
+        recentsShowSearchClear = o.optBoolean("recentsShowSearchClear", base.recentsShowSearchClear),
+        contactsShowFilterBar = o.optBoolean("contactsShowFilterBar", base.contactsShowFilterBar),
+        contactsHiddenFilterTagsCsv = o.optString("contactsHiddenFilterTagsCsv", base.contactsHiddenFilterTagsCsv),
+        contactsShowExportVcfChip = o.optBoolean("contactsShowExportVcfChip", base.contactsShowExportVcfChip),
+        contactsShowCountHeader = o.optBoolean("contactsShowCountHeader", base.contactsShowCountHeader),
+        contactsShowSearchBar = o.optBoolean("contactsShowSearchBar", base.contactsShowSearchBar),
+        contactsShowSearchIcon = o.optBoolean("contactsShowSearchIcon", base.contactsShowSearchIcon),
+        contactsShowSearchHint = o.optBoolean("contactsShowSearchHint", base.contactsShowSearchHint),
+        contactsShowSearchClear = o.optBoolean("contactsShowSearchClear", base.contactsShowSearchClear),
+        contactsShowLetterIndex = o.optBoolean("contactsShowLetterIndex", base.contactsShowLetterIndex),
         recordingsFolderUri = o.optString("recordingsFolderUri", base.recordingsFolderUri),
         backupsFolderUri = o.optString("backupsFolderUri", base.backupsFolderUri),
         callRecordingSource = o.optString("callRecordingSource", base.callRecordingSource)

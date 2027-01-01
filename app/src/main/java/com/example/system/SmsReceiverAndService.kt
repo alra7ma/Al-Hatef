@@ -81,6 +81,8 @@ class SmsDeliverReceiver : BroadcastReceiver() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val ch = NotificationChannel(CHANNEL_ID, "الرسائل النصية SMS", NotificationManager.IMPORTANCE_HIGH).apply {
                 description = "إشعارات الرسائل النصية الواردة"
+                enableVibration(true)
+                lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
             }
             nm.createNotificationChannel(ch)
         }
@@ -110,8 +112,9 @@ class SmsDeliverReceiver : BroadcastReceiver() {
             .setContentTitle(ArabicPhoneUtils.formatLtr(address))
             .setContentText(body)
             .setStyle(style)
-            .setCategory(if (useChatStyle) NotificationCompat.CATEGORY_MESSAGE else null)
+            .setCategory(NotificationCompat.CATEGORY_MESSAGE)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setAutoCancel(true)
             .setContentIntent(pi)
             .build()

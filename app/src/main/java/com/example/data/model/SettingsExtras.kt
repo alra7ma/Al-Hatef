@@ -74,3 +74,33 @@ fun formatLastNameFirst(displayName: String): String {
     if (parts.size < 2) return trimmed
     return "${parts.last()} ${parts.dropLast(1).joinToString(" ")}"
 }
+
+val FIXED_RECENTS_FILTERS: Set<CallFilter> = setOf(
+    CallFilter.ALL,
+    CallFilter.MISSED,
+    CallFilter.INCOMING,
+    CallFilter.OUTGOING,
+)
+
+fun AppSettings.hiddenRecentsFilters(): Set<CallFilter> = recentsHiddenFiltersCsv
+    .split(",")
+    .mapNotNull { raw -> runCatching { CallFilter.valueOf(raw.trim()) }.getOrNull() }
+    .filter { it !in FIXED_RECENTS_FILTERS }
+    .toSet()
+
+fun AppSettings.visibleRecentsFilters(): List<CallFilter> {
+    val hidden = hiddenRecentsFilters()
+    return CallFilter.entries.filter { it in FIXED_RECENTS_FILTERS || it !in hidden }
+}
+
+fun AppSettings.hiddenContactsFilterTags(): Set<String> = contactsHiddenFilterTagsCsv
+    .split(",")
+    .map { it.trim() }
+    .filter { it.isNotEmpty() }
+    .toSet()
+
+fun AppSettings.visibleContactsFilterTags(): List<String> {
+    if (!contactsShowFilterBar) return emptyList()
+    val hidden = hiddenContactsFilterTags()
+    return customTags().filter { it !in hidden }
+}

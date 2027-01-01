@@ -78,6 +78,7 @@ internal fun PreviewCallLogCard(
     interactive: Boolean = false,
     onCardClick: (() -> Unit)? = null,
     onCallClick: (() -> Unit)? = null,
+    onAvatarClick: (() -> Unit)? = null,
     onSwipeAction: ((SwipeAction) -> Unit)? = null,
 ) {
     val density = LocalDensity.current
@@ -161,7 +162,12 @@ internal fun PreviewCallLogCard(
             horizontalArrangement = Arrangement.spacedBy(9.dp),
         ) {
             if (settings.showAvatars) {
-                Box(contentAlignment = Alignment.Center) {
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .then(if (interactive && onAvatarClick != null) Modifier.clickable(onClick = onAvatarClick) else Modifier),
+                    contentAlignment = Alignment.Center,
+                ) {
                     PreviewContactAvatar(
                         photoUri = item.photoUri,
                         label = (rawName ?: item.number).take(1),

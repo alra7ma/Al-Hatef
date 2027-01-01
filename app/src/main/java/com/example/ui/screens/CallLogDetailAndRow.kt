@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.CallMade
@@ -47,6 +48,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -59,6 +61,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -255,6 +258,7 @@ internal fun SwipeableCallLogRow(
     onAction: (SwipeAction) -> Unit,
     onClick: () -> Unit,
     onCallClick: () -> Unit,
+    onAvatarClick: () -> Unit = onClick,
 ) {
     val dismissState = rememberSwipeToDismissBoxState()
     val latestOnAction by rememberUpdatedState(onAction)
@@ -333,13 +337,23 @@ internal fun SwipeableCallLogRow(
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 if (settings.showAvatars) {
-                    ContactAvatar(
-                        name = log.cachedName ?: log.number,
-                        photoUri = log.photoUri,
-                        size = avatarDp,
-                        isStarred = log.isStarred,
-                        softPastel = true,
-                    )
+                    Box(
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .clip(CircleShape)
+                            .clickable(onClick = onAvatarClick)
+                            .semantics { contentDescription = "تفاصيل ${log.cachedName ?: log.number}" }
+                            .testTag("recents_avatar_details"),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        ContactAvatar(
+                            name = log.cachedName ?: log.number,
+                            photoUri = log.photoUri,
+                            size = avatarDp,
+                            isStarred = log.isStarred,
+                            softPastel = true,
+                        )
+                    }
                 }
                 Column(
                     modifier = Modifier.weight(1f),
@@ -431,7 +445,7 @@ internal fun SwipeableCallLogRow(
     )
 }
 
-private fun swipeActionColor(action: SwipeAction): Color = when (action) {
+internal fun swipeActionColor(action: SwipeAction): Color = when (action) {
     SwipeAction.CALL -> CallIncomingGreen
     SwipeAction.WHATSAPP -> WhatsAppGreen
     SwipeAction.SMS, SwipeAction.COPY -> CallOutgoingBlue

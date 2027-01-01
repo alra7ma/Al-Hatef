@@ -51,6 +51,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
@@ -63,8 +73,14 @@ import androidx.compose.ui.unit.dp
 import com.example.data.model.AppSettings
 import com.example.ui.components.WhatsAppBrandIcon
 import com.example.ui.components.appCardBorder
+import com.example.ui.components.clearContactPhotoCache
 import com.example.ui.screens.ToolsSubScreenScaffold
 import com.example.util.ArabicPhoneUtils
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.FileOutputStream
 
 @Composable
 fun MyCardQrScreen(
@@ -75,6 +91,8 @@ fun MyCardQrScreen(
     onShowMessage: (String) -> Unit = {},
     onBack: () -> Unit,
 ) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
     var name by rememberSaveable { mutableStateOf(settings.myCardName) }
     var phone by rememberSaveable { mutableStateOf(settings.myCardPhone) }
@@ -83,6 +101,24 @@ fun MyCardQrScreen(
     var showQr by rememberSaveable { mutableStateOf(true) }
     var hasUserEdited by rememberSaveable { mutableStateOf(false) }
     var justSaved by remember { mutableStateOf(false) }
+
+    val currentPhotoUri by rememberUpdatedState(settings.myCardPhotoUri)
+    val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val savedUri = withContext(Dispatchers.IO) {
+                    saveMyCardPhoto(context, uri, currentPhotoUri)
+                }
+                if (savedUri != null) {
+                    clearContactPhotoCache()
+                    onUpdateSettings { it.copy(myCardPhotoUri = savedUri) }
+                    onShowMessage("تم تحديث صورة بطاقتك الشخصية")
+                } else {
+                    onShowMessage("تعذر حفظ الصورة المختارة")
+                }
+            }
+        }
+    }
 
     // Keep fields synced when DataStore finishes loading initially, without wiping active user typing
     LaunchedEffect(settings.myCardName, settings.myCardPhone, settings.myCardEmail, settings.myCardOrg) {
@@ -152,10 +188,25 @@ fun MyCardQrScreen(
                     phone = cleanPhone,
                     email = cleanEmail,
                     org = cleanOrg,
+                    photoUri = settings.myCardPhotoUri,
                     vcard = vcard,
                     isDirty = isDirty,
                     showQr = showQr,
                     onToggleQr = { showQr = !showQr },
+                    onPickPhoto = {
+                        runCatching {
+                            photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                        }.onFailure {
+                            onShowMessage("تعذر فتح معرض الصور")
+                        }
+                    },
+                    onRemovePhoto = {
+                        val oldUri = settings.myCardPhotoUri
+                        clearContactPhotoCache()
+                        onUpdateSettings { it.copy(myCardPhotoUri = "") }
+                        scope.launch(Dispatchers.IO) { deleteMyCardPhoto(context, oldUri) }
+                        onShowMessage("تمت إزالة صورة بطاقتك الشخصية")
+                    },
                 )
             }
 
@@ -343,6 +394,43 @@ fun MyCardQrScreen(
                     }
                 }
             }
+        }
+    }
+}
+
+private fun saveMyCardPhoto(context: Context, sourceUri: Uri, previousUri: String): String? = runCatching {
+    val maxPx = 720
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    context.contentResolver.openInputStream(sourceUri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+    var sample = 1
+    val largest = maxOf(bounds.outWidth, bounds.outHeight)
+    while (largest / (sample * 2) >= maxPx) sample *= 2
+    val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+    val decoded = context.contentResolver.openInputStream(sourceUri)?.use { BitmapFactory.decodeStream(it, null, opts) }
+        ?: return null
+    val scaled = if (maxOf(decoded.width, decoded.height) > maxPx) {
+        val ratio = maxPx.toFloat() / maxOf(decoded.width, decoded.height).toFloat()
+        Bitmap.createScaledBitmap(decoded, (decoded.width * ratio).toInt().coerceAtLeast(1), (decoded.height * ratio).toInt().coerceAtLeast(1), true)
+    } else decoded
+    val outFile = File(context.filesDir, "my_card_photo_${System.currentTimeMillis()}.jpg")
+    FileOutputStream(outFile).use { scaled.compress(Bitmap.CompressFormat.JPEG, 88, it) }
+    if (scaled !== decoded) decoded.recycle()
+    scaled.recycle()
+    deleteMyCardPhoto(context, previousUri)
+    Uri.fromFile(outFile).toString()
+}.getOrNull()
+
+private fun deleteMyCardPhoto(context: Context, photoUri: String) {
+    if (photoUri.isBlank()) return
+    runCatching {
+        val parsed = Uri.parse(photoUri)
+        if (parsed.scheme != "file") return
+        val path = parsed.path ?: return
+        val file = File(path)
+        val root = context.filesDir.canonicalPath + File.separator
+        if (file.canonicalPath.startsWith(root) && file.name.startsWith("my_card_photo_")) {
+            file.delete()
         }
     }
 }

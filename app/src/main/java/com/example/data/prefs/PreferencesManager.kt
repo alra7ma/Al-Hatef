@@ -122,6 +122,7 @@ class PreferencesManager(private val context: Context) {
         val MY_CARD_PHONE = stringPreferencesKey("my_card_phone")
         val MY_CARD_EMAIL = stringPreferencesKey("my_card_email")
         val MY_CARD_ORG = stringPreferencesKey("my_card_org")
+        val MY_CARD_PHOTO_URI = stringPreferencesKey("my_card_photo_uri")
         val SHOW_MY_CARD_IN_CONTACTS = booleanPreferencesKey("show_my_card_in_contacts")
         val INTL_RATE = doublePreferencesKey("intl_rate")
         val LAST_CALL_NUMBER = stringPreferencesKey("last_call_number")
@@ -278,6 +279,7 @@ class PreferencesManager(private val context: Context) {
             prefs[Keys.MY_CARD_PHONE] = updated.myCardPhone
             prefs[Keys.MY_CARD_EMAIL] = updated.myCardEmail
             prefs[Keys.MY_CARD_ORG] = updated.myCardOrg
+            prefs[Keys.MY_CARD_PHOTO_URI] = updated.myCardPhotoUri
             prefs[Keys.SHOW_MY_CARD_IN_CONTACTS] = updated.showMyCardInContacts
             prefs[Keys.INTL_RATE] = updated.intlRatePerMin
             prefs[Keys.LAST_CALL_NUMBER] = updated.lastCallNumber
@@ -410,6 +412,7 @@ class PreferencesManager(private val context: Context) {
         myCardPhone = this[Keys.MY_CARD_PHONE] ?: "",
         myCardEmail = this[Keys.MY_CARD_EMAIL] ?: "",
         myCardOrg = this[Keys.MY_CARD_ORG] ?: "",
+        myCardPhotoUri = this[Keys.MY_CARD_PHOTO_URI] ?: "",
         showMyCardInContacts = this[Keys.SHOW_MY_CARD_IN_CONTACTS] ?: true,
         intlRatePerMin = this[Keys.INTL_RATE] ?: 5.0,
         lastCallNumber = this[Keys.LAST_CALL_NUMBER] ?: "",

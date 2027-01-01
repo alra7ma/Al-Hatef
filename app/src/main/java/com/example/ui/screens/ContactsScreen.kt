@@ -75,6 +75,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -101,6 +102,9 @@ import androidx.compose.ui.unit.sp
 import com.example.data.model.AppSettings
 import com.example.data.model.ContactEntry
 import com.example.data.model.CrmStage
+import com.example.data.model.SwipeAction
+import com.example.data.model.hiddenContactsFilterTags
+import com.example.data.model.visibleContactsFilterTags
 import com.example.ui.components.AppCardShape
 import com.example.ui.components.AppScreenHeader
 import com.example.ui.components.AppSearchPill
@@ -109,6 +113,7 @@ import com.example.ui.components.appFilterChipColors
 import com.example.ui.components.ContactAvatar
 import com.example.ui.components.CopyableText
 import com.example.ui.components.EmptyCallsIllustration
+import com.example.ui.components.LocalContactPhoto
 import com.example.ui.components.LtrPhoneText
 import com.example.ui.components.PermissionRequestBanner
 import com.example.ui.components.VisualCardMatrix
@@ -143,6 +148,9 @@ fun ContactsScreen(
     onOpenContact: (ContactEntry) -> Unit,
     onCall: (String, Int) -> Unit,
     onWhatsApp: (String) -> Unit,
+    onSms: (String) -> Unit = {},
+    onCopy: (String) -> Unit = {},
+    onBlock: (String) -> Unit = {},
     onAddContact: (String, String, String, String, String, String, String, String, String, String, String?, Int) -> Unit,
     onExportVcf: () -> Unit,
     onOpenSettings: () -> Unit = {},
@@ -154,27 +162,34 @@ fun ContactsScreen(
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
 
+    val hiddenFilterTags = remember(settings.contactsHiddenFilterTagsCsv) { settings.hiddenContactsFilterTags() }
+    val visibleTags = remember(settings.customTagsCsv, settings.contactsShowFilterBar, settings.contactsHiddenFilterTagsCsv) {
+        settings.visibleContactsFilterTags()
+    }
+    val effectiveTag = if (!settings.contactsShowFilterBar || selectedTag in hiddenFilterTags) "" else selectedTag
+    LaunchedEffect(selectedTag, settings.contactsShowFilterBar, hiddenFilterTags) {
+        if (selectedTag.isNotBlank() && (!settings.contactsShowFilterBar || selectedTag in hiddenFilterTags)) onTagSelect("")
+    }
+
+    val effectiveQuery = if (settings.contactsShowSearchBar) query else ""
+    LaunchedEffect(settings.contactsShowSearchBar) { if (!settings.contactsShowSearchBar && query.isNotEmpty()) onQueryChange("") }
     val filtered by produceState(
         initialValue = emptyList<ContactEntry>(),
-        contacts,
-        callCounts,
-        query,
-        selectedTag,
-        showArchived,
+        contacts, callCounts, effectiveQuery, effectiveTag, showArchived,
     ) {
         value = withContext(Dispatchers.Default) {
-            val hasQuery = query.isNotBlank()
+            val hasQuery = effectiveQuery.isNotBlank()
             val base = ArrayList<ContactEntry>(minOf(contacts.size, 256))
             for (i in contacts.indices) {
                 if ((i and 1023) == 0) coroutineContext.ensureActive()
                 val c = contacts[i]
                 if (c.isVaulted) continue
                 if (showArchived != c.isArchived) continue
-                if (selectedTag.isNotBlank() && c.customTag != selectedTag) continue
+                if (effectiveTag.isNotBlank() && c.customTag != effectiveTag) continue
                 if (hasQuery) {
                     val extra = "${c.notes} ${c.organization} ${c.jobTitle} ${c.customTag}"
-                    val matched = ArabicPhoneUtils.matchesQuery(query, c.displayName, c.primaryNumber, extra) ||
-                        c.numbers.any { ArabicPhoneUtils.matchesQuery(query, "", it.number) }
+                    val matched = ArabicPhoneUtils.matchesQuery(effectiveQuery, c.displayName, c.primaryNumber, extra) ||
+                        c.numbers.any { ArabicPhoneUtils.matchesQuery(effectiveQuery, "", it.number) }
                     if (!matched) continue
                 }
                 base.add(c)
@@ -200,7 +215,7 @@ fun ContactsScreen(
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         AppScreenHeader(
             title = if (showArchived) "الأرشيف" else "جهات الاتصال",
-            subtitle = "${filtered.size} جهة اتصال",
+            subtitle = if (settings.contactsShowCountHeader) "${filtered.size} جهة اتصال" else null,
         ) {
             IconButton(onClick = onToggleGrid) {
                 Icon(if (settings.showContactGrid) Icons.AutoMirrored.Filled.ViewList else Icons.Default.GridView, contentDescription = "تغيير العرض")
@@ -223,37 +238,45 @@ fun ContactsScreen(
             )
         }
 
-        AppSearchPill(
-            query = query,
-            onQueryChange = onQueryChange,
-            placeholder = "ابحث في جهات الاتصال",
-            clearContentDescription = "مسح",
-            modifier = Modifier.padding(vertical = 4.dp),
-        )
+        if (settings.contactsShowSearchBar) {
+            AppSearchPill(
+                query = query,
+                onQueryChange = onQueryChange,
+                placeholder = "ابحث في جهات الاتصال",
+                clearContentDescription = "مسح",
+                showLeadingIcon = settings.contactsShowSearchIcon,
+                showPlaceholder = settings.contactsShowSearchHint,
+                showClearButton = settings.contactsShowSearchClear,
+                modifier = Modifier.padding(vertical = 4.dp),
+            )
+        }
 
-        val customTags = remember(settings.customTagsCsv) { settings.customTags() }
-        val chipColors = appFilterChipColors()
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 6.dp)) {
-            items(customTags, key = { it }) { tag ->
-                val selected = selectedTag == tag
-                FilterChip(
-                    selected = selected,
-                    onClick = { onTagSelect(tag) },
-                    label = { Text(tag, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium) },
-                    shape = RoundedCornerShape(50),
-                    border = null,
-                    colors = chipColors,
-                )
-            }
-            item(key = "export_vcf") {
-                FilterChip(
-                    selected = false,
-                    onClick = onExportVcf,
-                    label = { Text("تصدير VCF") },
-                    shape = RoundedCornerShape(50),
-                    border = null,
-                    colors = chipColors,
-                )
+        if (settings.contactsShowFilterBar && (visibleTags.isNotEmpty() || settings.contactsShowExportVcfChip)) {
+            val chipColors = appFilterChipColors()
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 6.dp)) {
+                items(visibleTags, key = { it }) { tag ->
+                    val selected = effectiveTag == tag
+                    FilterChip(
+                        selected = selected,
+                        onClick = { onTagSelect(tag) },
+                        label = { Text(tag, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium) },
+                        shape = RoundedCornerShape(50),
+                        border = null,
+                        colors = chipColors,
+                    )
+                }
+                if (settings.contactsShowExportVcfChip) {
+                    item(key = "export_vcf") {
+                        FilterChip(
+                            selected = false,
+                            onClick = onExportVcf,
+                            label = { Text("تصدير VCF") },
+                            shape = RoundedCornerShape(50),
+                            border = null,
+                            colors = chipColors,
+                        )
+                    }
+                }
             }
         }
 
@@ -277,18 +300,10 @@ fun ContactsScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Surface(
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(44.dp),
-                    ) {
+                    Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primary, modifier = Modifier.size(44.dp)) {
+                        val iconFallback: @Composable () -> Unit = { Icon(Icons.Outlined.Person, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(22.dp)) }
                         Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.Outlined.Person,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onPrimary,
-                                modifier = Modifier.size(22.dp),
-                            )
+                            if (settings.myCardPhotoUri.isNotBlank()) LocalContactPhoto(settings.myCardPhotoUri, "بطاقتي", 44.dp, Modifier.fillMaxSize().clip(CircleShape), iconFallback) else iconFallback()
                         }
                     }
                     Column(modifier = Modifier.weight(1f)) {
@@ -333,8 +348,10 @@ fun ContactsScreen(
                 contentPadding = PaddingValues(vertical = 8.dp),
             ) {
                 items(filtered, key = { it.id }) { contact ->
-                    Card(
-                        onClick = {
+                    ContactGridCard(
+                        contact = contact,
+                        settings = settings,
+                        onCardClick = {
                             if (settings.contactsTapAction == "CALL") {
                                 if (com.example.ui.components.hasMultipleNumbers(contact)) {
                                     numberPickerContact = contact
@@ -345,41 +362,15 @@ fun ContactsScreen(
                                 onOpenContact(contact)
                             }
                         },
-                        shape = AppCardShape,
-                        border = appCardBorder(alpha = 0.45f),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                    ) {
-                        Column(
-                            modifier = Modifier.fillMaxWidth().padding(14.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            ContactAvatar(contact.displayName, contact.photoUri, size = 62.dp, isStarred = contact.isStarred, tag = contact.customTag)
-                            CopyableText(contact.displayName, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            if (settings.contactsShowNumber) {
-                                val extraLabel = extraNumbersLabel(contact.numbers.size)
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    LtrPhoneText(contact.primaryNumber, style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f, fill = false))
-                                    if (extraLabel != null) {
-                                        Text(
-                                            text = extraLabel,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.primary,
-                                            maxLines = 1,
-                                            softWrap = false,
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
+                        onOpenContact = onOpenContact,
+                    )
                 }
             }
         } else {
             Row(modifier = Modifier.weight(1f)) {
                 // Quick Arabic Letter Index Strip (first child in RTL => right edge of screen)
                 val availableLetters = remember(letterIndexMap) { ArabicPhoneUtils.ARABIC_ALPHABET.filter { it in letterIndexMap } }
-                if (availableLetters.size > 3) {
+                if (settings.contactsShowLetterIndex && availableLetters.size > 3) {
                     val latestLetters by rememberUpdatedState(availableLetters)
                     val latestIndexMap by rememberUpdatedState(letterIndexMap)
                     val jumpToOffset: (Float, Float) -> Unit = { yPx, totalHeightPx ->
@@ -452,6 +443,20 @@ fun ContactsScreen(
                             settings = settings,
                             onOpenContact = onOpenContact,
                             onCall = onCall,
+                            onSwipeAction = { c, action ->
+                                val num = c.primaryNumber
+                                when (action) {
+                                    SwipeAction.CALL -> {
+                                        if (com.example.ui.components.hasMultipleNumbers(c)) numberPickerContact = c
+                                        else onCall(num, c.preferredSim)
+                                    }
+                                    SwipeAction.SMS -> onSms(num)
+                                    SwipeAction.WHATSAPP -> onWhatsApp(num)
+                                    SwipeAction.COPY -> onCopy(num)
+                                    SwipeAction.BLOCK -> onBlock(num)
+                                    SwipeAction.NONE -> Unit
+                                }
+                            },
                         )
                     }
                 }

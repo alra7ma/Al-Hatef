@@ -67,7 +67,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.model.AppSettings
+import com.example.data.model.hiddenContactsFilterTags
 import com.example.system.FloatingPreviewData
+import com.example.ui.components.LocalContactPhoto
 import com.example.ui.components.appFilterChipColors
 import com.example.ui.theme.AvatarColors
 import com.example.util.ArabicPhoneUtils
@@ -121,10 +123,15 @@ internal fun VivoContactsViewportContent(
     val avatarSize = settings.avatarSizeDp.coerceIn(32, 60).dp
     val rowPadV = (if (settings.compactDensity) settings.listRowPaddingDp - 3 else settings.listRowPaddingDp).coerceIn(5, 18).dp
     val realContacts by FloatingPreviewData.contacts.collectAsStateWithLifecycle()
-    val tags = remember(settings.customTagsCsv, realContacts) {
-        (settings.customTags() + realContacts.map { it.customTag.trim() }.filter { it.isNotEmpty() }).distinct()
+    val tags = remember(settings.customTagsCsv, settings.contactsShowFilterBar, settings.contactsHiddenFilterTagsCsv, realContacts) {
+        if (!settings.contactsShowFilterBar) emptyList()
+        else {
+            val hidden = settings.hiddenContactsFilterTags()
+            (settings.customTags() + realContacts.map { it.customTag.trim() }.filter { it.isNotEmpty() }).distinct().filter { it !in hidden }
+        }
     }
     var activeTag by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(tags) { if (activeTag != null && activeTag !in tags) activeTag = null }
     var searchQuery by remember { mutableStateOf("") }
     var localGridOverride by remember(settings.showContactGrid) { mutableStateOf(settings.showContactGrid) }
     var selectedContact by remember { mutableStateOf<SampleContactPreviewItem?>(null) }
@@ -189,7 +196,7 @@ internal fun VivoContactsViewportContent(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text("جهات الاتصال", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold, maxLines = 1)
-                        Text("${displayed.size} جهة اتصال", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (settings.contactsShowCountHeader) Text("${displayed.size} جهة اتصال", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(
@@ -212,44 +219,23 @@ internal fun VivoContactsViewportContent(
                     }
                 }
 
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                LaunchedEffect(settings.contactsShowSearchBar) { if (!settings.contactsShowSearchBar) searchQuery = "" }
+                if (settings.contactsShowSearchBar) Surface(
+                    shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surfaceContainerLowest,
                     border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
                     modifier = Modifier.fillMaxWidth().height(38.dp),
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Icon(Icons.Default.Search, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(17.dp))
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        if (settings.contactsShowSearchIcon) Icon(Icons.Default.Search, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(17.dp))
                         Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                            if (searchQuery.isEmpty()) {
-                                Text("ابحث في جهات الاتصال", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-                            }
-                            BasicTextField(
-                                value = searchQuery,
-                                onValueChange = { if (interactive) searchQuery = it },
-                                singleLine = true,
-                                enabled = interactive,
-                                textStyle = TextStyle(color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp),
-                                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                                modifier = Modifier.fillMaxWidth(),
-                            )
+                            if (settings.contactsShowSearchHint && searchQuery.isEmpty()) Text("ابحث في جهات الاتصال", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                            BasicTextField(value = searchQuery, onValueChange = { if (interactive) searchQuery = it }, singleLine = true, enabled = interactive, textStyle = TextStyle(color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp), cursorBrush = SolidColor(MaterialTheme.colorScheme.primary), modifier = Modifier.fillMaxWidth())
                         }
-                        if (searchQuery.isNotEmpty()) {
-                            Icon(
-                                Icons.Default.Close,
-                                contentDescription = "مسح البحث",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(16.dp).clickable { searchQuery = "" },
-                            )
-                        }
+                        if (settings.contactsShowSearchClear && searchQuery.isNotEmpty()) Icon(Icons.Default.Close, contentDescription = "مسح البحث", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp).clickable { searchQuery = "" })
                     }
                 }
 
-                if (tags.isNotEmpty()) {
+                if (settings.contactsShowFilterBar && tags.isNotEmpty()) {
                     val chipColors = appFilterChipColors()
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(5.dp), contentPadding = PaddingValues(vertical = 1.dp)) {
                         item {
@@ -320,7 +306,12 @@ internal fun VivoContactsViewportContent(
                                             modifier = Modifier.size(avatarSize).clip(CircleShape).background(MaterialTheme.colorScheme.primary),
                                             contentAlignment = Alignment.Center,
                                         ) {
-                                            Icon(Icons.Default.Person, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(avatarSize * 0.55f))
+                                            val fallbackIcon: @Composable () -> Unit = {
+                                                Icon(Icons.Default.Person, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(avatarSize * 0.55f))
+                                            }
+                                            if (settings.myCardPhotoUri.isNotBlank()) {
+                                                LocalContactPhoto(settings.myCardPhotoUri, "بطاقتي", avatarSize, Modifier.fillMaxSize().clip(CircleShape), fallbackIcon)
+                                            } else fallbackIcon()
                                         }
                                         Column(modifier = Modifier.weight(1f)) {
                                             Text("بطاقتي", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
@@ -356,7 +347,9 @@ internal fun VivoContactsViewportContent(
                                             ) {
                                                 if (settings.showAvatars) {
                                                     val gridAvatar = (avatarSize * if (cols >= 4) 0.72f else 0.88f).coerceIn(26.dp, 46.dp)
-                                                    PreviewContactAvatar(item.photoUri, item.name.take(1), gridAvatar, item.tint.copy(alpha = 0.2f), item.tint, 13.sp)
+                                                    Box(Modifier.clip(CircleShape).clickable(enabled = interactive) { selectedContact = item }) {
+                                                        PreviewContactAvatar(item.photoUri, item.name.take(1), gridAvatar, item.tint.copy(alpha = 0.2f), item.tint, 13.sp)
+                                                    }
                                                 }
                                                 Text(item.name, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
                                                 if (settings.contactsShowNumber && cols <= 3) {
@@ -387,7 +380,9 @@ internal fun VivoContactsViewportContent(
                                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                                     ) {
                                         if (settings.showAvatars) {
-                                            PreviewContactAvatar(item.photoUri, item.name.take(1), avatarSize, item.tint.copy(alpha = 0.2f), item.tint, 14.sp)
+                                            Box(Modifier.clip(CircleShape).clickable(enabled = interactive) { selectedContact = item }) {
+                                                PreviewContactAvatar(item.photoUri, item.name.take(1), avatarSize, item.tint.copy(alpha = 0.2f), item.tint, 14.sp)
+                                            }
                                         }
                                         Column(modifier = Modifier.weight(1f)) {
                                             Text(item.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)

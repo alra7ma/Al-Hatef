@@ -171,6 +171,9 @@ internal fun AlHatefTabContent(
             onOpenContact = { viewModel.openContactDetail(it) },
             onCall = { num, sim -> viewModel.requestCall(num, sim) },
             onWhatsApp = { viewModel.telecom.openWhatsApp(it) },
+            onSms = { viewModel.telecom.openSms(it, simSlot = settings.defaultSmsSim) },
+            onCopy = { viewModel.telecom.copyToClipboard("phone", it); viewModel.showMessage("تم نسخ الرقم") },
+            onBlock = { viewModel.blockNumber(it) },
             onAddContact = { name, phone, sec, email, org, job, addr, bday, note, tag, photo, expHrs ->
                 viewModel.addContact(name, phone, sec, email, org, job, addr, bday, note, tag, photo, true, expHrs)
             },

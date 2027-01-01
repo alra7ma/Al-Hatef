@@ -102,6 +102,9 @@ fun AppSearchPill(
     modifier: Modifier = Modifier,
     placeholder: String? = null,
     clearContentDescription: String = "مسح البحث",
+    showLeadingIcon: Boolean = true,
+    showPlaceholder: Boolean = true,
+    showClearButton: Boolean = true,
 ) {
     Surface(
         shape = RoundedCornerShape(50),
@@ -116,21 +119,23 @@ fun AppSearchPill(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 14.dp, end = if (query.isNotEmpty()) 2.dp else 14.dp),
+                .padding(start = 14.dp, end = if (showClearButton && query.isNotEmpty()) 2.dp else 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(
-                imageVector = Icons.Default.Search,
-                contentDescription = "بحث",
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(19.dp),
-            )
-            Spacer(Modifier.width(8.dp))
+            if (showLeadingIcon) {
+                Icon(
+                    imageVector = Icons.Default.Search,
+                    contentDescription = "بحث",
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(19.dp),
+                )
+                Spacer(Modifier.width(8.dp))
+            }
             Box(
                 modifier = Modifier.weight(1f),
                 contentAlignment = Alignment.CenterStart,
             ) {
-                if (query.isEmpty() && !placeholder.isNullOrBlank()) {
+                if (showPlaceholder && query.isEmpty() && !placeholder.isNullOrBlank()) {
                     Text(
                         text = placeholder,
                         style = MaterialTheme.typography.bodyMedium,
@@ -150,7 +155,7 @@ fun AppSearchPill(
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
-            if (query.isNotEmpty()) {
+            if (showClearButton && query.isNotEmpty()) {
                 IconButton(onClick = { onQueryChange("") }) {
                     Icon(
                         imageVector = Icons.Default.Close,

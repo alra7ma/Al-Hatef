@@ -75,50 +75,51 @@ internal fun LazyListScope.favoritesSpeedDialItems(
     val currentTitle = pageNames.getOrNull(speedPage - 1) ?: "صفحة $speedPage"
 
     item(key = "sd_header") {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
+        Column(modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
                 Text(
                     text = "الطلب السريع",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.weight(1f),
                 )
-                Text(
-                    text = "$currentTitle • $speedPage من $maxPages • اضغط مطولاً للتعديل",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            IconButton(
-                onClick = { onRequestRenamePage(speedPage) },
-                modifier = Modifier.testTag("rename_fav_page_btn"),
-            ) {
-                Icon(
-                    Icons.Default.Edit,
-                    contentDescription = "تغيير اسم الصفحة",
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
-            if (maxPages > 1) {
                 IconButton(
-                    onClick = { onRequestDeletePage(speedPage) },
-                    modifier = Modifier.testTag("delete_fav_page_btn"),
+                    onClick = { onRequestRenamePage(speedPage) },
+                    modifier = Modifier.testTag("rename_fav_page_btn"),
                 ) {
                     Icon(
-                        Icons.Default.Delete,
-                        contentDescription = "حذف الصفحة",
-                        tint = CallMissedRed,
+                        Icons.Default.Edit,
+                        contentDescription = "تغيير اسم الصفحة",
+                        tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(20.dp),
                     )
                 }
+                if (maxPages > 1) {
+                    IconButton(
+                        onClick = { onRequestDeletePage(speedPage) },
+                        modifier = Modifier.testTag("delete_fav_page_btn"),
+                    ) {
+                        Icon(
+                            Icons.Default.Delete,
+                            contentDescription = "حذف الصفحة",
+                            tint = CallMissedRed,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                }
             }
+            Text(
+                text = "$currentTitle • $speedPage من $maxPages • اضغط مطولاً للتعديل",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 

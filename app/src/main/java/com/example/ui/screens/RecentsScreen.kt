@@ -62,6 +62,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -84,6 +85,7 @@ import com.example.data.model.CallDirection
 import com.example.data.model.CallFilter
 import com.example.data.model.CallLogEntry
 import com.example.data.model.SwipeAction
+import com.example.data.model.visibleRecentsFilters
 import com.example.ui.components.AppScreenHeader
 import com.example.ui.components.AppSearchPill
 import com.example.ui.components.appFilterChipColors
@@ -139,15 +141,15 @@ fun RecentsScreen(
     var miniPadExpanded by remember(settings.recentsKeepKeypadOpen) { mutableStateOf(settings.recentsKeepKeypadOpen) }
     var miniPadInput by remember { mutableStateOf("") }
 
-    val hasQuery = query.isNotBlank()
+    val effectiveQuery = if (settings.recentsShowSearchBar) query else ""
+    val hasQuery = effectiveQuery.isNotBlank()
+    LaunchedEffect(settings.recentsShowSearchBar) { if (!settings.recentsShowSearchBar && query.isNotEmpty()) onQueryChange("") }
+    val visibleFilters = remember(settings.recentsHiddenFiltersCsv) { settings.visibleRecentsFilters() }
+    val effectiveFilter = if (filter in visibleFilters) filter else CallFilter.ALL
+    LaunchedEffect(filter, visibleFilters) { if (filter !in visibleFilters) onFilterChange(CallFilter.ALL) }
     val groupedByDay by produceState(
         initialValue = emptyMap<String, List<CallLogEntry>>(),
-        logs,
-        filter,
-        query,
-        settings.homeCountryCode,
-        settings.groupCallLog,
-        settings.groupCallsByPerson,
+        logs, effectiveFilter, effectiveQuery, settings.homeCountryCode, settings.groupCallLog, settings.groupCallsByPerson,
     ) {
         value = withContext(Dispatchers.Default) {
             val cal = Calendar.getInstance()
@@ -170,7 +172,7 @@ fun RecentsScreen(
             for (i in logs.indices) {
                 if ((i and 2047) == 0) coroutineContext.ensureActive()
                 val log = logs[i]
-                val matchFilter = when (filter) {
+                val matchFilter = when (effectiveFilter) {
                     CallFilter.ALL -> true
                     CallFilter.MISSED -> log.direction == CallDirection.MISSED
                     CallFilter.INCOMING -> log.direction == CallDirection.INCOMING
@@ -185,7 +187,7 @@ fun RecentsScreen(
                     CallFilter.STARRED -> log.isStarred
                 }
                 if (!matchFilter) continue
-                if (hasQuery && !ArabicPhoneUtils.matchesQuery(query, log.cachedName.orEmpty(), log.number, log.note)) continue
+                if (hasQuery && !ArabicPhoneUtils.matchesQuery(effectiveQuery, log.cachedName.orEmpty(), log.number, log.note)) continue
                 if (log.isPinned) {
                     if (log.timestamp > prevPinnedTs) isSortedDesc = false
                     prevPinnedTs = log.timestamp
@@ -236,7 +238,7 @@ fun RecentsScreen(
             for (i in finalEntries.indices) {
                 if ((i and 2047) == 0) coroutineContext.ensureActive()
                 val entry = finalEntries[i]
-                val label = if (filter != CallFilter.PINNED && entry.isPinned) "المثبتة" else dayLabelFor(entry.timestamp)
+                val label = if (effectiveFilter != CallFilter.PINNED && entry.isPinned) "المثبتة" else dayLabelFor(entry.timestamp)
                 byDay.getOrPut(label) { mutableListOf() }.add(entry)
             }
             byDay
@@ -247,19 +249,11 @@ fun RecentsScreen(
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         AppScreenHeader(
             title = "سجل المكالمات",
-            subtitle = "${logs.size} مكالمة",
+            subtitle = if (settings.recentsShowCountHeader) "${logs.size} مكالمة" else null,
         ) {
-            IconButton(onClick = onExportCsv) {
-                Icon(Icons.Default.FileDownload, contentDescription = "تصدير CSV")
-            }
-            if (logs.isNotEmpty()) {
-                IconButton(onClick = { showClearConfirm = true }) {
-                    Icon(Icons.Default.Delete, contentDescription = "مسح السجل", tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-            IconButton(onClick = onOpenSettings, modifier = Modifier.testTag("recents_open_settings")) {
-                Icon(Icons.Outlined.Settings, contentDescription = "الإعدادات", tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+            IconButton(onClick = onExportCsv) { Icon(Icons.Default.FileDownload, contentDescription = "تصدير CSV") }
+            if (logs.isNotEmpty()) IconButton(onClick = { showClearConfirm = true }) { Icon(Icons.Default.Delete, contentDescription = "مسح السجل", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+            IconButton(onClick = onOpenSettings, modifier = Modifier.testTag("recents_open_settings")) { Icon(Icons.Outlined.Settings, contentDescription = "الإعدادات", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
 
         if (!isDefaultDialer) {
@@ -279,12 +273,17 @@ fun RecentsScreen(
             )
         }
 
-        AppSearchPill(
-            query = query,
-            onQueryChange = onQueryChange,
-            placeholder = "ابحث في السجل",
-            modifier = Modifier.padding(vertical = 4.dp),
-        )
+        if (settings.recentsShowSearchBar) {
+            AppSearchPill(
+                query = query,
+                onQueryChange = onQueryChange,
+                placeholder = "ابحث في السجل",
+                showLeadingIcon = settings.recentsShowSearchIcon,
+                showPlaceholder = settings.recentsShowSearchHint,
+                showClearButton = settings.recentsShowSearchClear,
+                modifier = Modifier.padding(vertical = 4.dp),
+            )
+        }
 
         // Filter Chips
         val recentsChipColors = appFilterChipColors()
@@ -292,8 +291,8 @@ fun RecentsScreen(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             contentPadding = PaddingValues(vertical = 6.dp),
         ) {
-            items(CallFilter.entries, key = { it.name }) { f ->
-                val selected = filter == f
+            items(visibleFilters, key = { it.name }) { f ->
+                val selected = effectiveFilter == f
                 FilterChip(
                     selected = selected,
                     onClick = { onFilterChange(f) },
@@ -344,14 +343,9 @@ fun RecentsScreen(
                                     SwipeAction.NONE -> Unit
                                 }
                             },
-                            onClick = {
-                                if (settings.recentsTapAction == "CALL") onCall(log.number, log.simSlot)
-                                else detailLog = log
-                            },
-                            onCallClick = {
-                                if (settings.recentsTapAction == "CALL") detailLog = log
-                                else onCall(log.number, log.simSlot)
-                            },
+                            onClick = { if (settings.recentsTapAction == "CALL") onCall(log.number, log.simSlot) else detailLog = log },
+                            onAvatarClick = { detailLog = log },
+                            onCallClick = { if (settings.recentsTapAction == "CALL") detailLog = log else onCall(log.number, log.simSlot) },
                         )
                     }
                 }

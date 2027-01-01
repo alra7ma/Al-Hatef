@@ -106,6 +106,7 @@ internal object SettingsJsonCodec {
         put("myCardPhone", s.myCardPhone)
         put("myCardEmail", s.myCardEmail)
         put("myCardOrg", s.myCardOrg)
+        put("myCardPhotoUri", s.myCardPhotoUri)
         put("showMyCardInContacts", s.showMyCardInContacts)
         put("intlRatePerMin", s.intlRatePerMin)
         put("lastCallNumber", s.lastCallNumber)
@@ -226,6 +227,7 @@ internal object SettingsJsonCodec {
         myCardPhone = o.optString("myCardPhone", base.myCardPhone),
         myCardEmail = o.optString("myCardEmail", base.myCardEmail),
         myCardOrg = o.optString("myCardOrg", base.myCardOrg),
+        myCardPhotoUri = o.optString("myCardPhotoUri", base.myCardPhotoUri),
         showMyCardInContacts = o.optBoolean("showMyCardInContacts", base.showMyCardInContacts),
         intlRatePerMin = o.safeDouble("intlRatePerMin", base.intlRatePerMin, 0.0, 10_000.0),
         lastCallNumber = o.optString("lastCallNumber", base.lastCallNumber),

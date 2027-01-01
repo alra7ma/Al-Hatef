@@ -300,6 +300,7 @@ data class AppSettings(
     val myCardPhone: String = "",
     val myCardEmail: String = "",
     val myCardOrg: String = "",
+    val myCardPhotoUri: String = "",
     val showMyCardInContacts: Boolean = true,
     val intlRatePerMin: Double = 5.0,
     val lastCallNumber: String = "",
@@ -399,7 +400,25 @@ data class AppSettings(
     val inCallOutgoingBgUri: String = "",
     // Row tap actions (DETAILS or CALL)
     val contactsTapAction: String = "DETAILS",
+    val contactsSwipeRightAction: SwipeAction = SwipeAction.CALL,
+    val contactsSwipeLeftAction: SwipeAction = SwipeAction.WHATSAPP,
     val recentsTapAction: String = "DETAILS",
+    // Top header count, search bar, and filter chip bars visibility
+    val recentsHiddenFiltersCsv: String = "",
+    val recentsShowCountHeader: Boolean = true,
+    val recentsShowSearchBar: Boolean = true,
+    val recentsShowSearchIcon: Boolean = true,
+    val recentsShowSearchHint: Boolean = true,
+    val recentsShowSearchClear: Boolean = true,
+    val contactsShowFilterBar: Boolean = true,
+    val contactsHiddenFilterTagsCsv: String = "",
+    val contactsShowExportVcfChip: Boolean = true,
+    val contactsShowCountHeader: Boolean = true,
+    val contactsShowSearchBar: Boolean = true,
+    val contactsShowSearchIcon: Boolean = true,
+    val contactsShowSearchHint: Boolean = true,
+    val contactsShowSearchClear: Boolean = true,
+    val contactsShowLetterIndex: Boolean = true,
     // Configurable storage folders & call recording / auto-backup settings
     val recordingsFolderUri: String = "",
     val recordingsRetentionDays: Int = 0, // 0=keep forever, 7, 30, 90
@@ -459,5 +478,6 @@ data class AppSettings(
     companion object {
         const val DEFAULT_TAB_ORDER_CSV = "FAVORITES,RECENTS,CONTACTS,KEYPAD,MESSAGES,TOOLS,SETTINGS"
         const val DEFAULT_CUSTOM_TAGS_CSV = "عائلة,عمل,أصدقاء,توصيل,بنك,خدمة,عميل,مورد,طوارئ"
+        val FIXED_RECENTS_FILTERS: Set<CallFilter> get() = com.example.data.model.FIXED_RECENTS_FILTERS
     }
 }

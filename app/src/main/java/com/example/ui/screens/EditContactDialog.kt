@@ -90,6 +90,7 @@ fun EditContactSheet(
     var saving by remember { mutableStateOf(false) }
     var isReadOnlyAccount by remember(contact.id) { mutableStateOf(false) }
     var showPermissionPrompt by remember { mutableStateOf(false) }
+    var saveErrorMessage by remember(contact.id) { mutableStateOf<String?>(null) }
     var accountName by remember(contact.id) { mutableStateOf(contact.accountName) }
 
     val initialDraft = remember(contact.id) { ContactEditorHelper.draftFromContactEntry(contact) }
@@ -159,6 +160,7 @@ fun EditContactSheet(
     fun submitSave() {
         if (!hasValidInput || saving) return
         saving = true
+        saveErrorMessage = null
         val draft = ContactEditDraft(
             displayName = name,
             phones = phones.toList(),
@@ -176,9 +178,21 @@ fun EditContactSheet(
             saving = false
             when (result) {
                 ContactEditResult.Success -> onDismiss()
-                ContactEditResult.ReadOnlyAccount -> isReadOnlyAccount = true
-                ContactEditResult.PermissionMissing -> showPermissionPrompt = true
-                else -> Unit
+                ContactEditResult.ReadOnlyAccount -> {
+                    isReadOnlyAccount = true
+                    saveErrorMessage = null
+                }
+                ContactEditResult.PermissionMissing -> {
+                    showPermissionPrompt = true
+                    saveErrorMessage = null
+                }
+                ContactEditResult.InvalidInput -> {
+                    saveErrorMessage = "الاسم ورقم هاتف صحيح مطلوبان"
+                }
+                ContactEditResult.Failed -> {
+                    saveErrorMessage = ContactEditorHelper.lastFailureReasonAr
+                        .ifBlank { "تعذر حفظ التعديلات. جرّب فتحها في تطبيق جهات اتصال الهاتف." }
+                }
             }
         }
     }
@@ -220,26 +234,11 @@ fun EditContactSheet(
             }
 
             if (isReadOnlyAccount) {
-                Surface(
-                    shape = AppCardShape,
-                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
-                    border = appCardBorder(alpha = 0.45f),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Column(
-                        modifier = Modifier.padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
+                Surface(shape = AppCardShape, color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f), border = appCardBorder(alpha = 0.45f), modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Icon(Icons.Outlined.Info, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                            Text(
-                                text = "جهة الاتصال مرتبطة بحساب للقراءة فقط${if (accountName.isNotBlank()) " ($accountName)" else ""}.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            )
+                            Text("جهة الاتصال مرتبطة بحساب للقراءة فقط${if (accountName.isNotBlank()) " ($accountName)" else ""}.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
                         }
                         OutlinedButton(onClick = onOpenSystemEdit, modifier = Modifier.fillMaxWidth()) {
                             Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -251,27 +250,24 @@ fun EditContactSheet(
             }
 
             if (showPermissionPrompt) {
-                Surface(
-                    shape = AppCardShape,
-                    color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.65f),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Text(
-                            text = "يلزم منح صلاحية تعديل جهات الاتصال",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onErrorContainer,
-                            modifier = Modifier.weight(1f),
-                        )
-                        TextButton(onClick = {
-                            showPermissionPrompt = false
-                            onRequestWritePermission()
-                        }) {
-                            Text("منح الصلاحية", fontWeight = FontWeight.Bold)
+                Surface(shape = AppCardShape, color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.65f), modifier = Modifier.fillMaxWidth()) {
+                    Row(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("يلزم منح صلاحية تعديل جهات الاتصال", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onErrorContainer, modifier = Modifier.weight(1f))
+                        TextButton(onClick = { showPermissionPrompt = false; onRequestWritePermission() }) { Text("منح الصلاحية", fontWeight = FontWeight.Bold) }
+                    }
+                }
+            }
+
+            saveErrorMessage?.let { err ->
+                Surface(shape = AppCardShape, color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f), modifier = Modifier.fillMaxWidth().testTag("edit_contact_error_banner")) {
+                    Column(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(err, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onErrorContainer)
+                        if (!contact.isLocalOnly) {
+                            TextButton(onClick = onOpenSystemEdit) {
+                                Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("التعديل في تطبيق جهات اتصال الهاتف", fontWeight = FontWeight.Bold)
+                            }
                         }
                     }
                 }
@@ -325,7 +321,7 @@ fun EditContactSheet(
 
             OutlinedTextField(
                 value = name,
-                onValueChange = { name = it },
+                onValueChange = { name = it; saveErrorMessage = null },
                 label = { Text("الاسم الكامل *") },
                 isError = name.isBlank(),
                 singleLine = true,
@@ -360,6 +356,7 @@ fun EditContactSheet(
                                 value = item.number,
                                 onValueChange = { next ->
                                     phones[index] = item.copy(number = next)
+                                    saveErrorMessage = null
                                 },
                                 label = { Text(if (index == 0) "الرقم الأساسي *" else "رقم إضافي") },
                                 singleLine = true,

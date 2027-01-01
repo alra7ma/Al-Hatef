@@ -102,33 +102,37 @@ internal class ViewModelContactEditHelper(
         )
         scope.launch {
             val result = if (contact.isLocalOnly) {
-                val existing = dao.getLocalContactById(-contact.id)
-                if (existing == null) {
-                    ContactEditResult.Failed
-                } else {
-                    dao.upsertLocalContact(
-                        existing.copy(
-                            displayName = cleanDraft.displayName,
-                            phoneNumber = cleanPhones.first().number,
-                            secondaryNumber = cleanPhones.getOrNull(1)?.number.orEmpty(),
-                            email = cleanDraft.email,
-                            organization = cleanDraft.organization,
-                            jobTitle = cleanDraft.jobTitle,
-                            address = cleanDraft.address,
-                            birthday = cleanDraft.birthday,
-                            notes = cleanDraft.notes,
-                            tag = cleanDraft.tag,
-                            photoUri = if (cleanDraft.photoChanged) cleanDraft.photoUri else existing.photoUri,
+                withContext(Dispatchers.IO) {
+                    val existing = dao.getLocalContactById(-contact.id)
+                    if (existing == null) {
+                        ContactEditResult.Failed
+                    } else {
+                        dao.upsertLocalContact(
+                            existing.copy(
+                                displayName = cleanDraft.displayName,
+                                phoneNumber = cleanPhones.first().number,
+                                secondaryNumber = cleanPhones.getOrNull(1)?.number.orEmpty(),
+                                email = cleanDraft.email,
+                                organization = cleanDraft.organization,
+                                jobTitle = cleanDraft.jobTitle,
+                                address = cleanDraft.address,
+                                birthday = cleanDraft.birthday,
+                                notes = cleanDraft.notes,
+                                tag = cleanDraft.tag,
+                                photoUri = if (cleanDraft.photoChanged) cleanDraft.photoUri else existing.photoUri,
+                            )
                         )
-                    )
-                    ContactEditResult.Success
+                        ContactEditResult.Success
+                    }
                 }
             } else {
                 ContactEditorHelper.updateSystemContact(app, contact.id, cleanDraft)
             }
 
             if (result is ContactEditResult.Success) {
-                syncContactMeta(contact.primaryNumber, cleanPhones.first().number, cleanDraft)
+                withContext(Dispatchers.IO) {
+                    syncContactMeta(contact.primaryNumber, cleanPhones.first().number, cleanDraft)
+                }
                 val updated = contact.copy(
                     displayName = cleanDraft.displayName,
                     primaryNumber = cleanPhones.first().number,
@@ -148,11 +152,40 @@ internal class ViewModelContactEditHelper(
                 onRefresh()
                 onMessage("تم تحديث جهة الاتصال")
             } else {
+                // Save app-local metadata (tag, notes, company, job title, birthday) even if the system account is read-only or rejects the batch.
+                val metaChanged = cleanDraft.tag != contact.customTag ||
+                    cleanDraft.notes != contact.notes ||
+                    cleanDraft.organization != contact.organization ||
+                    cleanDraft.jobTitle != contact.jobTitle ||
+                    cleanDraft.birthday != contact.birthday
+                if (!contact.isLocalOnly && metaChanged &&
+                    (result is ContactEditResult.ReadOnlyAccount || result is ContactEditResult.Failed)
+                ) {
+                    withContext(Dispatchers.IO) {
+                        syncContactMeta(contact.primaryNumber, contact.primaryNumber, cleanDraft)
+                    }
+                    onContactUpdated(
+                        contact.copy(
+                            customTag = cleanDraft.tag,
+                            notes = cleanDraft.notes,
+                            organization = cleanDraft.organization,
+                            jobTitle = cleanDraft.jobTitle,
+                            birthday = cleanDraft.birthday,
+                        )
+                    )
+                    onRefresh()
+                }
                 when (result) {
                     ContactEditResult.PermissionMissing -> onMessage("يرجى منح صلاحية تعديل جهات الاتصال")
-                    ContactEditResult.ReadOnlyAccount -> onMessage("هذا الحساب للقراءة فقط، يمكنك التعديل من جهات اتصال الهاتف")
+                    ContactEditResult.ReadOnlyAccount -> onMessage(
+                        if (metaChanged) "الحساب للقراءة فقط: تم حفظ الوسم والملاحظات داخل الهاتف فقط"
+                        else "هذا الحساب للقراءة فقط، يمكنك التعديل من جهات اتصال الهاتف"
+                    )
                     ContactEditResult.InvalidInput -> onMessage("الاسم ورقم الهاتف مطلوبان")
-                    ContactEditResult.Failed -> onMessage("تعذر حفظ التعديلات")
+                    ContactEditResult.Failed -> {
+                        val reason = ContactEditorHelper.lastFailureReasonAr.ifBlank { "تعذر حفظ التعديلات" }
+                        onMessage(if (metaChanged) "$reason (تم حفظ الوسم والملاحظات محلياً)" else reason)
+                    }
                     ContactEditResult.Success -> Unit
                 }
             }

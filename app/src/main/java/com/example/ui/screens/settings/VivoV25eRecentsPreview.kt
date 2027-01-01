@@ -61,6 +61,7 @@ import com.example.data.model.CallDirection
 import com.example.data.model.CallFilter
 import com.example.data.model.CallLogEntry
 import com.example.data.model.SwipeAction
+import com.example.data.model.visibleRecentsFilters
 import com.example.system.FloatingPreviewData
 import com.example.ui.theme.CallIncomingGreen
 import com.example.util.ArabicPhoneUtils
@@ -220,7 +221,7 @@ internal fun VivoRecentsViewportContent(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text("سجل المكالمات", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onBackground)
-                        Text("$totalCount مكالمة", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (settings.recentsShowCountHeader) Text("$totalCount مكالمة", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     if (onSimulateIncoming != null) {
                         Surface(
@@ -240,46 +241,28 @@ internal fun VivoRecentsViewportContent(
                     }
                 }
 
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                    tonalElevation = 1.dp,
-                    shadowElevation = 1.dp,
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                LaunchedEffect(settings.recentsShowSearchBar) { if (!settings.recentsShowSearchBar) searchQuery = "" }
+                if (settings.recentsShowSearchBar) Surface(
+                    shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                    tonalElevation = 1.dp, shadowElevation = 1.dp, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Icon(Icons.Default.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (settings.recentsShowSearchIcon) Icon(Icons.Default.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
                         Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                            if (searchQuery.isEmpty()) {
-                                Text("ابحث في السجل", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            BasicTextField(
-                                value = searchQuery,
-                                onValueChange = { if (interactive) searchQuery = it },
-                                singleLine = true,
-                                enabled = interactive,
-                                textStyle = TextStyle(color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp),
-                                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                                modifier = Modifier.fillMaxWidth(),
-                            )
+                            if (settings.recentsShowSearchHint && searchQuery.isEmpty()) Text("ابحث في السجل", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            BasicTextField(value = searchQuery, onValueChange = { if (interactive) searchQuery = it }, singleLine = true, enabled = interactive, textStyle = TextStyle(color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp), cursorBrush = SolidColor(MaterialTheme.colorScheme.primary), modifier = Modifier.fillMaxWidth())
                         }
-                        if (searchQuery.isNotEmpty()) {
-                            Icon(
-                                Icons.Default.Close,
-                                contentDescription = "مسح البحث",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(16.dp).clickable { searchQuery = "" },
-                            )
-                        }
+                        if (settings.recentsShowSearchClear && searchQuery.isNotEmpty()) Icon(Icons.Default.Close, contentDescription = "مسح البحث", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp).clickable { searchQuery = "" })
                     }
                 }
 
+                val visibleFilters = remember(settings.recentsHiddenFiltersCsv) {
+                    val allowed = settings.visibleRecentsFilters().toSet()
+                    PREVIEW_FILTERS.filter { it in allowed }
+                }
+                LaunchedEffect(visibleFilters) { if (activeFilter !in visibleFilters) activeFilter = CallFilter.ALL }
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), contentPadding = PaddingValues(vertical = 4.dp)) {
-                    items(PREVIEW_FILTERS, key = { it.name }) { f ->
+                    items(visibleFilters, key = { it.name }) { f ->
                         val sel = activeFilter == f
                         FilterChip(
                             selected = sel,
@@ -367,8 +350,10 @@ internal fun VivoRecentsViewportContent(
                                             selectedDetail = item
                                         }
                                     },
+                                    onAvatarClick = { selectedDetail = item },
                                     onCallClick = {
-                                        onStartCall?.invoke(item.name, item.number)
+                                        if (settings.recentsTapAction == "CALL") selectedDetail = item
+                                        else onStartCall?.invoke(item.name, item.number)
                                             ?: run { feedback = "اتصال بـ ${item.name ?: item.number}" }
                                     },
                                     onSwipeAction = { action ->

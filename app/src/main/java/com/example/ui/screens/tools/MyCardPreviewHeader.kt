@@ -27,11 +27,20 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.filled.AddAPhoto
+import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.example.ui.components.LocalContactPhoto
 import com.example.ui.components.VisualCardMatrix
 import com.example.ui.components.appCardBorder
 
@@ -41,10 +50,13 @@ internal fun MyCardPreviewHeader(
     phone: String,
     email: String,
     org: String,
+    photoUri: String,
     vcard: String,
     isDirty: Boolean,
     showQr: Boolean,
     onToggleQr: () -> Unit,
+    onPickPhoto: () -> Unit,
+    onRemovePhoto: () -> Unit,
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -63,26 +75,60 @@ internal fun MyCardPreviewHeader(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Surface(
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(54.dp),
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        val initial = name.firstOrNull { it.isLetter() }?.toString()
-                        if (initial != null) {
-                            Text(
-                                text = initial,
-                                style = MaterialTheme.typography.headlineSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onPrimary,
-                            )
-                        } else {
+                val avatarFallback: @Composable () -> Unit = {
+                    val initial = name.firstOrNull { it.isLetter() }?.toString()
+                    if (initial != null) {
+                        Text(
+                            text = initial,
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onPrimary,
+                        )
+                    } else {
+                        Icon(
+                            Icons.Default.Person,
+                            contentDescription = "صورة بطاقتي",
+                            tint = MaterialTheme.colorScheme.onPrimary,
+                            modifier = Modifier.size(30.dp),
+                        )
+                    }
+                }
+                Box(modifier = Modifier.size(62.dp)) {
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clip(CircleShape)
+                            .clickable(onClick = onPickPhoto)
+                            .testTag("my_card_avatar_picker"),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            if (photoUri.isNotBlank()) {
+                                LocalContactPhoto(
+                                    photoUri = photoUri,
+                                    contentDescription = "صورة بطاقتي الشخصية",
+                                    size = 62.dp,
+                                    modifier = Modifier.fillMaxSize().clip(CircleShape),
+                                    fallback = avatarFallback,
+                                )
+                            } else {
+                                avatarFallback()
+                            }
+                        }
+                    }
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surface,
+                        shadowElevation = 2.dp,
+                        modifier = Modifier.size(22.dp).align(Alignment.BottomEnd),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
                             Icon(
-                                Icons.Default.Person,
+                                Icons.Default.AddAPhoto,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onPrimary,
-                                modifier = Modifier.size(28.dp),
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(12.dp),
                             )
                         }
                     }
@@ -154,6 +200,36 @@ internal fun MyCardPreviewHeader(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TextButton(
+                    onClick = onPickPhoto,
+                    modifier = Modifier.testTag("my_card_pick_photo"),
+                ) {
+                    Icon(Icons.Default.AddAPhoto, contentDescription = null, modifier = Modifier.size(17.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(if (photoUri.isNotBlank()) "تغيير الصورة" else "إضافة صورة")
+                }
+                if (photoUri.isNotBlank()) {
+                    TextButton(
+                        onClick = onRemovePhoto,
+                        modifier = Modifier.testTag("my_card_remove_photo"),
+                    ) {
+                        Icon(
+                            Icons.Default.DeleteOutline,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.size(17.dp),
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text("إزالة الصورة", color = MaterialTheme.colorScheme.error)
+                    }
                 }
             }
 

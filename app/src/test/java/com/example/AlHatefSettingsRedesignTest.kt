@@ -7,12 +7,16 @@ import com.example.call.resolveIncomingRingtoneUri
 import com.example.data.model.AnswerStyle
 import com.example.data.model.AnswerStyleGroup
 import com.example.data.model.AppSettings
+import com.example.data.model.CallFilter
 import com.example.data.model.InCallActionKey
+import com.example.data.model.SwipeAction
 import com.example.data.model.formatLastNameFirst
 import com.example.data.model.hasBuiltInReject
 import com.example.data.model.parseInCallButtonOrder
 import com.example.data.model.settingsGroup
 import com.example.data.model.supportsHandleColor
+import com.example.data.model.visibleContactsFilterTags
+import com.example.data.model.visibleRecentsFilters
 import com.example.util.ArabicPhoneUtils
 import com.example.util.SettingsJsonCodec
 import com.example.util.SettingsJsonExtras
@@ -123,7 +127,25 @@ class AlHatefSettingsRedesignTest {
             inCallOutgoingBgStyle = "OCEAN_DARK",
             inCallOutgoingBgUri = "content://media/picker/0/outgoing.jpg",
             contactsTapAction = "CALL",
+            contactsSwipeRightAction = SwipeAction.SMS,
+            contactsSwipeLeftAction = SwipeAction.BLOCK,
             recentsTapAction = "CALL",
+            recentsHiddenFiltersCsv = "UNSAVED,INTERNATIONAL",
+            recentsShowCountHeader = false,
+            recentsShowSearchBar = false,
+            recentsShowSearchIcon = false,
+            recentsShowSearchHint = false,
+            recentsShowSearchClear = false,
+            contactsShowFilterBar = false,
+            contactsHiddenFilterTagsCsv = "بنك,عميل",
+            contactsShowExportVcfChip = false,
+            contactsShowCountHeader = false,
+            contactsShowSearchBar = false,
+            contactsShowSearchIcon = false,
+            contactsShowSearchHint = false,
+            contactsShowSearchClear = false,
+            contactsShowLetterIndex = false,
+            myCardPhotoUri = "file:///data/user/0/com.example/files/my_card_photo_123.jpg",
         )
 
         val encoded = SettingsJsonCodec.encode(original)
@@ -203,7 +225,25 @@ class AlHatefSettingsRedesignTest {
         assertEquals("OCEAN_DARK", decoded.inCallOutgoingBgStyle)
         assertEquals("content://media/picker/0/outgoing.jpg", decoded.inCallOutgoingBgUri)
         assertEquals("CALL", decoded.contactsTapAction)
+        assertEquals(SwipeAction.SMS, decoded.contactsSwipeRightAction)
+        assertEquals(SwipeAction.BLOCK, decoded.contactsSwipeLeftAction)
         assertEquals("CALL", decoded.recentsTapAction)
+        assertEquals("UNSAVED,INTERNATIONAL", decoded.recentsHiddenFiltersCsv)
+        assertFalse(decoded.recentsShowCountHeader)
+        assertFalse(decoded.recentsShowSearchBar)
+        assertFalse(decoded.recentsShowSearchIcon)
+        assertFalse(decoded.recentsShowSearchHint)
+        assertFalse(decoded.recentsShowSearchClear)
+        assertFalse(decoded.contactsShowFilterBar)
+        assertEquals("بنك,عميل", decoded.contactsHiddenFilterTagsCsv)
+        assertFalse(decoded.contactsShowExportVcfChip)
+        assertFalse(decoded.contactsShowCountHeader)
+        assertFalse(decoded.contactsShowSearchBar)
+        assertFalse(decoded.contactsShowSearchIcon)
+        assertFalse(decoded.contactsShowSearchHint)
+        assertFalse(decoded.contactsShowSearchClear)
+        assertFalse(decoded.contactsShowLetterIndex)
+        assertEquals("file:///data/user/0/com.example/files/my_card_photo_123.jpg", decoded.myCardPhotoUri)
     }
 
     @Test
@@ -213,6 +253,8 @@ class AlHatefSettingsRedesignTest {
             .put("keypadVibrationStrength", 99)
             .put("inCallEndScreenDurationSec", 999)
             .put("contactsTapAction", "INVALID")
+            .put("contactsSwipeRightAction", "INVALID")
+            .put("contactsSwipeLeftAction", "INVALID")
             .put("recentsTapAction", "INVALID")
             .put("answerButtonCornerDp", 999)
             .put("answerTrackOpacityPct", -10)
@@ -222,10 +264,31 @@ class AlHatefSettingsRedesignTest {
         assertTrue(decoded.keypadVibrationStrength in 0..2)
         assertTrue(decoded.inCallEndScreenDurationSec in setOf(-1, 1, 3, 5))
         assertEquals("DETAILS", decoded.contactsTapAction)
+        assertEquals(SwipeAction.CALL, decoded.contactsSwipeRightAction)
+        assertEquals(SwipeAction.WHATSAPP, decoded.contactsSwipeLeftAction)
         assertEquals("DETAILS", decoded.recentsTapAction)
         assertTrue(decoded.answerButtonCornerDp in 10..42)
         assertTrue(decoded.answerTrackOpacityPct in 10..60)
         assertTrue(decoded.answerHandleSizeDp in 52..92)
+    }
+
+    @Test
+    fun filterBarVisibility_keepsFourCoreRecentsFiltersFixedAndHidesContactsBar() {
+        val raw = JSONObject().put("recentsHiddenFiltersCsv", "ALL,MISSED,INCOMING,OUTGOING,UNSAVED,PINNED,BAD")
+        val decoded = SettingsJsonExtras.decodeFrom(raw, AppSettings())
+        val visibleRecents = decoded.visibleRecentsFilters()
+        assertTrue(visibleRecents.containsAll(listOf(CallFilter.ALL, CallFilter.MISSED, CallFilter.INCOMING, CallFilter.OUTGOING)))
+        assertFalse(visibleRecents.contains(CallFilter.UNSAVED))
+        assertFalse(visibleRecents.contains(CallFilter.PINNED))
+        assertEquals("UNSAVED,PINNED", decoded.recentsHiddenFiltersCsv)
+
+        val partialContacts = AppSettings(
+            customTagsCsv = "عائلة,عمل,أصدقاء,توصيل",
+            contactsShowFilterBar = true,
+            contactsHiddenFilterTagsCsv = "عمل,توصيل",
+        )
+        assertEquals(listOf("عائلة", "أصدقاء"), partialContacts.visibleContactsFilterTags())
+        assertTrue(partialContacts.copy(contactsShowFilterBar = false).visibleContactsFilterTags().isEmpty())
     }
 
     @Test
