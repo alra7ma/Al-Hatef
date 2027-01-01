@@ -172,53 +172,51 @@ internal fun androidx.compose.foundation.layout.BoxScope.VivoPreviewChromeOverla
         }
     }
 
-    // One-hand corner resize grip at the visual bottom-right corner
-    if (!isDockedCompact) {
-        Box(
-            modifier = Modifier
-                .align(AbsoluteAlignment.TopLeft)
-                .absoluteOffset {
-                    IntOffset(
-                        x = (smoothX + visualWPx - resizeSizePx * 0.58f).roundToInt()
-                            .coerceIn(0, (maxWPx - resizeSizePx).roundToInt().coerceAtLeast(0)),
-                        y = (smoothY + visualHPx - resizeSizePx * 0.58f).roundToInt(),
-                    )
-                }
-                .size(48.dp)
-                .pointerInput(Unit) {
-                    detectDragGestures(
-                        onDragStart = { onResizeStart() },
-                        onDragEnd = { onResizeEnd() },
-                        onDragCancel = { onResizeEnd() },
-                        onDrag = { change, dragAmount ->
-                            change.consume()
-                            onResizeDelta(dragAmount.x, dragAmount.y)
-                        },
-                    )
-                }
-                .semantics { contentDescription = "مقبض تغيير حجم المعاينة" },
-            contentAlignment = Alignment.Center,
+    // One-hand corner resize grip at the visual bottom-right corner (available both expanded and docked)
+    Box(
+        modifier = Modifier
+            .align(AbsoluteAlignment.TopLeft)
+            .absoluteOffset {
+                IntOffset(
+                    x = (smoothX + visualWPx - resizeSizePx * 0.58f).roundToInt()
+                        .coerceIn(0, (maxWPx - resizeSizePx).roundToInt().coerceAtLeast(0)),
+                    y = (smoothY + visualHPx - resizeSizePx * 0.58f).roundToInt(),
+                )
+            }
+            .size(48.dp)
+            .pointerInput(Unit) {
+                detectDragGestures(
+                    onDragStart = { onResizeStart() },
+                    onDragEnd = { onResizeEnd() },
+                    onDragCancel = { onResizeEnd() },
+                    onDrag = { change, dragAmount ->
+                        change.consume()
+                        onResizeDelta(dragAmount.x, dragAmount.y)
+                    },
+                )
+            }
+            .semantics { contentDescription = "مقبض تغيير حجم المعاينة" },
+        contentAlignment = Alignment.Center,
+    ) {
+        Surface(
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.94f),
+            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.45f)),
+            shadowElevation = 4.dp,
+            modifier = Modifier.size(24.dp),
         ) {
-            Surface(
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.92f),
-                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.45f)),
-                shadowElevation = 4.dp,
-                modifier = Modifier.size(24.dp),
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Default.OpenInFull,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.size(13.dp),
-                    )
-                }
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = Icons.Default.OpenInFull,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.size(13.dp),
+                )
             }
         }
     }
 
-    // Compact expand pill shown while docked at top-left
+    // Compact expand pill shown while docked at top or shrunk below default size
     AnimatedVisibility(
         visible = showExpandPill,
         enter = fadeIn(tween(180)) + scaleIn(initialScale = 0.88f),
@@ -227,7 +225,7 @@ internal fun androidx.compose.foundation.layout.BoxScope.VivoPreviewChromeOverla
             .align(AbsoluteAlignment.TopLeft)
             .absoluteOffset {
                 IntOffset(
-                    x = (smoothX + 2f).roundToInt().coerceAtLeast(0),
+                    x = (smoothX + visualWPx * 0.04f).roundToInt().coerceAtLeast(6),
                     y = (smoothY + visualHPx + with(density) { 4.dp.toPx() }).roundToInt(),
                 )
             },
@@ -246,7 +244,12 @@ internal fun androidx.compose.foundation.layout.BoxScope.VivoPreviewChromeOverla
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Icon(Icons.Default.OpenInFull, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(12.dp))
-                Text("تكبير", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                Text(
+                    text = if (isDockedCompact) "تكبير وإرجاع" else "تكبير",
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
             }
         }
     }

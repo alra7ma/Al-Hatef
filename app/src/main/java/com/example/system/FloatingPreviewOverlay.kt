@@ -349,13 +349,14 @@ private fun FloatingPhonePreview(
 
     LaunchedEffect(scale, isPinching) {
         if (!isPinching) {
+            kotlinx.coroutines.delay(240L)
             committedScale = scale
         }
     }
 
     val smoothScale by animateFloatAsState(
         targetValue = scale,
-        animationSpec = if (isPinching) snap() else spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow),
+        animationSpec = if (isPinching) snap() else spring(dampingRatio = 0.90f, stiffness = Spring.StiffnessMediumLow),
         label = "floating_overlay_scale",
     )
     val minOverlayScale = minOverlayScaleFor(context)

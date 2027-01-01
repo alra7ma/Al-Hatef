@@ -170,16 +170,7 @@ fun LiveContactsPreview(
     val realContacts by FloatingPreviewData.contacts.collectAsStateWithLifecycle()
     val samples = remember(realContacts) {
         val tints = AvatarColors.take(4)
-        if (realContacts.isNotEmpty()) {
-            realContacts.take(4).mapIndexed { idx, c -> Triple(c.displayName, c.primaryNumber, tints[idx % tints.size]) }
-        } else {
-            listOf(
-                Triple("أحمد محمد", "01022360003", tints[0]),
-                Triple("سارة محمود", "01122334455", tints[1]),
-                Triple("محمد حسن", "01255667788", tints[2]),
-                Triple("يوسف علي", "01544332211", tints[3]),
-            )
-        }
+        realContacts.take(4).mapIndexed { idx, c -> Triple(c, tints[idx % tints.size], idx) }
     }
 
     MiniPhoneFrame(
@@ -211,60 +202,63 @@ fun LiveContactsPreview(
                     modifier = Modifier.padding(horizontal = (8f * s).dp, vertical = (5f * s).dp),
                 )
             }
-            samples.forEach { (name, num, tint) ->
-                Surface(
-                    shape = RoundedCornerShape(corner),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = (7f * s).dp, vertical = rowPadV.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy((6f * s).dp),
+            if (samples.isEmpty()) {
+                Text(
+                    text = "لا توجد جهات اتصال محفوظة حالياً",
+                    fontSize = (8f * s).sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(vertical = (14f * s).dp),
+                )
+            } else {
+                samples.forEach { (contact, tint, _) ->
+                    Surface(
+                        shape = RoundedCornerShape(corner),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        modifier = Modifier.fillMaxWidth(),
                     ) {
-                        if (settings.showAvatars) {
-                            Box(
-                                modifier = Modifier
-                                    .size(avatarSize)
-                                    .clip(CircleShape)
-                                    .background(tint.copy(alpha = 0.2f)),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(
-                                    text = name.take(1),
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = (7f * s).dp, vertical = rowPadV.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy((6f * s).dp),
+                        ) {
+                            if (settings.showAvatars) {
+                                PreviewContactAvatar(
+                                    photoUri = contact.photoUri,
+                                    label = contact.displayName.take(1),
+                                    size = avatarSize,
+                                    bgColor = tint.copy(alpha = 0.2f),
+                                    contentColor = tint,
                                     fontSize = (8.5f * s).sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = tint,
                                 )
                             }
-                        }
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = name,
-                                fontSize = (8.5f * s).sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                            )
-                            if (settings.contactsShowNumber) {
-                                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                                    Text(
-                                        text = num,
-                                        fontSize = (6.8f * s).sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                    )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = contact.displayName,
+                                    fontSize = (8.5f * s).sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                )
+                                if (settings.contactsShowNumber) {
+                                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                                        Text(
+                                            text = contact.primaryNumber,
+                                            fontSize = (6.8f * s).sp,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                        )
+                                    }
                                 }
                             }
+                            Icon(
+                                imageVector = Icons.Default.Call,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size((11f * s).dp),
+                            )
                         }
-                        Icon(
-                            imageVector = Icons.Default.Call,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size((11f * s).dp),
-                        )
                     }
                 }
             }

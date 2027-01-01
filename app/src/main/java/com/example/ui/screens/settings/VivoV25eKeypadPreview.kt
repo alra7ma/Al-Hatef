@@ -107,6 +107,9 @@ internal fun VivoKeypadViewportContent(
 ) {
     val realLogs by FloatingPreviewData.callLogs.collectAsStateWithLifecycle()
     val realContacts by FloatingPreviewData.contacts.collectAsStateWithLifecycle()
+    val hasRealSample = remember(realLogs, realContacts) {
+        realLogs.any { it.number.isNotBlank() } || realContacts.any { it.primaryNumber.isNotBlank() }
+    }
     val sampleNum = remember(realLogs, realContacts) {
         FloatingPreviewData.pickCallerSample(realLogs, realContacts).second
     }
@@ -262,7 +265,7 @@ internal fun VivoKeypadViewportContent(
                             }
                         }
                     }
-                } else if (settings.keypadShowPasteButton && input.isEmpty()) {
+                } else if (settings.keypadShowPasteButton && input.isEmpty() && hasRealSample) {
                     Surface(
                         shape = RoundedCornerShape(16.dp),
                         color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f),

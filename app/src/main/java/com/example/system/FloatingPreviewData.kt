@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.asStateFlow
  * and in-settings phone previews display authentic data from the device.
  */
 object FloatingPreviewData {
-    const val MAX_PREVIEW_ITEMS = 30
+    const val MAX_PREVIEW_ITEMS = 100
 
     private val _callLogs = MutableStateFlow<List<CallLogEntry>>(emptyList())
     val callLogs: StateFlow<List<CallLogEntry>> = _callLogs.asStateFlow()

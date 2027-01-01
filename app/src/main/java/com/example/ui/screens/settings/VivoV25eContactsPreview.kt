@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -27,6 +28,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Contacts
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Person
@@ -41,6 +43,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -51,7 +54,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -65,15 +70,18 @@ import com.example.data.model.AppSettings
 import com.example.system.FloatingPreviewData
 import com.example.ui.components.appFilterChipColors
 import com.example.ui.theme.AvatarColors
-import com.example.ui.theme.CallIncomingGreen
 import com.example.util.ArabicPhoneUtils
 import kotlinx.coroutines.delay
 
 private data class SampleContactPreviewItem(
+    val id: Long,
     val name: String,
     val number: String,
     val tint: Color,
     val tag: String,
+    val organization: String = "",
+    val notes: String = "",
+    val isStarred: Boolean = false,
     val photoUri: String? = null,
 )
 
@@ -101,20 +109,27 @@ internal fun VivoV25eContactsPreview(
 internal fun VivoContactsViewportContent(
     settings: AppSettings,
     interactive: Boolean,
+    starredOverrides: Map<Long, Boolean> = emptyMap(),
+    onToggleStar: ((Long, Boolean) -> Unit)? = null,
     onSelectTab: ((Int) -> Unit)? = null,
     onStartCall: ((name: String?, number: String) -> Unit)? = null,
+    onSimulateIncoming: ((name: String?, number: String?) -> Unit)? = null,
 ) {
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val clipboard = LocalClipboardManager.current
     val corner = settings.cardCornerRadiusDp.coerceIn(8, 28).dp
     val avatarSize = settings.avatarSizeDp.coerceIn(32, 60).dp
     val rowPadV = (if (settings.compactDensity) settings.listRowPaddingDp - 3 else settings.listRowPaddingDp).coerceIn(5, 18).dp
     val realContacts by FloatingPreviewData.contacts.collectAsStateWithLifecycle()
-    val tags = remember(settings.customTagsCsv) { settings.customTags() }
+    val tags = remember(settings.customTagsCsv, realContacts) {
+        (settings.customTags() + realContacts.map { it.customTag.trim() }.filter { it.isNotEmpty() }).distinct()
+    }
     var activeTag by remember { mutableStateOf<String?>(null) }
     var searchQuery by remember { mutableStateOf("") }
     var localGridOverride by remember(settings.showContactGrid) { mutableStateOf(settings.showContactGrid) }
     var selectedContact by remember { mutableStateOf<SampleContactPreviewItem?>(null) }
     var showAddDialog by remember { mutableStateOf(false) }
+    var nextSessionId by remember { mutableLongStateOf(-1L) }
     val sessionAdded = remember { mutableStateListOf<SampleContactPreviewItem>() }
     var feedback by remember { mutableStateOf<String?>(null) }
 
@@ -125,30 +140,31 @@ internal fun VivoContactsViewportContent(
         }
     }
 
-    val samples = remember(realContacts, tags, sessionAdded.size) {
+    val samples = remember(realContacts, sessionAdded.size, starredOverrides) {
         val tints = AvatarColors.take(5)
-        val base = if (realContacts.isNotEmpty()) {
-            realContacts.take(FloatingPreviewData.MAX_PREVIEW_ITEMS).mapIndexed { idx, c ->
-                val tagName = tags.getOrNull(idx % tags.size.coerceAtLeast(1)).orEmpty()
-                SampleContactPreviewItem(c.displayName, c.primaryNumber, tints[idx % tints.size], tagName, c.photoUri)
-            }
-        } else {
-            listOf(
-                SampleContactPreviewItem("أحمد محمد قطب", "01022360003", tints[0], tags.getOrNull(0).orEmpty()),
-                SampleContactPreviewItem("سارة محمود", "01122334455", tints[1], tags.getOrNull(1).orEmpty()),
-                SampleContactPreviewItem("محمد حسن", "01255667788", tints[2], tags.getOrNull(0).orEmpty()),
-                SampleContactPreviewItem("يوسف علي", "01544332211", tints[3], tags.getOrNull(2).orEmpty()),
-                SampleContactPreviewItem("فاطمة أحمد", "01099887766", tints[4], tags.getOrNull(1).orEmpty()),
-                SampleContactPreviewItem("عمر خالد", "01211447788", tints[0], tags.getOrNull(2).orEmpty()),
+        val base = realContacts.mapIndexed { idx, c ->
+            SampleContactPreviewItem(
+                id = c.id,
+                name = c.displayName,
+                number = c.primaryNumber,
+                tint = tints[idx % tints.size],
+                tag = c.customTag.trim(),
+                organization = c.organization.trim(),
+                notes = c.notes.trim(),
+                isStarred = starredOverrides[c.id] ?: c.isStarred,
+                photoUri = c.photoUri,
             )
         }
-        if (sessionAdded.isEmpty()) base else (sessionAdded.toList() + base).take(FloatingPreviewData.MAX_PREVIEW_ITEMS)
+        val extra = sessionAdded.map { it.copy(isStarred = starredOverrides[it.id] ?: it.isStarred) }
+        if (extra.isEmpty()) base else (extra + base).take(FloatingPreviewData.MAX_PREVIEW_ITEMS)
     }
 
     val displayed = remember(samples, activeTag, searchQuery) {
         val q = searchQuery.trim()
-        val byTag = if (activeTag == null) samples else samples.filter { it.tag == activeTag }.ifEmpty { samples }
-        if (q.isEmpty()) byTag else byTag.filter { ArabicPhoneUtils.matchesQuery(q, it.name, it.number, it.tag) }
+        val byTag = if (activeTag == null) samples else samples.filter { it.tag.equals(activeTag, ignoreCase = true) }
+        if (q.isEmpty()) byTag else byTag.filter {
+            ArabicPhoneUtils.matchesQuery(q, it.name, it.number, "${it.tag} ${it.organization} ${it.notes}")
+        }
     }
 
     fun handleContactTap(item: SampleContactPreviewItem) {
@@ -196,7 +212,6 @@ internal fun VivoContactsViewportContent(
                     }
                 }
 
-                // Live interactive search pill
                 Surface(
                     shape = RoundedCornerShape(50),
                     color = MaterialTheme.colorScheme.surfaceContainerLowest,
@@ -262,123 +277,143 @@ internal fun VivoContactsViewportContent(
                     }
                 }
 
-                LazyColumn(
-                    modifier = Modifier.weight(1f).fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(if (settings.compactDensity) 5.dp else 7.dp),
-                    contentPadding = PaddingValues(bottom = 8.dp),
-                ) {
-                    if (settings.showMyCardInContacts) {
-                        item {
-                            Surface(
-                                shape = RoundedCornerShape(corner),
-                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.62f),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(corner))
-                                    .clickable(enabled = interactive) { feedback = "بطاقتي الشخصية (معاينة)" },
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = rowPadV),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                if (samples.isEmpty()) {
+                    PreviewEmptyStateCard(
+                        icon = Icons.Default.Contacts,
+                        title = "لا توجد جهات اتصال محفوظة حالياً",
+                        subtitle = "عندما تتوفر جهات اتصال على هاتفك ستظهر هنا، أو أضف جهة لتجربة المعاينة.",
+                        primaryActionLabel = "إضافة جهة للتجربة",
+                        onPrimaryAction = { showAddDialog = true },
+                        modifier = Modifier.weight(1f),
+                    )
+                } else if (displayed.isEmpty()) {
+                    PreviewEmptyStateCard(
+                        icon = Icons.Default.Search,
+                        title = "لا توجد جهات مطابقة",
+                        subtitle = "جرّب مسح البحث أو اختيار وسم الكل.",
+                        primaryActionLabel = "عرض الكل",
+                        onPrimaryAction = { activeTag = null; searchQuery = "" },
+                        modifier = Modifier.weight(1f),
+                    )
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(if (settings.compactDensity) 5.dp else 7.dp),
+                        contentPadding = PaddingValues(bottom = 8.dp),
+                    ) {
+                        if (settings.showMyCardInContacts) {
+                            item(key = "my_card_item") {
+                                Surface(
+                                    shape = RoundedCornerShape(corner),
+                                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.62f),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(corner))
+                                        .clickable(enabled = interactive) { feedback = "بطاقتي الشخصية (معاينة)" },
                                 ) {
-                                    Box(
-                                        modifier = Modifier.size(avatarSize).clip(CircleShape).background(MaterialTheme.colorScheme.primary),
-                                        contentAlignment = Alignment.Center,
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = rowPadV),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                                     ) {
-                                        Icon(Icons.Default.Person, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(avatarSize * 0.55f))
-                                    }
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text("بطاقتي", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                                        val nameLine = settings.myCardName.ifBlank { "أضف معلوماتك الشخصية" }
-                                        val sub = if (settings.myCardPhone.isNotBlank() && settings.myCardName.isNotBlank()) {
-                                            "$nameLine • ${ArabicPhoneUtils.formatLtr(settings.myCardPhone)}"
-                                        } else nameLine
-                                        Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Box(
+                                            modifier = Modifier.size(avatarSize).clip(CircleShape).background(MaterialTheme.colorScheme.primary),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            Icon(Icons.Default.Person, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(avatarSize * 0.55f))
+                                        }
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text("بطاقتي", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                                            val nameLine = settings.myCardName.ifBlank { "أضف معلوماتك الشخصية" }
+                                            val sub = if (settings.myCardPhone.isNotBlank() && settings.myCardName.isNotBlank()) {
+                                                "$nameLine • ${ArabicPhoneUtils.formatLtr(settings.myCardPhone)}"
+                                            } else nameLine
+                                            Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        }
                                     }
                                 }
                             }
                         }
-                    }
 
-                    if (localGridOverride) {
-                        val cols = settings.contactGridColumns.coerceIn(2, 4)
-                        items(displayed.chunked(cols), key = { row -> row.joinToString("_") { "${it.name}_${it.number}" } }) { rowItems ->
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                rowItems.forEach { item ->
-                                    Surface(
-                                        shape = RoundedCornerShape(corner),
-                                        color = MaterialTheme.colorScheme.surfaceContainerLow,
-                                        border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .clip(RoundedCornerShape(corner))
-                                            .clickable(enabled = interactive) { handleContactTap(item) },
-                                    ) {
-                                        Column(
-                                            modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = rowPadV),
-                                            horizontalAlignment = Alignment.CenterHorizontally,
-                                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        if (localGridOverride) {
+                            val cols = settings.contactGridColumns.coerceIn(2, 4)
+                            itemsIndexed(displayed.chunked(cols), key = { rIdx, row -> "row_${rIdx}_${row.joinToString("_") { it.id.toString() }}" }) { _, rowItems ->
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    rowItems.forEach { item ->
+                                        Surface(
+                                            shape = RoundedCornerShape(corner),
+                                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                            border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .clip(RoundedCornerShape(corner))
+                                                .clickable(enabled = interactive) { handleContactTap(item) },
                                         ) {
-                                            if (settings.showAvatars) {
-                                                val gridAvatar = (avatarSize * if (cols >= 4) 0.72f else 0.88f).coerceIn(26.dp, 46.dp)
-                                                PreviewContactAvatar(item.photoUri, item.name.take(1), gridAvatar, item.tint.copy(alpha = 0.2f), item.tint, 13.sp)
-                                            }
-                                            Text(item.name, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
-                                            if (settings.contactsShowNumber && cols <= 3) {
-                                                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                                                    Text(item.number, fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            Column(
+                                                modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = rowPadV),
+                                                horizontalAlignment = Alignment.CenterHorizontally,
+                                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                                            ) {
+                                                if (settings.showAvatars) {
+                                                    val gridAvatar = (avatarSize * if (cols >= 4) 0.72f else 0.88f).coerceIn(26.dp, 46.dp)
+                                                    PreviewContactAvatar(item.photoUri, item.name.take(1), gridAvatar, item.tint.copy(alpha = 0.2f), item.tint, 13.sp)
+                                                }
+                                                Text(item.name, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+                                                if (settings.contactsShowNumber && cols <= 3) {
+                                                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                                                        Text(item.number, fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                    }
                                                 }
                                             }
                                         }
                                     }
+                                    repeat(cols - rowItems.size) { Box(modifier = Modifier.weight(1f)) }
                                 }
-                                repeat(cols - rowItems.size) { Box(modifier = Modifier.weight(1f)) }
                             }
-                        }
-                    } else {
-                        items(displayed, key = { "${it.name}_${it.number}" }) { item ->
-                            Surface(
-                                shape = RoundedCornerShape(corner),
-                                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                                border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(corner))
-                                    .clickable(enabled = interactive) { handleContactTap(item) },
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = rowPadV),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        } else {
+                            itemsIndexed(displayed, key = { idx, it -> "ct_${idx}_${it.id}" }) { _, item ->
+                                Surface(
+                                    shape = RoundedCornerShape(corner),
+                                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                    border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(corner))
+                                        .clickable(enabled = interactive) { handleContactTap(item) },
                                 ) {
-                                    if (settings.showAvatars) {
-                                        PreviewContactAvatar(item.photoUri, item.name.take(1), avatarSize, item.tint.copy(alpha = 0.2f), item.tint, 14.sp)
-                                    }
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(item.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        if (settings.contactsShowNumber) {
-                                            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                                                Text(item.number, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = rowPadV),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    ) {
+                                        if (settings.showAvatars) {
+                                            PreviewContactAvatar(item.photoUri, item.name.take(1), avatarSize, item.tint.copy(alpha = 0.2f), item.tint, 14.sp)
+                                        }
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(item.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            if (settings.contactsShowNumber) {
+                                                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                                                    Text(item.number, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                                                }
                                             }
                                         }
-                                    }
-                                    Box(
-                                        modifier = Modifier
-                                            .size(34.dp)
-                                            .clip(CircleShape)
-                                            .clickable(enabled = interactive) {
-                                                if (settings.contactsTapAction == "CALL") selectedContact = item
-                                                else onStartCall?.invoke(item.name, item.number) ?: run { feedback = "اتصال بـ ${item.name}" }
-                                            },
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Icon(
-                                            imageVector = if (settings.contactsTapAction == "CALL") Icons.Default.Info else Icons.Default.Call,
-                                            contentDescription = if (settings.contactsTapAction == "CALL") "تفاصيل" else "اتصال",
-                                            tint = if (settings.contactsTapAction == "CALL") MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.size(18.dp),
-                                        )
+                                        Box(
+                                            modifier = Modifier
+                                                .size(34.dp)
+                                                .clip(CircleShape)
+                                                .clickable(enabled = interactive) {
+                                                    if (settings.contactsTapAction == "CALL") selectedContact = item
+                                                    else onStartCall?.invoke(item.name, item.number) ?: run { feedback = "اتصال بـ ${item.name}" }
+                                                },
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            Icon(
+                                                imageVector = if (settings.contactsTapAction == "CALL") Icons.Default.Info else Icons.Default.Call,
+                                                contentDescription = if (settings.contactsTapAction == "CALL") "تفاصيل" else "اتصال",
+                                                tint = if (settings.contactsTapAction == "CALL") MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.size(18.dp),
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -389,70 +424,30 @@ internal fun VivoContactsViewportContent(
             VivoV25eBottomNavBar(selectedTabIndex = 3, isDark = isDark, onSelectTab = onSelectTab)
         }
 
-        val detail = selectedContact
+        val detail = selectedContact?.let { cur -> cur.copy(isStarred = starredOverrides[cur.id] ?: cur.isStarred) }
         if (detail != null) {
-            Box(
-                modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)).clickable { selectedContact = null },
-                contentAlignment = Alignment.Center,
-            ) {
-                Surface(
-                    shape = RoundedCornerShape(22.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    shadowElevation = 8.dp,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 22.dp),
-                ) {
-                    Column(
-                        modifier = Modifier.padding(18.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        PreviewContactAvatar(detail.photoUri, detail.name.take(1), 56.dp, detail.tint.copy(alpha = 0.22f), detail.tint, 20.sp)
-                        Text(detail.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-                        Text(ArabicPhoneUtils.formatLtr(detail.number), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Surface(
-                                onClick = {
-                                    selectedContact = null
-                                    onStartCall?.invoke(detail.name, detail.number) ?: run { feedback = "اتصال بـ ${detail.name}" }
-                                },
-                                shape = RoundedCornerShape(50),
-                                color = CallIncomingGreen,
-                                modifier = Modifier.weight(1f),
-                            ) {
-                                Text("اتصال", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(vertical = 10.dp))
-                            }
-                            Surface(
-                                onClick = { selectedContact = null },
-                                shape = RoundedCornerShape(50),
-                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                modifier = Modifier.weight(1f),
-                            ) {
-                                Text("إغلاق", fontWeight = FontWeight.Bold, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(vertical = 10.dp))
-                            }
-                        }
-                    }
-                }
-            }
+            PreviewContactDetailOverlay(
+                name = detail.name, number = detail.number, photoUri = detail.photoUri, tint = detail.tint,
+                tag = detail.tag, organization = detail.organization, notes = detail.notes, isStarred = detail.isStarred,
+                onToggleStar = onToggleStar?.let { cb -> { val next = !detail.isStarred; cb(detail.id, next); feedback = if (next) "أُضيف للمفضلة (معاينة)" else "أُزيل من المفضلة (معاينة)" } },
+                onCall = { selectedContact = null; onStartCall?.invoke(detail.name, detail.number) ?: run { feedback = "اتصال بـ ${detail.name}" } },
+                onSimulateIncoming = onSimulateIncoming?.let { cb -> { selectedContact = null; cb(detail.name, detail.number) } },
+                onCopy = { clipboard.setText(AnnotatedString(detail.number)); selectedContact = null; feedback = "تم نسخ ${detail.number}" },
+                onDismiss = { selectedContact = null },
+            )
         }
 
         if (showAddDialog) {
             PreviewAddContactDialogOverlay(
                 onSave = { name, number ->
-                    val tint = AvatarColors[sessionAdded.size % AvatarColors.size]
-                    sessionAdded.add(0, SampleContactPreviewItem(name, number, tint, tags.firstOrNull().orEmpty()))
-                    showAddDialog = false
-                    feedback = "تمت إضافة $name للمعاينة"
+                    sessionAdded.add(0, SampleContactPreviewItem(nextSessionId--, name, number, AvatarColors[sessionAdded.size % AvatarColors.size], activeTag.orEmpty()))
+                    showAddDialog = false; feedback = "تمت إضافة $name للمعاينة"
                 },
                 onDismiss = { showAddDialog = false },
             )
         }
 
-        AnimatedVisibility(
-            visible = feedback != null,
-            enter = fadeIn(),
-            exit = fadeOut(),
-            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 78.dp),
-        ) {
+        AnimatedVisibility(visible = feedback != null, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 78.dp)) {
             Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.inverseSurface.copy(alpha = 0.9f)) {
                 Text(feedback.orEmpty(), color = MaterialTheme.colorScheme.inverseOnSurface, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
             }
@@ -462,31 +457,14 @@ internal fun VivoContactsViewportContent(
 
 @Composable
 internal fun VivoV25eContactsFloatingPreviewHost(
-    settings: AppSettings,
-    visible: Boolean,
-    onDismiss: () -> Unit,
-    onRestore: () -> Unit,
-    initialScale: Float = VIVO_DEFAULT_PREVIEW_SLOT_SCALE,
-    initialOffsetYDp: Dp = 88.dp,
-    listState: LazyListState? = null,
-    modifier: Modifier = Modifier,
+    settings: AppSettings, visible: Boolean, onDismiss: () -> Unit, onRestore: () -> Unit,
+    initialScale: Float = VIVO_DEFAULT_PREVIEW_SLOT_SCALE, initialOffsetYDp: Dp = 88.dp,
+    listState: LazyListState? = null, modifier: Modifier = Modifier,
 ) {
     VivoV25eDraggablePreviewHost(
-        visible = visible,
-        onDismiss = onDismiss,
-        onRestore = onRestore,
-        modifier = modifier,
-        restoreLabel = "معاينة الأسماء",
-        initialScale = initialScale,
-        initialOffsetYDp = initialOffsetYDp,
-        listState = listState,
+        visible = visible, onDismiss = onDismiss, onRestore = onRestore, modifier = modifier,
+        restoreLabel = "معاينة الأسماء", initialScale = initialScale, initialOffsetYDp = initialOffsetYDp, listState = listState,
     ) { scale ->
-        VivoV25eInteractivePhone(
-            settings = settings,
-            initialTab = 3,
-            scale = scale,
-            interactive = true,
-            showLabel = false,
-        )
+        VivoV25eInteractivePhone(settings = settings, initialTab = 3, scale = scale, interactive = true, showLabel = false)
     }
 }

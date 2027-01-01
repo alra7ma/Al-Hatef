@@ -1,6 +1,7 @@
 package com.example.ui.screens.settings
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
@@ -10,6 +11,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculatePan
@@ -20,6 +22,8 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListState
@@ -43,6 +47,8 @@ import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -59,23 +65,22 @@ import kotlinx.coroutines.launch
 import kotlin.math.abs
 
 internal const val VIVO_DEFAULT_PREVIEW_SLOT_SCALE = 0.86f
-internal const val VIVO_DOCKED_TOP_LEFT_SCALE = 0.78f
 private const val VIVO_BASE_RENDER_SCALE = 0.84f
 
 @Composable
 internal fun rememberVivoPreviewSlotHeightDp(previewScale: Float = VIVO_DEFAULT_PREVIEW_SLOT_SCALE): Dp =
     remember(previewScale) {
         val screenH = VIVO_VIEWPORT_H_DP.value * (VIVO_BASE_SCREEN_W_DP.value / VIVO_VIEWPORT_W_DP.value)
-        // Reserves exact space for 8dp top gap + 26dp drag handle + phone frame + 26dp bottom clearance (for resize grip).
-        ((screenH + VIVO_FRAME_TOP_DP.value + VIVO_FRAME_CHIN_DP.value) * previewScale + 60f).dp
+        // Reserves exact clearance for header gap + 30dp drag handle + phone frame + 48dp bottom clearance (resize grip & hint).
+        ((screenH + VIVO_FRAME_TOP_DP.value + VIVO_FRAME_CHIN_DP.value) * previewScale + 78f).dp
     }
 
 /**
  * Reusable in-app interactive Vivo V25e floating preview host.
- * - Opens cleanly below the measured settings header without obscuring content.
- * - Smoothly glides and shrinks into the physical top-left corner (below the status bar) as the user scrolls.
- * - Instant zero-lag snap() during active drag/pinch/corner-resize; spring() settles gracefully on release.
- * - Supports one-hand corner resizing, two-finger pinch anywhere, and double-tap on the handle to expand/reset.
+ * - Opens cleanly below the measured settings header inside its reserved slot (zero overlap with content).
+ * - Tracks vertical scroll 1:1 upward while shrinking smoothly so content below is never covered.
+ * - Docks cleanly at the top edge once scrolled past the header so settings content scrolls underneath it.
+ * - Uses critically-damped smooth springs for fluid expand/shrink and zero-lag snap() during active touch.
  */
 @Suppress("UNUSED_PARAMETER")
 @Composable
@@ -104,21 +109,20 @@ internal fun VivoV25eDraggablePreviewHost(
     val renderWPx = with(density) { renderW.toPx() }
     val renderHPx = with(density) { renderH.toPx() }
     val dockMarginXPx = with(density) { 10.dp.toPx() }
-    // Parent Scaffold already applies statusBars insets, so dock tightly at top-left with an 8dp breathing margin.
-    val dockTopPx = with(density) { 8.dp.toPx() }
-    val handleTopPx = with(density) { 26.dp.toPx() }
+    val dockTopPx = with(density) { 6.dp.toPx() }
+    val handleTopPx = with(density) { 30.dp.toPx() }
+    val dockAnchorY = dockTopPx + handleTopPx
     val initialOffsetYPx = with(density) { initialOffsetYDp.toPx() }
     val phoneBaseWPx = with(density) { phoneBaseW.toPx() }.coerceAtLeast(1f)
     val phoneBaseHPx = with(density) { phoneBaseH.toPx() }.coerceAtLeast(1f)
-    val offscreenScrollPx = initialOffsetYPx + phoneBaseHPx * VIVO_MAX_SCALE + with(density) { 140.dp.toPx() }
+    val largeScrollPx = initialOffsetYPx + phoneBaseHPx * VIVO_MAX_SCALE + with(density) { 240.dp.toPx() }
 
-    // Track LazyColumn scroll directly with zero lag so the preview stays inside its empty slot and never covers content.
-    val scrollOffsetPx by remember(listState, offscreenScrollPx) {
+    val scrollOffsetPx by remember(listState, largeScrollPx) {
         derivedStateOf {
             when {
                 listState == null -> 0f
                 listState.firstVisibleItemIndex == 0 -> listState.firstVisibleItemScrollOffset.toFloat()
-                else -> offscreenScrollPx
+                else -> largeScrollPx
             }
         }
     }
@@ -129,7 +133,7 @@ internal fun VivoV25eDraggablePreviewHost(
     var isDragging by remember { mutableStateOf(false) }
     var isResizing by remember { mutableStateOf(false) }
     var userOffsetX by remember { mutableFloatStateOf(0f) }
-    var userAnchorY by remember { mutableFloatStateOf(0f) }
+    var userScreenY by remember { mutableFloatStateOf(0f) }
 
     var showHint by remember(visible) { mutableStateOf(visible) }
     LaunchedEffect(visible) {
@@ -146,52 +150,91 @@ internal fun VivoV25eDraggablePreviewHost(
         val maxWPx = with(density) { maxWidth.toPx() }
         val maxHPx = with(density) { maxHeight.toPx() }
         val minScale = computeQuarterAreaScale(maxWPx, maxHPx, phoneBaseWPx, phoneBaseHPx)
-            .coerceIn(0.45f, initialScale)
+            .coerceIn(0.42f, initialScale)
         val maxFitScale = ((maxWPx - with(density) { 32.dp.toPx() }) / phoneBaseWPx)
             .coerceIn(0.45f, VIVO_MAX_SCALE)
-        // Match the reserved empty slot height accurately so the preview never spills into content below.
         val effectiveInitialScale = initialScale.coerceAtMost(maxFitScale)
-        val activeUserScale = if (hasUserDragged) {
+        val dockFitScale = minOf(
+            ((maxWPx * 0.43f) / phoneBaseWPx),
+            ((maxHPx * 0.36f) / phoneBaseHPx),
+            effectiveInitialScale * 0.66f,
+        ).coerceIn(minScale, effectiveInitialScale)
+
+        val expandedAnchorY = (initialOffsetYPx + handleTopPx).coerceAtLeast(dockAnchorY)
+        val scrollTravelPx = (expandedAnchorY - dockAnchorY).coerceAtLeast(1f)
+        val rawDockProgress = if (listState == null) 0f else (scrollOffsetPx / scrollTravelPx).coerceIn(0f, 1f)
+        val easedDockProgress = FastOutSlowInEasing.transform(rawDockProgress)
+        val isScrollDocked = !hasUserDragged && listState != null && rawDockProgress >= 0.99f
+
+        // While scrolling down before docking, smoothly shrink toward dockFitScale so the bottom edge
+        // lifts away faster than incoming content cards — keeping zero overlap the whole way up.
+        val autoScale = effectiveInitialScale + (dockFitScale - effectiveInitialScale) * easedDockProgress
+        val targetScale = if (hasUserDragged) {
             userScale.coerceIn(minScale, VIVO_MAX_SCALE)
         } else {
-            effectiveInitialScale
+            autoScale
         }
         val smoothScale by animateFloatAsState(
-            targetValue = activeUserScale,
-            animationSpec = if (directManipulation) snap() else spring(dampingRatio = 0.84f, stiffness = Spring.StiffnessMediumLow),
+            targetValue = targetScale,
+            animationSpec = if (directManipulation) {
+                snap()
+            } else {
+                spring(dampingRatio = 0.90f, stiffness = Spring.StiffnessMediumLow)
+            },
             label = "vivo_smooth_scale",
         )
 
-        val layerFactor = (smoothScale / VIVO_BASE_RENDER_SCALE).coerceIn(0.35f, 2.2f)
+        val layerFactor = (smoothScale / VIVO_BASE_RENDER_SCALE).coerceIn(0.32f, 2.2f)
         val visualWPx = renderWPx * layerFactor
         val visualHPx = renderHPx * layerFactor
-
-        val expandedX = ((maxWPx - renderWPx * (activeUserScale / VIVO_BASE_RENDER_SCALE)) / 2f).coerceAtLeast(8f)
-        val expandedAnchorY = initialOffsetYPx + handleTopPx
 
         fun clampX(x: Float, wPx: Float = visualWPx): Float =
             x.coerceIn(-(wPx * 0.28f), (maxWPx - wPx * 0.40f).coerceAtLeast(dockMarginXPx))
 
-        fun clampDragAnchorY(anchorY: Float): Float {
-            val minScreenY = dockTopPx - with(density) { 4.dp.toPx() }
-            val maxScreenY = (maxHPx - visualHPx * 0.24f).coerceAtLeast(dockTopPx)
-            return anchorY.coerceIn(minScreenY + scrollOffsetPx, maxScreenY + scrollOffsetPx)
+        fun clampScreenY(screenY: Float): Float {
+            val minScreenY = dockAnchorY - with(density) { 4.dp.toPx() }
+            val maxScreenY = (maxHPx - visualHPx * 0.24f).coerceAtLeast(dockAnchorY)
+            return screenY.coerceIn(minScreenY, maxScreenY)
         }
 
-        val moveSpec = if (directManipulation) snap<Float>() else spring<Float>(dampingRatio = 0.86f, stiffness = Spring.StiffnessMediumLow)
-        val smoothX by animateFloatAsState(
-            targetValue = clampX(if (hasUserDragged) userOffsetX else expandedX),
+        // Track scroll 1:1 with zero frame lag; clamp at dockAnchorY so the preview stays pinned at the top.
+        val liveAutoY = (expandedAnchorY - scrollOffsetPx).coerceAtLeast(dockAnchorY)
+        val centeredAutoX = ((maxWPx - visualWPx) / 2f).coerceAtLeast(dockMarginXPx)
+
+        val moveSpec = if (directManipulation) {
+            snap<Float>()
+        } else {
+            spring<Float>(dampingRatio = 0.90f, stiffness = Spring.StiffnessMediumLow)
+        }
+        val animatedUserX by animateFloatAsState(
+            targetValue = clampX(if (hasUserDragged) userOffsetX else centeredAutoX),
             animationSpec = moveSpec,
-            label = "vivo_smooth_x",
+            label = "vivo_user_x",
         )
-        val smoothAnchorY by animateFloatAsState(
-            targetValue = if (hasUserDragged) userAnchorY else expandedAnchorY,
+        val animatedUserY by animateFloatAsState(
+            targetValue = if (hasUserDragged) clampScreenY(userScreenY) else liveAutoY,
             animationSpec = moveSpec,
-            label = "vivo_smooth_anchor_y",
+            label = "vivo_user_y",
         )
-        // Subtract live scroll offset outside animateFloatAsState so vertical scroll tracking has zero frame lag.
-        val smoothY = smoothAnchorY - scrollOffsetPx
-        val isScrolledOffTop = smoothY + visualHPx < -with(density) { 36.dp.toPx() }
+        val smoothX = if (hasUserDragged) animatedUserX else centeredAutoX
+        val smoothY = if (hasUserDragged) animatedUserY else liveAutoY
+
+        val dockBackdropAlpha by animateFloatAsState(
+            targetValue = if (visible && isScrollDocked) 1f else 0f,
+            animationSpec = tween(220),
+            label = "vivo_dock_backdrop",
+        )
+        val bgColor = MaterialTheme.colorScheme.background
+        val backdropHeightDp = with(density) { (smoothY + visualHPx + with(density) { 30.dp.toPx() }).toDp() }
+
+        fun enterUserControl() {
+            if (!hasUserDragged) {
+                userOffsetX = smoothX
+                userScreenY = smoothY
+                userScale = smoothScale.coerceIn(minScale, VIVO_MAX_SCALE)
+                hasUserDragged = true
+            }
+        }
 
         fun expandOrReset() {
             hasUserDragged = false
@@ -201,9 +244,22 @@ internal fun VivoV25eDraggablePreviewHost(
             }
         }
 
+        fun toggleQuickScale() {
+            if (isScrollDocked) {
+                expandOrReset()
+            } else if (!hasUserDragged) {
+                enterUserControl()
+                val enlarged = (effectiveInitialScale * 1.12f).coerceAtMost(maxFitScale)
+                userScale = if (abs(smoothScale - enlarged) < 0.05f) dockFitScale else enlarged
+                userOffsetX = clampX((maxWPx - renderWPx * (userScale / VIVO_BASE_RENDER_SCALE)) / 2f)
+            } else {
+                expandOrReset()
+            }
+        }
+
         AnimatedVisibility(
             visible = !visible,
-            enter = fadeIn(tween(180)) + scaleIn(spring(stiffness = Spring.StiffnessMedium)),
+            enter = fadeIn(tween(180)) + scaleIn(spring(dampingRatio = 0.88f, stiffness = Spring.StiffnessMedium)),
             exit = fadeOut(tween(120)) + scaleOut(),
             modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
         ) {
@@ -227,123 +283,131 @@ internal fun VivoV25eDraggablePreviewHost(
         AnimatedVisibility(
             visible = visible,
             enter = fadeIn(tween(220)) + scaleIn(
-                initialScale = 0.88f,
+                initialScale = 0.90f,
                 transformOrigin = TransformOrigin(0.5f, 0f),
-                animationSpec = spring(dampingRatio = 0.84f, stiffness = Spring.StiffnessMediumLow),
+                animationSpec = spring(dampingRatio = 0.90f, stiffness = Spring.StiffnessMediumLow),
             ),
-            exit = fadeOut(tween(150)) + scaleOut(targetScale = 0.85f),
+            exit = fadeOut(tween(160)) + scaleOut(targetScale = 0.88f),
             modifier = Modifier.fillMaxSize(),
         ) {
             Box(modifier = Modifier.fillMaxSize().clipToBounds()) {
-                if (!isScrolledOffTop) {
+                // Soft non-blocking top veil while docked so scrolling content clearly passes underneath.
+                if (dockBackdropAlpha > 0.01f) {
                     Box(
                         modifier = Modifier
-                            .align(AbsoluteAlignment.TopLeft)
-                            .graphicsLayer {
-                                translationX = smoothX
-                                translationY = smoothY
-                                scaleX = layerFactor
-                                scaleY = layerFactor
-                                transformOrigin = TransformOrigin(0f, 0f)
-                            }
-                            .pointerInput(minScale) {
-                                awaitEachGesture {
-                                    awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                                    var zooming = false
-                                    do {
-                                        val event = awaitPointerEvent(pass = PointerEventPass.Initial)
-                                        val pressed = event.changes.filter { it.pressed }
-                                        if (pressed.size >= 2) {
-                                            if (!zooming) {
-                                                zooming = true
-                                                isPinching = true
-                                                if (!hasUserDragged) {
-                                                    userOffsetX = smoothX
-                                                    userAnchorY = smoothAnchorY
-                                                    userScale = smoothScale.coerceAtLeast(minScale)
-                                                    hasUserDragged = true
-                                                }
-                                            }
-                                            val zoom = event.calculateZoom()
-                                            val pan = event.calculatePan()
-                                            if (zoom.isFinite() && abs(zoom - 1f) > 0.002f) {
-                                                userScale = (userScale * zoom).coerceIn(minScale, VIVO_MAX_SCALE)
-                                            }
-                                            if (pan.x != 0f || pan.y != 0f) {
-                                                userOffsetX = clampX(userOffsetX + pan.x)
-                                                userAnchorY = clampDragAnchorY(userAnchorY + pan.y)
-                                            }
-                                            event.changes.forEach { if (it.positionChanged()) it.consume() }
-                                        }
-                                    } while (pressed.isNotEmpty())
-                                    if (zooming) isPinching = false
-                                }
-                            }
-                            .previewDragFromAnywhere(
-                                useScreenCoordinates = false,
-                                onDragStart = {
-                                    isDragging = true
-                                    if (!hasUserDragged) {
-                                        userOffsetX = smoothX
-                                        userAnchorY = smoothAnchorY
-                                        userScale = smoothScale.coerceAtLeast(minScale)
-                                        hasUserDragged = true
-                                    }
-                                },
-                                onDragDelta = { dx, dy ->
-                                    userOffsetX = clampX(userOffsetX + dx)
-                                    userAnchorY = clampDragAnchorY(userAnchorY + dy)
-                                },
-                                onDragEnd = { isDragging = false },
-                            )
-                            .semantics { contentDescription = "معاينة Vivo V25e التفاعلية — اسحب من أي مكان للتحريك" },
-                    ) {
-                        phoneContent(VIVO_BASE_RENDER_SCALE)
-                    }
-
-                    VivoPreviewChromeOverlays(
-                        smoothX = smoothX,
-                        smoothY = smoothY,
-                        visualWPx = visualWPx,
-                        visualHPx = visualHPx,
-                        maxWPx = maxWPx,
-                        maxHPx = maxHPx,
-                        isDockedCompact = false,
-                        showExpandPill = hasUserDragged && activeUserScale < effectiveInitialScale * 0.94f,
-                        showHint = showHint && !hasUserDragged,
-                        onDismiss = onDismiss,
-                        onExpandOrReset = ::expandOrReset,
-                        onDragStart = {
-                            isDragging = true
-                            if (!hasUserDragged) {
-                                userOffsetX = smoothX
-                                userAnchorY = smoothAnchorY
-                                userScale = smoothScale
-                                hasUserDragged = true
-                            }
-                        },
-                        onDragDelta = { dx, dy ->
-                            userOffsetX = clampX(userOffsetX + dx)
-                            userAnchorY = clampDragAnchorY(userAnchorY + dy)
-                        },
-                        onDragEnd = { isDragging = false },
-                        onResizeStart = {
-                            isResizing = true
-                            if (!hasUserDragged) {
-                                userOffsetX = smoothX
-                                userAnchorY = smoothAnchorY
-                                userScale = smoothScale
-                                hasUserDragged = true
-                            }
-                        },
-                        onResizeDelta = { dx, dy ->
-                            val delta = (dx + dy * 0.5f) / renderWPx.coerceAtLeast(1f)
-                            userScale = (userScale + delta * VIVO_BASE_RENDER_SCALE).coerceIn(minScale, VIVO_MAX_SCALE)
-                        },
-                        onResizeEnd = { isResizing = false },
+                            .fillMaxWidth()
+                            .height(backdropHeightDp.coerceAtLeast(80.dp))
+                            .align(Alignment.TopCenter)
+                            .graphicsLayer { alpha = dockBackdropAlpha }
+                            .background(
+                                Brush.verticalGradient(
+                                    colors = listOf(
+                                        bgColor.copy(alpha = 0.92f),
+                                        bgColor.copy(alpha = 0.72f),
+                                        Color.Transparent,
+                                    ),
+                                ),
+                            ),
                     )
                 }
+
+                Box(
+                    modifier = Modifier
+                        .align(AbsoluteAlignment.TopLeft)
+                        .graphicsLayer {
+                            translationX = smoothX
+                            translationY = smoothY
+                            scaleX = layerFactor
+                            scaleY = layerFactor
+                            transformOrigin = TransformOrigin(0f, 0f)
+                        }
+                        .pointerInput(minScale) {
+                            awaitEachGesture {
+                                awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                                var zooming = false
+                                do {
+                                    val event = awaitPointerEvent(pass = PointerEventPass.Initial)
+                                    val pressed = event.changes.filter { it.pressed }
+                                    if (pressed.size >= 2) {
+                                        if (!zooming) {
+                                            zooming = true
+                                            isPinching = true
+                                            enterUserControl()
+                                        }
+                                        val zoom = event.calculateZoom()
+                                        val pan = event.calculatePan()
+                                        if (zoom.isFinite() && abs(zoom - 1f) > 0.002f) {
+                                            val prevScale = userScale
+                                            val nextScale = (prevScale * zoom).coerceIn(minScale, VIVO_MAX_SCALE)
+                                            // Keep pinch centered around the phone midpoint for buttery smooth scaling.
+                                            val prevW = renderWPx * (prevScale / VIVO_BASE_RENDER_SCALE)
+                                            val nextW = renderWPx * (nextScale / VIVO_BASE_RENDER_SCALE)
+                                            userScale = nextScale
+                                            userOffsetX = clampX(userOffsetX + (prevW - nextW) * 0.5f + pan.x, nextW)
+                                            userScreenY = clampScreenY(userScreenY + pan.y)
+                                        } else if (pan.x != 0f || pan.y != 0f) {
+                                            userOffsetX = clampX(userOffsetX + pan.x)
+                                            userScreenY = clampScreenY(userScreenY + pan.y)
+                                        }
+                                        event.changes.forEach { if (it.positionChanged()) it.consume() }
+                                    }
+                                } while (pressed.isNotEmpty())
+                                if (zooming) isPinching = false
+                            }
+                        }
+                        .previewDragFromAnywhere(
+                            useScreenCoordinates = false,
+                            onDragStart = {
+                                isDragging = true
+                                enterUserControl()
+                            },
+                            onDragDelta = { dx, dy ->
+                                userOffsetX = clampX(userOffsetX + dx)
+                                userScreenY = clampScreenY(userScreenY + dy)
+                            },
+                            onDragEnd = { isDragging = false },
+                        )
+                        .semantics { contentDescription = "معاينة Vivo V25e التفاعلية — اسحب من أي مكان للتحريك" },
+                ) {
+                    phoneContent(VIVO_BASE_RENDER_SCALE)
+                }
+
+                VivoPreviewChromeOverlays(
+                    smoothX = smoothX,
+                    smoothY = smoothY,
+                    visualWPx = visualWPx,
+                    visualHPx = visualHPx,
+                    maxWPx = maxWPx,
+                    maxHPx = maxHPx,
+                    isDockedCompact = isScrollDocked,
+                    showExpandPill = isScrollDocked || (hasUserDragged && activeScaleBelowDefault(targetScale, effectiveInitialScale)),
+                    showHint = showHint && !hasUserDragged && !isScrollDocked && rawDockProgress < 0.15f,
+                    onDismiss = onDismiss,
+                    onExpandOrReset = ::toggleQuickScale,
+                    onDragStart = {
+                        isDragging = true
+                        enterUserControl()
+                    },
+                    onDragDelta = { dx, dy ->
+                        userOffsetX = clampX(userOffsetX + dx)
+                        userScreenY = clampScreenY(userScreenY + dy)
+                    },
+                    onDragEnd = { isDragging = false },
+                    onResizeStart = {
+                        isResizing = true
+                        enterUserControl()
+                    },
+                    onResizeDelta = { dx, dy ->
+                        val aspect = (renderWPx / renderHPx.coerceAtLeast(1f)).coerceIn(0.35f, 1f)
+                        val delta = (dx * 0.65f + dy * 0.35f * aspect) / renderWPx.coerceAtLeast(1f)
+                        userScale = (userScale + delta * VIVO_BASE_RENDER_SCALE).coerceIn(minScale, VIVO_MAX_SCALE)
+                    },
+                    onResizeEnd = { isResizing = false },
+                )
             }
         }
     }
 }
+
+private fun activeScaleBelowDefault(activeScale: Float, defaultScale: Float): Boolean =
+    activeScale < defaultScale * 0.94f

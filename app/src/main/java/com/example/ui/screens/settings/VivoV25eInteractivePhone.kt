@@ -42,6 +42,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -97,6 +98,7 @@ fun VivoV25eInteractivePhone(
     val realLogs by FloatingPreviewData.callLogs.collectAsStateWithLifecycle()
     val realContacts by FloatingPreviewData.contacts.collectAsStateWithLifecycle()
     val sessionLogs = remember { mutableStateListOf<CallLogEntry>() }
+    val starredOverrides = remember { mutableStateMapOf<Long, Boolean>() }
     var nextSessionId by remember { mutableLongStateOf(-1L) }
     var selectedTab by remember(initialTab) { mutableIntStateOf(initialTab.coerceIn(0, 4)) }
     var activeCall by remember(initialCallMode) {
@@ -227,6 +229,8 @@ fun VivoV25eInteractivePhone(
                     0 -> VivoFavoritesViewportContent(
                         settings = settings,
                         interactive = interactive,
+                        starredOverrides = starredOverrides,
+                        onToggleStar = { id, starred -> starredOverrides[id] = starred },
                         onSelectTab = { if (interactive) selectedTab = it },
                         onStartCall = { name, num -> if (interactive) startCall(VivoCallPreviewMode.OUTGOING, name, num) },
                         onSimulateIncoming = { if (interactive) startCall(VivoCallPreviewMode.INCOMING) },
@@ -237,6 +241,7 @@ fun VivoV25eInteractivePhone(
                         extraSessionLogs = sessionLogs.toList(),
                         onSelectTab = { if (interactive) selectedTab = it },
                         onStartCall = { name, num -> if (interactive) startCall(VivoCallPreviewMode.OUTGOING, name, num) },
+                        onSimulateIncoming = { name, num -> if (interactive) startCall(VivoCallPreviewMode.INCOMING, name, num) },
                     )
                     2 -> VivoKeypadViewportContent(
                         settings = settings,
@@ -248,8 +253,11 @@ fun VivoV25eInteractivePhone(
                     3 -> VivoContactsViewportContent(
                         settings = settings,
                         interactive = interactive,
+                        starredOverrides = starredOverrides,
+                        onToggleStar = { id, starred -> starredOverrides[id] = starred },
                         onSelectTab = { if (interactive) selectedTab = it },
                         onStartCall = { name, num -> if (interactive) startCall(VivoCallPreviewMode.OUTGOING, name, num) },
+                        onSimulateIncoming = { name, num -> if (interactive) startCall(VivoCallPreviewMode.INCOMING, name, num) },
                     )
                     else -> VivoQuickSettingsViewportContent(
                         settings = settings,
@@ -269,6 +277,8 @@ fun VivoV25eInteractivePhone(
 private fun VivoFavoritesViewportContent(
     settings: AppSettings,
     interactive: Boolean,
+    starredOverrides: Map<Long, Boolean>,
+    onToggleStar: (Long, Boolean) -> Unit,
     onSelectTab: (Int) -> Unit,
     onStartCall: (String, String) -> Unit,
     onSimulateIncoming: () -> Unit,
@@ -276,10 +286,10 @@ private fun VivoFavoritesViewportContent(
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val realContacts by FloatingPreviewData.contacts.collectAsStateWithLifecycle()
     val corner = settings.cardCornerRadiusDp.coerceIn(8, 28).dp
-    val favorites = remember(realContacts) {
-        val starred = realContacts.filter { it.isStarred }
+    val favorites = remember(realContacts, starredOverrides.toMap()) {
+        val starred = realContacts.filter { starredOverrides[it.id] ?: it.isStarred }
         val source = if (starred.isNotEmpty()) starred else realContacts.take(8)
-        source.mapIndexed { idx, c -> Triple(c, AvatarColors[idx % AvatarColors.size], idx) }
+        source.mapIndexed { idx, c -> Triple(c, AvatarColors[idx % AvatarColors.size], starredOverrides[c.id] ?: c.isStarred) }
     }
 
     Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
@@ -318,7 +328,7 @@ private fun VivoFavoritesViewportContent(
                     verticalArrangement = Arrangement.spacedBy(7.dp),
                     contentPadding = PaddingValues(bottom = 8.dp),
                 ) {
-                    items(favorites, key = { "${it.first.id}_${it.first.primaryNumber}" }) { (contact, tint, _) ->
+                    items(favorites, key = { "${it.first.id}_${it.first.primaryNumber}" }) { (contact, tint, isStarred) ->
                         Surface(
                             shape = RoundedCornerShape(corner),
                             color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -343,7 +353,16 @@ private fun VivoFavoritesViewportContent(
                                 )
                                 Column(modifier = Modifier.weight(1f)) {
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        Icon(Icons.Default.Star, contentDescription = null, tint = FavoriteGold, modifier = Modifier.size(13.dp))
+                                        if (isStarred) {
+                                            Icon(
+                                                Icons.Default.Star,
+                                                contentDescription = "مفضلة",
+                                                tint = FavoriteGold,
+                                                modifier = Modifier
+                                                    .size(16.dp)
+                                                    .clickable(enabled = interactive) { onToggleStar(contact.id, false) },
+                                            )
+                                        }
                                         Text(contact.displayName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     }
                                     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {

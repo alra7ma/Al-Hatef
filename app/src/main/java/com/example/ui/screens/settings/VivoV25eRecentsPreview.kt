@@ -15,16 +15,17 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Backspace
 import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.CallReceived
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Dialpad
-import androidx.compose.material.icons.filled.FileDownload
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Swipe
 import androidx.compose.material3.FilterChip
@@ -41,19 +42,20 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.delay
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.model.AppSettings
 import com.example.data.model.CallDirection
 import com.example.data.model.CallFilter
@@ -62,6 +64,7 @@ import com.example.data.model.SwipeAction
 import com.example.system.FloatingPreviewData
 import com.example.ui.theme.CallIncomingGreen
 import com.example.util.ArabicPhoneUtils
+import kotlinx.coroutines.delay
 
 internal data class SampleRecentsItem(
     val id: Long,
@@ -82,16 +85,6 @@ internal data class SampleRecentsItem(
     val photoUri: String? = null,
 )
 
-private val SAMPLE_RECENTS = listOf(
-    SampleRecentsItem(1L, "اليوم", "أحمد محمد قطب", "01022360003", CallDirection.MISSED, 0L, "09:38 ص", "منذ 3 د", 1, isPinned = true, isStarred = true, note = "متابعة طلب الألوميتال", avatarColor = Color(0xFFE07A5F), dayBucket = 0),
-    SampleRecentsItem(2L, "اليوم", "أحمد محمد قطب", "01022360003", CallDirection.MISSED, 0L, "09:21 ص", "منذ 20 د", 1, isPinned = true, isStarred = true, avatarColor = Color(0xFFE07A5F), dayBucket = 0),
-    SampleRecentsItem(3L, "اليوم", "سارة محمود علي", "01122334455", CallDirection.INCOMING, 185L, "08:54 ص", "منذ 47 د", 2, avatarColor = Color(0xFF00897B), dayBucket = 0),
-    SampleRecentsItem(4L, "اليوم", null, "01255667788", CallDirection.OUTGOING, 42L, "08:12 ص", "منذ ساعة", 1, isSaved = false, avatarColor = Color(0xFF3949AB), dayBucket = 0),
-    SampleRecentsItem(5L, "أمس", "أحمد محمد قطب", "01022360003", CallDirection.OUTGOING, 250L, "07:45 م", "أمس", 1, avatarColor = Color(0xFFE07A5F), dayBucket = 1),
-    SampleRecentsItem(6L, "أمس", "محمد حسن إبراهيم", "01544332211", CallDirection.INCOMING, 96L, "04:15 م", "أمس", 2, avatarColor = Color(0xFFFB8C00), dayBucket = 1),
-    SampleRecentsItem(7L, "أمس", null, "01099887766", CallDirection.BLOCKED, 0L, "01:10 م", "أمس", 1, isSaved = false, avatarColor = Color(0xFF546E7A), dayBucket = 1),
-)
-
 private val PREVIEW_FILTERS = listOf(
     CallFilter.ALL,
     CallFilter.MISSED,
@@ -99,6 +92,7 @@ private val PREVIEW_FILTERS = listOf(
     CallFilter.OUTGOING,
     CallFilter.UNSAVED,
     CallFilter.PINNED,
+    CallFilter.STARRED,
     CallFilter.BLOCKED,
 )
 
@@ -116,10 +110,7 @@ internal fun VivoV25eRecentsPreview(
         labelText = "معاينة السجل • Vivo V25e (20:9)",
         modifier = modifier,
     ) {
-        VivoRecentsViewportContent(
-            settings = settings,
-            interactive = interactive,
-        )
+        VivoRecentsViewportContent(settings = settings, interactive = interactive)
     }
 }
 
@@ -130,38 +121,37 @@ internal fun VivoRecentsViewportContent(
     extraSessionLogs: List<CallLogEntry> = emptyList(),
     onSelectTab: ((Int) -> Unit)? = null,
     onStartCall: ((name: String?, number: String) -> Unit)? = null,
+    onSimulateIncoming: ((name: String?, number: String?) -> Unit)? = null,
 ) {
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val clipboard = LocalClipboardManager.current
     val realLogs by FloatingPreviewData.callLogs.collectAsStateWithLifecycle()
     val combinedLogs = remember(extraSessionLogs, realLogs) {
         if (extraSessionLogs.isEmpty()) realLogs else (extraSessionLogs + realLogs).take(FloatingPreviewData.MAX_PREVIEW_ITEMS)
     }
     val previewSource = remember(combinedLogs) {
-        if (combinedLogs.isEmpty()) SAMPLE_RECENTS
-        else {
-            val palette = listOf(Color(0xFFE07A5F), Color(0xFF00897B), Color(0xFF3949AB), Color(0xFFFB8C00), Color(0xFF546E7A))
-            combinedLogs.take(FloatingPreviewData.MAX_PREVIEW_ITEMS).mapIndexed { idx, log ->
-                val dayLbl = ArabicPhoneUtils.formatDayHeader(log.timestamp)
-                val bucket = if (dayLbl == "اليوم") 0 else if (dayLbl == "أمس") 1 else 2
-                SampleRecentsItem(
-                    id = log.id.takeIf { it != 0L } ?: (idx + 1).toLong(),
-                    dayLabel = dayLbl,
-                    name = log.cachedName?.takeIf { it.isNotBlank() },
-                    number = log.number,
-                    direction = log.direction,
-                    durationSec = log.durationSec,
-                    exactTime = ArabicPhoneUtils.formatExactTime(log.timestamp),
-                    relativeTime = ArabicPhoneUtils.formatRelativeTime(log.timestamp),
-                    simSlot = log.simSlot,
-                    isPinned = log.isPinned,
-                    isStarred = log.isStarred,
-                    isSaved = log.isSaved,
-                    note = log.note,
-                    avatarColor = palette[idx % palette.size],
-                    dayBucket = bucket,
-                    photoUri = log.photoUri,
-                )
-            }
+        val palette = listOf(Color(0xFFE07A5F), Color(0xFF00897B), Color(0xFF3949AB), Color(0xFFFB8C00), Color(0xFF546E7A))
+        combinedLogs.mapIndexed { idx, log ->
+            val dayLbl = ArabicPhoneUtils.formatDayHeader(log.timestamp)
+            val bucket = if (dayLbl == "اليوم") 0 else if (dayLbl == "أمس") 1 else 2
+            SampleRecentsItem(
+                id = log.id,
+                dayLabel = dayLbl,
+                name = log.cachedName?.takeIf { it.isNotBlank() },
+                number = log.number,
+                direction = log.direction,
+                durationSec = log.durationSec,
+                exactTime = ArabicPhoneUtils.formatExactTime(log.timestamp),
+                relativeTime = ArabicPhoneUtils.formatRelativeTime(log.timestamp),
+                simSlot = log.simSlot,
+                isPinned = log.isPinned,
+                isStarred = log.isStarred,
+                isSaved = log.isSaved,
+                note = log.note,
+                avatarColor = palette[idx % palette.size],
+                dayBucket = bucket,
+                photoUri = log.photoUri,
+            )
         }
     }
     var activeFilter by remember { mutableStateOf(CallFilter.ALL) }
@@ -189,6 +179,7 @@ internal fun VivoRecentsViewportContent(
                 CallFilter.OUTGOING -> item.direction == CallDirection.OUTGOING
                 CallFilter.UNSAVED -> !item.isSaved
                 CallFilter.PINNED -> item.isPinned
+                CallFilter.STARRED -> item.isStarred
                 CallFilter.BLOCKED -> item.direction == CallDirection.BLOCKED || item.direction == CallDirection.REJECTED
                 else -> true
             }
@@ -217,14 +208,11 @@ internal fun VivoRecentsViewportContent(
     val swipeRightActive = settings.swipeRightAction != SwipeAction.NONE && (settings.swipeRightAction != SwipeAction.CALL || settings.swipeCallBackEnabled)
     val swipeLeftActive = settings.swipeLeftAction != SwipeAction.NONE && (settings.swipeLeftAction != SwipeAction.CALL || settings.swipeCallBackEnabled)
 
-    Column(
-        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
-    ) {
+    Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         VivoV25eStatusBar(isDark = isDark)
 
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             Column(modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp)) {
-                // Header mirroring real RecentsScreen
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -234,17 +222,24 @@ internal fun VivoRecentsViewportContent(
                         Text("سجل المكالمات", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onBackground)
                         Text("$totalCount مكالمة", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(34.dp).clip(CircleShape).clickable(enabled = interactive) { feedback = "تصدير $totalCount مكالمة (معاينة)" }, contentAlignment = Alignment.Center) {
-                            Icon(Icons.Default.FileDownload, contentDescription = "تصدير", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(19.dp))
-                        }
-                        Box(Modifier.size(34.dp).clip(CircleShape).clickable(enabled = interactive) { activeFilter = CallFilter.ALL; searchQuery = ""; feedback = "تم إعادة ضبط الفلاتر والبحث" }, contentAlignment = Alignment.Center) {
-                            Icon(Icons.Default.Delete, contentDescription = "تنظيف الفلاتر", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(19.dp))
+                    if (onSimulateIncoming != null) {
+                        Surface(
+                            onClick = { if (interactive) onSimulateIncoming(null, null) },
+                            shape = RoundedCornerShape(50),
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Icon(Icons.Default.CallReceived, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(13.dp))
+                                Text("واردة", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                            }
                         }
                     }
                 }
 
-                // Interactive search bar replica
                 Surface(
                     shape = RoundedCornerShape(50),
                     color = MaterialTheme.colorScheme.surfaceContainerLowest,
@@ -283,11 +278,7 @@ internal fun VivoRecentsViewportContent(
                     }
                 }
 
-                // Interactive filter chips
-                LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    contentPadding = PaddingValues(vertical = 4.dp),
-                ) {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), contentPadding = PaddingValues(vertical = 4.dp)) {
                     items(PREVIEW_FILTERS, key = { it.name }) { f ->
                         val sel = activeFilter == f
                         FilterChip(
@@ -305,7 +296,6 @@ internal fun VivoRecentsViewportContent(
                     }
                 }
 
-                // Subtle live swipe indicator strip
                 if (swipeRightActive || swipeLeftActive) {
                     Surface(
                         shape = RoundedCornerShape(10.dp),
@@ -327,54 +317,77 @@ internal fun VivoRecentsViewportContent(
                     }
                 }
 
-                // Grouped call log rows
-                LazyColumn(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(7.dp),
-                    contentPadding = PaddingValues(vertical = 4.dp),
-                ) {
-                    grouped.forEach { (dayLabel, itemsOfDay) ->
-                        item(key = "hdr_$dayLabel") {
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                            ) {
-                                Text(dayLabel, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-                                Text("${itemsOfDay.size} مكالمة", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (previewSource.isEmpty()) {
+                    PreviewEmptyStateCard(
+                        icon = Icons.Default.History,
+                        title = "لا توجد مكالمات في سجلك حالياً",
+                        subtitle = "عندما تتوفر مكالمات على هاتفك أو تجري/تستقبل مكالمة داخل المعاينة ستظهر هنا فوراً.",
+                        primaryActionLabel = if (onSimulateIncoming != null) "تجربة مكالمة واردة" else null,
+                        onPrimaryAction = onSimulateIncoming?.let { cb -> { cb(null, null) } },
+                        secondaryActionLabel = if (onSelectTab != null) "فتح لوحة الأرقام" else null,
+                        onSecondaryAction = onSelectTab?.let { cb -> { cb(2) } },
+                        modifier = Modifier.weight(1f),
+                    )
+                } else if (grouped.isEmpty()) {
+                    PreviewEmptyStateCard(
+                        icon = Icons.Default.Search,
+                        title = "لا توجد نتائج مطابقة",
+                        subtitle = "جرّب تغيير الفلتر أو مسح نص البحث.",
+                        primaryActionLabel = "عرض الكل",
+                        onPrimaryAction = { activeFilter = CallFilter.ALL; searchQuery = "" },
+                        modifier = Modifier.weight(1f),
+                    )
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(7.dp),
+                        contentPadding = PaddingValues(vertical = 4.dp),
+                    ) {
+                        grouped.forEach { (dayLabel, itemsOfDay) ->
+                            item(key = "hdr_$dayLabel") {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Text(dayLabel, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                                    Text("${itemsOfDay.size} مكالمة", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
                             }
-                        }
-                        items(itemsOfDay, key = { "rec_${it.first.id}" }) { (item, count) ->
-                            PreviewCallLogCard(
-                                item = item,
-                                count = count,
-                                settings = settings,
-                                interactive = interactive,
-                                onCardClick = {
-                                    if (settings.recentsTapAction == "CALL") {
+                            itemsIndexed(itemsOfDay, key = { idx, pair -> "rec_${dayLabel}_${idx}_${pair.first.id}" }) { _, (item, count) ->
+                                PreviewCallLogCard(
+                                    item = item,
+                                    count = count,
+                                    settings = settings,
+                                    interactive = interactive,
+                                    onCardClick = {
+                                        if (settings.recentsTapAction == "CALL") {
+                                            onStartCall?.invoke(item.name, item.number)
+                                                ?: run { feedback = "اتصال بـ ${item.name ?: item.number}" }
+                                        } else {
+                                            selectedDetail = item
+                                        }
+                                    },
+                                    onCallClick = {
                                         onStartCall?.invoke(item.name, item.number)
                                             ?: run { feedback = "اتصال بـ ${item.name ?: item.number}" }
-                                    } else {
-                                        selectedDetail = item
-                                    }
-                                },
-                                onCallClick = {
-                                    onStartCall?.invoke(item.name, item.number)
-                                        ?: run { feedback = "اتصال بـ ${item.name ?: item.number}" }
-                                },
-                                onSwipeAction = { action ->
-                                    if (action == SwipeAction.CALL) {
-                                        onStartCall?.invoke(item.name, item.number)
-                                            ?: run { feedback = "اتصال بـ ${item.name ?: item.number}" }
-                                    } else {
-                                        feedback = "${action.labelAr}: ${item.name ?: item.number}"
-                                    }
-                                },
-                            )
+                                    },
+                                    onSwipeAction = { action ->
+                                        when (action) {
+                                            SwipeAction.CALL -> onStartCall?.invoke(item.name, item.number)
+                                                ?: run { feedback = "اتصال بـ ${item.name ?: item.number}" }
+                                            SwipeAction.COPY -> {
+                                                clipboard.setText(AnnotatedString(item.number))
+                                                feedback = "تم نسخ ${item.number}"
+                                            }
+                                            else -> feedback = "${action.labelAr}: ${item.name ?: item.number}"
+                                        }
+                                    },
+                                )
+                            }
                         }
                     }
                 }
 
-                // Docked expandable mini keypad replica when enabled or toggled via interactive FAB
                 if (settings.recentsKeepKeypadOpen || (interactive && miniPadExpanded)) {
                     Surface(
                         shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
@@ -444,7 +457,6 @@ internal fun VivoRecentsViewportContent(
                 }
             }
 
-            // Floating Dialpad FAB replica
             if (settings.recentsShowKeypadFab && !settings.recentsKeepKeypadOpen) {
                 FloatingActionButton(
                     onClick = { if (interactive) miniPadExpanded = !miniPadExpanded },
@@ -455,33 +467,20 @@ internal fun VivoRecentsViewportContent(
                 }
             }
 
-            // Interactive call log detail card overlay
             val detail = selectedDetail
             if (detail != null) {
                 PreviewCallLogDetailOverlay(
                     detail = detail,
                     onDismiss = { selectedDetail = null },
-                    onCall = {
-                        selectedDetail = null
-                        onStartCall?.invoke(detail.name, detail.number)
-                            ?: run { feedback = "اتصال بـ ${detail.name ?: detail.number}" }
-                    },
+                    onCall = { selectedDetail = null; onStartCall?.invoke(detail.name, detail.number) ?: run { feedback = "اتصال بـ ${detail.name ?: detail.number}" } },
+                    onSimulateIncoming = onSimulateIncoming?.let { cb -> { selectedDetail = null; cb(detail.name, detail.number) } },
+                    onCopy = { clipboard.setText(AnnotatedString(detail.number)); selectedDetail = null; feedback = "تم نسخ ${detail.number}" },
                 )
             }
 
             if (feedback != null) {
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = MaterialTheme.colorScheme.inverseSurface.copy(alpha = 0.9f),
-                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 14.dp),
-                ) {
-                    Text(
-                        text = feedback.orEmpty(),
-                        color = MaterialTheme.colorScheme.inverseOnSurface,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                    )
+                Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.inverseSurface.copy(alpha = 0.9f), modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 14.dp)) {
+                    Text(feedback.orEmpty(), color = MaterialTheme.colorScheme.inverseOnSurface, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
                 }
             }
         }

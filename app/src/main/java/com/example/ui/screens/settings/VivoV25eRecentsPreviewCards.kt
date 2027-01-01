@@ -270,6 +270,8 @@ internal fun PreviewCallLogDetailOverlay(
     detail: SampleRecentsItem,
     onDismiss: () -> Unit,
     onCall: () -> Unit,
+    onSimulateIncoming: (() -> Unit)? = null,
+    onCopy: (() -> Unit)? = null,
 ) {
     Box(
         modifier = Modifier
@@ -282,7 +284,7 @@ internal fun PreviewCallLogDetailOverlay(
             shape = RoundedCornerShape(22.dp),
             color = MaterialTheme.colorScheme.surface,
             shadowElevation = 8.dp,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).clickable(enabled = false) {},
         ) {
             Column(
                 modifier = Modifier.padding(16.dp),
@@ -297,9 +299,12 @@ internal fun PreviewCallLogDetailOverlay(
                     contentColor = detail.avatarColor,
                     fontSize = 20.sp,
                 )
-                Text(detail.name ?: detail.number, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(detail.name ?: detail.number, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(ArabicPhoneUtils.formatLtr(detail.number), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text("${detail.dayLabel} • ${detail.exactTime} • ${ArabicPhoneUtils.formatDuration(detail.durationSec)}", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (detail.note.isNotBlank()) {
+                    Text(detail.note, fontSize = 10.sp, color = MaterialTheme.colorScheme.primary, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+                }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Surface(
                         onClick = onCall,
@@ -309,14 +314,34 @@ internal fun PreviewCallLogDetailOverlay(
                     ) {
                         Text("اتصال", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp, modifier = Modifier.padding(vertical = 10.dp), maxLines = 1, textAlign = TextAlign.Center)
                     }
-                    Surface(
-                        onClick = onDismiss,
-                        shape = RoundedCornerShape(50),
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Text("إغلاق", fontWeight = FontWeight.Bold, fontSize = 12.sp, modifier = Modifier.padding(vertical = 10.dp), maxLines = 1, textAlign = TextAlign.Center)
+                    if (onCopy != null) {
+                        Surface(
+                            onClick = onCopy,
+                            shape = RoundedCornerShape(50),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text("نسخ", fontWeight = FontWeight.Bold, fontSize = 12.sp, modifier = Modifier.padding(vertical = 10.dp), maxLines = 1, textAlign = TextAlign.Center)
+                        }
                     }
+                }
+                if (onSimulateIncoming != null) {
+                    Surface(
+                        onClick = onSimulateIncoming,
+                        shape = RoundedCornerShape(50),
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text("تجربة مكالمة واردة منه", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, fontSize = 11.sp, modifier = Modifier.padding(vertical = 9.dp), maxLines = 1, textAlign = TextAlign.Center)
+                    }
+                }
+                Surface(
+                    onClick = onDismiss,
+                    shape = RoundedCornerShape(50),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text("إغلاق", fontWeight = FontWeight.SemiBold, fontSize = 11.sp, modifier = Modifier.padding(vertical = 8.dp), maxLines = 1, textAlign = TextAlign.Center)
                 }
             }
         }
