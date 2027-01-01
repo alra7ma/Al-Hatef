@@ -23,9 +23,10 @@ class ToolsHubStateTest {
             quickRepliesCount = 6,
             ussdCount = 7,
         )
-        assertEquals(9, tiles.size)
+        assertEquals(10, tiles.size)
         assertTrue(tiles.any { it.dest == ToolsDestination.CALL_RECORDINGS })
-        assertTrue(tiles.none { it.dest == ToolsDestination.CALLER_ANNOUNCEMENT })
+        val disabledAnnounce = tiles.first { it.dest == ToolsDestination.CALLER_ANNOUNCEMENT }
+        assertTrue(disabledAnnounce.subtitle.contains("متوقف"))
         val crm = tiles.first { it.dest == ToolsDestination.CRM_QUEUE }
         val dup = tiles.first { it.dest == ToolsDestination.DUPLICATES_CLEANER }
         val notes = tiles.first { it.dest == ToolsDestination.NOTES_HUB }
