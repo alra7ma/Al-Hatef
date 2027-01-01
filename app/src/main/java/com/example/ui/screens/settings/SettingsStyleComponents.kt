@@ -74,6 +74,7 @@ internal enum class SettingsRoute {
     CONTACTS_SETTINGS,
     KEYPAD,
     TOOLS_SIMS,
+    MESSAGES_SETTINGS,
     CALL_RECORDINGS,
     FAKE_CALL,
     QUICK_REJECT_REPLIES,

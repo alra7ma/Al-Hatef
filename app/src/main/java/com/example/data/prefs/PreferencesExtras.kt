@@ -84,6 +84,19 @@ internal object PreferencesExtraKeys {
 
     val SMS_SIM_PICKER_PER_MSG = booleanPreferencesKey("sms_sim_picker_per_msg")
     val SMS_CHAT_BUBBLE_NOTIFS = booleanPreferencesKey("sms_chat_bubble_notifs")
+    val SMS_SHOW_SIM_BADGES = booleanPreferencesKey("sms_show_sim_badges")
+    val SMS_SHOW_SEARCH_BAR = booleanPreferencesKey("sms_show_search_bar")
+    val SMS_SHOW_PINNED_ROW = booleanPreferencesKey("sms_show_pinned_row")
+    val SMS_SHOW_ARCHIVE_CHIP = booleanPreferencesKey("sms_show_archive_chip")
+    val SMS_SHOW_SENDER_PREFIX = booleanPreferencesKey("sms_show_sender_prefix")
+    val SMS_PREVIEW_LINES = intPreferencesKey("sms_preview_lines")
+    val SMS_SHOW_DAY_HEADERS = booleanPreferencesKey("sms_show_day_headers")
+    val SMS_SHOW_STAR_BUTTONS = booleanPreferencesKey("sms_show_star_buttons")
+    val SMS_SHOW_CHAR_COUNTER = booleanPreferencesKey("sms_show_char_counter")
+    val SMS_HIDE_NOTIF_CONTENT = booleanPreferencesKey("sms_hide_notif_content")
+    val SMS_SIGNATURE_ENABLED = booleanPreferencesKey("sms_signature_enabled")
+    val SMS_SIGNATURE_TEXT = stringPreferencesKey("sms_signature_text")
+    val SMS_DEFAULT_MODE = stringPreferencesKey("sms_default_mode")
     val KEYPAD_DUAL_SIM_CALL_BTNS = booleanPreferencesKey("keypad_dual_sim_call_btns")
 
     val OTHER_APPS_WA = booleanPreferencesKey("other_apps_wa")
@@ -215,6 +228,19 @@ internal fun MutablePreferences.writeSettingsExtras(updated: AppSettings) {
     this[k.RECENTS_KEEP_KEYPAD_OPEN] = updated.recentsKeepKeypadOpen
     this[k.SMS_SIM_PICKER_PER_MSG] = updated.smsShowSimPickerPerMsg
     this[k.SMS_CHAT_BUBBLE_NOTIFS] = updated.smsChatBubbleNotifs
+    this[k.SMS_SHOW_SIM_BADGES] = updated.sms.showSimBadges
+    this[k.SMS_SHOW_SEARCH_BAR] = updated.sms.showSearchBar
+    this[k.SMS_SHOW_PINNED_ROW] = updated.sms.showPinnedRow
+    this[k.SMS_SHOW_ARCHIVE_CHIP] = updated.sms.showArchiveChip
+    this[k.SMS_SHOW_SENDER_PREFIX] = updated.sms.showSenderPrefix
+    this[k.SMS_PREVIEW_LINES] = updated.sms.previewLines.coerceIn(1, 3)
+    this[k.SMS_SHOW_DAY_HEADERS] = updated.sms.showDayHeaders
+    this[k.SMS_SHOW_STAR_BUTTONS] = updated.sms.showStarButtons
+    this[k.SMS_SHOW_CHAR_COUNTER] = updated.sms.showCharCounter
+    this[k.SMS_HIDE_NOTIF_CONTENT] = updated.sms.hideNotificationContent
+    this[k.SMS_SIGNATURE_ENABLED] = updated.sms.signatureEnabled
+    this[k.SMS_SIGNATURE_TEXT] = updated.sms.signatureText
+    this[k.SMS_DEFAULT_MODE] = updated.sms.defaultMode
     this[k.KEYPAD_DUAL_SIM_CALL_BTNS] = updated.keypadDualSimCallButtons
     this[k.OTHER_APPS_WA] = updated.otherAppsWhatsAppEnabled
     this[k.OTHER_APPS_WAB] = updated.otherAppsWhatsAppBizEnabled
@@ -351,6 +377,21 @@ internal fun Preferences.applySettingsExtras(base: AppSettings): AppSettings {
         recentsKeepKeypadOpen = this[k.RECENTS_KEEP_KEYPAD_OPEN] ?: false,
         smsShowSimPickerPerMsg = this[k.SMS_SIM_PICKER_PER_MSG] ?: true,
         smsChatBubbleNotifs = this[k.SMS_CHAT_BUBBLE_NOTIFS] ?: false,
+        sms = com.example.data.model.SmsSettings(
+            showSimBadges = this[k.SMS_SHOW_SIM_BADGES] ?: true,
+            showSearchBar = this[k.SMS_SHOW_SEARCH_BAR] ?: true,
+            showPinnedRow = this[k.SMS_SHOW_PINNED_ROW] ?: true,
+            showArchiveChip = this[k.SMS_SHOW_ARCHIVE_CHIP] ?: true,
+            showSenderPrefix = this[k.SMS_SHOW_SENDER_PREFIX] ?: true,
+            previewLines = (this[k.SMS_PREVIEW_LINES] ?: 2).coerceIn(1, 3),
+            showDayHeaders = this[k.SMS_SHOW_DAY_HEADERS] ?: true,
+            showStarButtons = this[k.SMS_SHOW_STAR_BUTTONS] ?: true,
+            showCharCounter = this[k.SMS_SHOW_CHAR_COUNTER] ?: true,
+            hideNotificationContent = this[k.SMS_HIDE_NOTIF_CONTENT] ?: false,
+            signatureEnabled = this[k.SMS_SIGNATURE_ENABLED] ?: false,
+            signatureText = this[k.SMS_SIGNATURE_TEXT] ?: "",
+            defaultMode = this[k.SMS_DEFAULT_MODE] ?: "AUTO",
+        ),
         keypadDualSimCallButtons = this[k.KEYPAD_DUAL_SIM_CALL_BTNS] ?: false,
         otherAppsWhatsAppEnabled = this[k.OTHER_APPS_WA] ?: true,
         otherAppsWhatsAppBizEnabled = this[k.OTHER_APPS_WAB] ?: true,

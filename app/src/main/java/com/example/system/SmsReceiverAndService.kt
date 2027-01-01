@@ -97,24 +97,31 @@ class SmsDeliverReceiver : BroadcastReceiver() {
             openIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val useChatStyle = suspendRunCatching {
-            (context.applicationContext as? com.example.AlHatefApp)?.preferences?.current()?.smsChatBubbleNotifs
-        }.getOrNull() ?: false
-        val style = if (useChatStyle) {
+        val prefsSnap = suspendRunCatching {
+            (context.applicationContext as? com.example.AlHatefApp)?.preferences?.current()
+        }.getOrNull()
+        val useChatStyle = prefsSnap?.smsChatBubbleNotifs ?: false
+        val hideContent = prefsSnap?.sms?.hideNotificationContent ?: false
+        val displayTitle = ArabicPhoneUtils.formatLtr(address)
+        val visibleBody = if (hideContent) "رسالة نصية جديدة" else body
+        val style = if (!hideContent && useChatStyle) {
             val sender = androidx.core.app.Person.Builder().setName(address).build()
             val me = androidx.core.app.Person.Builder().setName("أنت").build()
             NotificationCompat.MessagingStyle(me).addMessage(body, System.currentTimeMillis(), sender)
         } else {
-            NotificationCompat.BigTextStyle().bigText(body)
+            NotificationCompat.BigTextStyle().bigText(visibleBody)
         }
         val notif = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_phone)
-            .setContentTitle(ArabicPhoneUtils.formatLtr(address))
-            .setContentText(body)
+            .setContentTitle(displayTitle)
+            .setContentText(visibleBody)
             .setStyle(style)
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setVisibility(
+                if (hideContent) NotificationCompat.VISIBILITY_PRIVATE
+                else NotificationCompat.VISIBILITY_PUBLIC,
+            )
             .setAutoCancel(true)
             .setContentIntent(pi)
             .build()
@@ -181,7 +188,7 @@ object SmsRepository {
     fun hasSendSms(context: Context): Boolean =
         ContextCompat.checkSelfPermission(context, Manifest.permission.SEND_SMS) == PackageManager.PERMISSION_GRANTED
 
-    private fun loadSubToSlotMap(context: Context): Map<Int, Int> {
+    internal fun loadSubToSlotMap(context: Context): Map<Int, Int> {
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_PHONE_STATE) != PackageManager.PERMISSION_GRANTED) {
             return emptyMap()
         }

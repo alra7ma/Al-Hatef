@@ -73,12 +73,16 @@ internal fun MessageComposeSection(
     onOpenTelegram: (number: String) -> Unit,
     onCopy: (String) -> Unit,
     onShare: (String) -> Unit,
+    topChrome: (@Composable () -> Unit)? = null,
 ) {
     LazyColumn(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(10.dp),
         contentPadding = PaddingValues(vertical = 6.dp),
     ) {
+        if (topChrome != null) {
+            item(key = "msg_compose_chrome") { topChrome() }
+        }
         item {
             Card(
                 shape = RoundedCornerShape(cardCorner),
@@ -100,6 +104,9 @@ internal fun MessageComposeSection(
                         maxLines = 8,
                         modifier = Modifier.fillMaxWidth().testTag("messages_body_input"),
                     )
+                    if (settings.sms.showCharCounter) {
+                        SmsSegmentCounterBar(text = draftBody)
+                    }
                     if (quickReplies.isNotEmpty()) {
                         Text("إدراج قالب سريع:", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -195,12 +202,16 @@ internal fun MessageTemplatesAndGroupSection(
     onShowAddTemplate: () -> Unit,
     onCopy: (String) -> Unit,
     onDeleteQuickReply: (Long) -> Unit,
+    topChrome: (@Composable () -> Unit)? = null,
 ) {
     LazyColumn(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(8.dp),
         contentPadding = PaddingValues(vertical = 6.dp),
     ) {
+        if (topChrome != null) {
+            item(key = "msg_templates_chrome") { topChrome() }
+        }
         item {
             Card(
                 shape = RoundedCornerShape(cardCorner),

@@ -7,6 +7,7 @@ import com.example.system.PrayerModeHelper
 import com.example.system.SmsEvents
 import com.example.system.SmsMessageItem
 import com.example.system.SmsRepository
+import com.example.system.SmsSettingsHelper
 import com.example.system.SmsThreadSummary
 import com.example.util.ArabicPhoneUtils
 import com.example.util.TelecomHelper
@@ -97,18 +98,24 @@ class ViewModelSmsAndRolesHelper(
         }
         if (SmsRepository.hasSendSms(app) && telecom.isDefaultSmsApp()) {
             scope.launch {
+                val settings = (app as? com.example.AlHatefApp)?.preferences?.current()
+                val finalBody = if (settings != null) SmsSettingsHelper.applySignature(body, settings) else body
                 val ok = withContext(Dispatchers.IO) {
-                    SmsRepository.sendSmsDirect(app, address, body, simSlot)
+                    SmsRepository.sendSmsDirect(app, address, finalBody, simSlot)
                 }
                 if (ok) {
                     onMessage("تم إرسال الرسالة النصية")
                 } else {
                     onMessage("تعذر الإرسال المباشر — جارٍ الفتح عبر تطبيق الرسائل")
-                    telecom.openSms(address, body, simSlot)
+                    telecom.openSms(address, finalBody, simSlot)
                 }
             }
         } else {
-            telecom.openSms(address, body, simSlot)
+            scope.launch {
+                val settings = (app as? com.example.AlHatefApp)?.preferences?.current()
+                val finalBody = if (settings != null) SmsSettingsHelper.applySignature(body, settings) else body
+                telecom.openSms(address, finalBody, simSlot)
+            }
         }
     }
 
@@ -248,6 +255,16 @@ class ViewModelSmsAndRolesHelper(
     fun clearQuickSlot(index: Int) {
         extrasStore.clearQuickSlot(index)
         onMessage("تم تفريغ الخانة")
+    }
+
+    fun clearAllQuickSlots() {
+        extrasStore.clearAllQuickSlots()
+        onMessage("تم تفريغ جميع الاختصارات السريعة")
+    }
+
+    fun unpinAllThreads() {
+        extrasStore.unpinAllThreads()
+        onMessage("تم إلغاء تثبيت جميع المحادثات")
     }
 
     fun activatePrayerMode(durationMin: Int) {

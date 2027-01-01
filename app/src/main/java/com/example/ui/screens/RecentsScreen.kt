@@ -210,32 +210,6 @@ fun RecentsScreen(
 
     Box(modifier = Modifier.fillMaxSize()) {
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        AppScreenHeader(
-            title = "سجل المكالمات",
-            subtitle = if (settings.recentsShowCountHeader) "${logs.size} مكالمة" else null,
-        ) {
-            IconButton(onClick = onExportCsv) { Icon(Icons.Default.FileDownload, contentDescription = "تصدير CSV") }
-            if (logs.isNotEmpty()) IconButton(onClick = { showClearConfirm = true }) { Icon(Icons.Default.Delete, contentDescription = "مسح السجل", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
-            IconButton(onClick = onOpenSettings, modifier = Modifier.testTag("recents_open_settings")) { Icon(Icons.Outlined.Settings, contentDescription = "الإعدادات", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
-        }
-
-        if (!isDefaultDialer) {
-            DefaultDialerPromptBanner(
-                onSetDefault = onRequestDialerRole,
-                modifier = Modifier.padding(vertical = 4.dp),
-            )
-        }
-
-        if (!hasPermission) {
-            PermissionRequestBanner(
-                title = "عرض سجل المكالمات الحقيقي",
-                description = "امنح صلاحية قراءة سجل المكالمات لعرض المكالمات الواردة والفائتة والإحصائيات",
-                buttonLabel = "تفعيل",
-                onGrant = onRequestPermission,
-                modifier = Modifier.padding(vertical = 6.dp),
-            )
-        }
-
         if (settings.recentsShowSearchBar) {
             AppSearchPill(
                 query = query,
@@ -244,47 +218,79 @@ fun RecentsScreen(
                 showLeadingIcon = settings.recentsShowSearchIcon,
                 showPlaceholder = settings.recentsShowSearchHint,
                 showClearButton = settings.recentsShowSearchClear,
-                modifier = Modifier.padding(vertical = 4.dp),
+                modifier = Modifier.padding(top = 8.dp, bottom = 4.dp),
             )
         }
-        if (topContacts.isNotEmpty() && effectiveQuery.isBlank()) {
-            MostContactedStrip(topContacts, contacts, logs, settings.defaultSim, onCall, Modifier.padding(top = 4.dp, bottom = 2.dp))
-        }
 
-        // Filter Chips
         val recentsChipColors = appFilterChipColors()
-        LazyRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            contentPadding = PaddingValues(vertical = 6.dp),
+        LazyColumn(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(0.dp),
+            contentPadding = PaddingValues(vertical = 4.dp),
         ) {
-            items(visibleFilters, key = { it.name }) { f ->
-                val selected = effectiveFilter == f
-                FilterChip(
-                    selected = selected,
-                    onClick = { onFilterChange(f) },
-                    label = { Text(f.labelAr, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium) },
-                    shape = RoundedCornerShape(50),
-                    border = null,
-                    colors = recentsChipColors,
-                )
-            }
-        }
+            item(key = "recents_scroll_header") {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    AppScreenHeader(
+                        title = "سجل المكالمات",
+                        subtitle = if (settings.recentsShowCountHeader) "${logs.size} مكالمة" else null,
+                    ) {
+                        IconButton(onClick = onExportCsv) { Icon(Icons.Default.FileDownload, contentDescription = "تصدير CSV") }
+                        if (logs.isNotEmpty()) IconButton(onClick = { showClearConfirm = true }) { Icon(Icons.Default.Delete, contentDescription = "مسح السجل", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+                        IconButton(onClick = onOpenSettings, modifier = Modifier.testTag("recents_open_settings")) { Icon(Icons.Outlined.Settings, contentDescription = "الإعدادات", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    }
 
-        if (groupedByDay.isEmpty()) {
-            EmptyCallsIllustration(
-                title = if (!hasPermission) "بانتظار صلاحية السجل" else "لا توجد مكالمات مطابقة",
-                subtitle = if (!hasPermission) "بعد منح الصلاحية ستظهر مكالماتك هنا منظمة حسب اليوم والنوع."
-                else "جرّب تغيير الفلتر أو البحث بكلمة أخرى.",
-                actionLabel = if (!hasPermission) "منح الصلاحية" else null,
-                onAction = if (!hasPermission) onRequestPermission else null,
-                modifier = Modifier.weight(1f),
-            )
-        } else {
-            LazyColumn(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(0.dp),
-                contentPadding = PaddingValues(vertical = 4.dp),
-            ) {
+                    if (!isDefaultDialer) {
+                        DefaultDialerPromptBanner(
+                            onSetDefault = onRequestDialerRole,
+                            modifier = Modifier.padding(vertical = 4.dp),
+                        )
+                    }
+
+                    if (!hasPermission) {
+                        PermissionRequestBanner(
+                            title = "عرض سجل المكالمات الحقيقي",
+                            description = "امنح صلاحية قراءة سجل المكالمات لعرض المكالمات الواردة والفائتة والإحصائيات",
+                            buttonLabel = "تفعيل",
+                            onGrant = onRequestPermission,
+                            modifier = Modifier.padding(vertical = 6.dp),
+                        )
+                    }
+
+                    if (topContacts.isNotEmpty() && effectiveQuery.isBlank()) {
+                        MostContactedStrip(topContacts, contacts, logs, settings.defaultSim, onCall, Modifier.padding(top = 4.dp, bottom = 2.dp))
+                    }
+
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        contentPadding = PaddingValues(vertical = 6.dp),
+                    ) {
+                        items(visibleFilters, key = { it.name }) { f ->
+                            val selected = effectiveFilter == f
+                            FilterChip(
+                                selected = selected,
+                                onClick = { onFilterChange(f) },
+                                label = { Text(f.labelAr, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium) },
+                                shape = RoundedCornerShape(50),
+                                border = null,
+                                colors = recentsChipColors,
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (groupedByDay.isEmpty()) {
+                item(key = "recents_empty") {
+                    EmptyCallsIllustration(
+                        title = if (!hasPermission) "بانتظار صلاحية السجل" else "لا توجد مكالمات مطابقة",
+                        subtitle = if (!hasPermission) "بعد منح الصلاحية ستظهر مكالماتك هنا منظمة حسب اليوم والنوع."
+                        else "جرّب تغيير الفلتر أو البحث بكلمة أخرى.",
+                        actionLabel = if (!hasPermission) "منح الصلاحية" else null,
+                        onAction = if (!hasPermission) onRequestPermission else null,
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 28.dp),
+                    )
+                }
+            } else {
                 groupedByDay.forEach { (dayLabel, itemsOfDay) ->
                     item(key = "hdr_$dayLabel") {
                         Row(

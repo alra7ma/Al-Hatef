@@ -74,6 +74,19 @@ internal object SettingsJsonExtras {
         o.put("recentsKeepKeypadOpen", s.recentsKeepKeypadOpen)
         o.put("smsShowSimPickerPerMsg", s.smsShowSimPickerPerMsg)
         o.put("smsChatBubbleNotifs", s.smsChatBubbleNotifs)
+        o.put("smsShowSimBadges", s.sms.showSimBadges)
+        o.put("smsShowSearchBar", s.sms.showSearchBar)
+        o.put("smsShowPinnedRow", s.sms.showPinnedRow)
+        o.put("smsShowArchiveChip", s.sms.showArchiveChip)
+        o.put("smsShowSenderPrefix", s.sms.showSenderPrefix)
+        o.put("smsPreviewLines", s.sms.previewLines.coerceIn(1, 3))
+        o.put("smsShowDayHeaders", s.sms.showDayHeaders)
+        o.put("smsShowStarButtons", s.sms.showStarButtons)
+        o.put("smsShowCharCounter", s.sms.showCharCounter)
+        o.put("smsHideNotificationContent", s.sms.hideNotificationContent)
+        o.put("smsSignatureEnabled", s.sms.signatureEnabled)
+        o.put("smsSignatureText", s.sms.signatureText)
+        o.put("smsDefaultMode", s.sms.defaultMode)
         o.put("keypadDualSimCallButtons", s.keypadDualSimCallButtons)
         o.put("otherAppsWhatsAppEnabled", s.otherAppsWhatsAppEnabled)
         o.put("otherAppsWhatsAppBizEnabled", s.otherAppsWhatsAppBizEnabled)
@@ -213,6 +226,21 @@ internal object SettingsJsonExtras {
         recentsKeepKeypadOpen = o.optBoolean("recentsKeepKeypadOpen", base.recentsKeepKeypadOpen),
         smsShowSimPickerPerMsg = o.optBoolean("smsShowSimPickerPerMsg", base.smsShowSimPickerPerMsg),
         smsChatBubbleNotifs = o.optBoolean("smsChatBubbleNotifs", base.smsChatBubbleNotifs),
+        sms = com.example.data.model.SmsSettings(
+            showSimBadges = o.optBoolean("smsShowSimBadges", base.sms.showSimBadges),
+            showSearchBar = o.optBoolean("smsShowSearchBar", base.sms.showSearchBar),
+            showPinnedRow = o.optBoolean("smsShowPinnedRow", base.sms.showPinnedRow),
+            showArchiveChip = o.optBoolean("smsShowArchiveChip", base.sms.showArchiveChip),
+            showSenderPrefix = o.optBoolean("smsShowSenderPrefix", base.sms.showSenderPrefix),
+            previewLines = o.optInt("smsPreviewLines", base.sms.previewLines).coerceIn(1, 3),
+            showDayHeaders = o.optBoolean("smsShowDayHeaders", base.sms.showDayHeaders),
+            showStarButtons = o.optBoolean("smsShowStarButtons", base.sms.showStarButtons),
+            showCharCounter = o.optBoolean("smsShowCharCounter", base.sms.showCharCounter),
+            hideNotificationContent = o.optBoolean("smsHideNotificationContent", base.sms.hideNotificationContent),
+            signatureEnabled = o.optBoolean("smsSignatureEnabled", base.sms.signatureEnabled),
+            signatureText = o.optString("smsSignatureText", base.sms.signatureText),
+            defaultMode = o.optString("smsDefaultMode", base.sms.defaultMode).takeIf { it in setOf("AUTO", "INBOX", "QUICK", "COMPOSE", "TEMPLATES") } ?: "AUTO",
+        ),
         keypadDualSimCallButtons = o.optBoolean("keypadDualSimCallButtons", base.keypadDualSimCallButtons),
         otherAppsWhatsAppEnabled = o.optBoolean("otherAppsWhatsAppEnabled", base.otherAppsWhatsAppEnabled),
         otherAppsWhatsAppBizEnabled = o.optBoolean("otherAppsWhatsAppBizEnabled", base.otherAppsWhatsAppBizEnabled),

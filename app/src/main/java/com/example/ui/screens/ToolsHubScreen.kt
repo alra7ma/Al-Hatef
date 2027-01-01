@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import com.example.data.model.ToolsDestination
 import com.example.ui.components.AppCardShape
 import com.example.ui.components.AppIconBadgeShape
+import com.example.ui.components.CollapsingHeaderColumn
 import com.example.ui.components.AppScreenHeader
 import com.example.ui.components.AppSearchPill
 import com.example.ui.components.appCardBorder
@@ -148,25 +149,26 @@ fun ToolsHubGrid(
         savePinnedToolNames(context, updated)
     }
 
-    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        AppScreenHeader(title = "الأدوات")
-        AppSearchPill(
-            query = search,
-            onQueryChange = { search = it },
-            placeholder = "ابحث في الأدوات",
-            clearContentDescription = "مسح البحث",
-            modifier = Modifier.testTag("tools_search"),
-        )
-        Spacer(Modifier.height(10.dp))
-
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(2),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            contentPadding = PaddingValues(bottom = 24.dp),
-            modifier = Modifier.weight(1f),
-        ) {
-            if (search.isBlank()) {
+    LazyVerticalGrid(
+        columns = GridCells.Fixed(2),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        contentPadding = PaddingValues(bottom = 24.dp),
+        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+    ) {
+        item(key = "tools_scroll_header", span = { GridItemSpan(maxLineSpan) }) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                AppScreenHeader(title = "الأدوات")
+                AppSearchPill(
+                    query = search,
+                    onQueryChange = { search = it },
+                    placeholder = "ابحث في الأدوات",
+                    clearContentDescription = "مسح البحث",
+                    modifier = Modifier.testTag("tools_search"),
+                )
+            }
+        }
+        if (search.isBlank()) {
                 item(key = "stats_strip", span = { GridItemSpan(maxLineSpan) }) {
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(statPills, key = { it.label }) { pill ->
@@ -316,7 +318,6 @@ fun ToolsHubGrid(
             }
         }
     }
-}
 
 @Composable
 private fun ToolTileCard(
@@ -408,40 +409,48 @@ fun ToolsSubScreenScaffold(
     content: @Composable () -> Unit,
 ) {
     BackHandler(onBack = onBack)
-    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Surface(
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                border = appCardBorder(alpha = 0.5f),
-                shadowElevation = 0.dp,
-                onClick = onBack,
-                modifier = Modifier.size(48.dp).testTag("tools_sub_back"),
+    CollapsingHeaderColumn(
+        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+        header = {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp, bottom = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "رجوع",
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(22.dp),
-                    )
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    border = appCardBorder(alpha = 0.5f),
+                    shadowElevation = 0.dp,
+                    onClick = onBack,
+                    modifier = Modifier.size(48.dp).testTag("tools_sub_back"),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "رجوع",
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
                 }
+                Text(
+                    title,
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.ExtraBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                trailing?.invoke()
             }
-            Text(
-                title,
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.ExtraBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            trailing?.invoke()
-        }
-        Spacer(Modifier.height(4.dp))
-        content()
-    }
+        },
+        content = {
+            Spacer(Modifier.height(4.dp))
+            content()
+        },
+    )
 }
+

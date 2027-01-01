@@ -64,14 +64,19 @@ internal fun SettingsMainHomePage(
         }
     }
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
-        contentPadding = PaddingValues(bottom = 28.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        item { SettingsPageHeader(title = "الإعدادات", subtitle = "كل إعداد في مكانه الواضح دون تكرار") }
-        item { SettingsSearchBar(query = query, onQueryChange = onQueryChange, placeholder = "ابحث عن أي إعداد أو ميزة...") }
-        if (query.isNotBlank()) {
+    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+        SettingsSearchBar(
+            query = query,
+            onQueryChange = onQueryChange,
+            placeholder = "ابحث عن أي إعداد أو ميزة...",
+        )
+        LazyColumn(
+            modifier = Modifier.weight(1f),
+            contentPadding = PaddingValues(bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            item { SettingsPageHeader(title = "الإعدادات", subtitle = "كل إعداد في مكانه الواضح دون تكرار") }
+            if (query.isNotBlank()) {
             item {
                 if (filtered.isEmpty()) {
                     Column(
@@ -169,4 +174,5 @@ internal fun SettingsMainHomePage(
             }
         }
     }
+}
 }

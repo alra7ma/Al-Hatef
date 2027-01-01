@@ -437,6 +437,7 @@ data class AppSettings(
     val autoRecordExcludeCsv: String = "",
     val autoBackupIntervalDays: Int = 0, // 0=off, 1=daily, 7=weekly, 30=monthly
     val lastAutoBackupMs: Long = 0L,
+    val sms: SmsSettings = SmsSettings(),
 ) {
     fun orderedTabs(): List<AppTab> {
         val parsed = tabOrderCsv

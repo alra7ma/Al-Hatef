@@ -1,7 +1,6 @@
 package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -10,16 +9,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Archive
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -31,26 +28,23 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.data.model.AppSettings
 import com.example.data.model.ContactEntry
 import com.example.data.prefs.SmsExtrasState
 import com.example.data.prefs.smsThreadKey
-import com.example.system.SmsArchiveHelper
+import com.example.system.SmsDeepSearchResult
+import com.example.system.SmsSearchEngine
+import com.example.system.SmsSearchHistoryStore
+import com.example.system.SmsSearchScope
 import com.example.system.SmsThreadSummary
 import com.example.ui.components.AppSearchPill
-import com.example.ui.components.ContactAvatar
+import com.example.ui.components.EmptyCallsIllustration
 import com.example.ui.components.appFilterChipColors
-import com.example.ui.components.simColorFor
-import com.example.ui.components.simIconFor
-import com.example.ui.components.tapOrLongPress750
-import com.example.util.ArabicPhoneUtils
-import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -74,24 +68,41 @@ internal fun SmsInboxThreadsList(
     onSaveQuickSlot: (index: Int, name: String, phone: String, photoUri: String) -> Unit,
     onSwapQuickSlots: (fromIndex: Int, toIndex: Int) -> Unit,
     onClearQuickSlot: (index: Int) -> Unit,
+    topChrome: (@Composable () -> Unit)? = null,
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val historyStore = remember(context) { SmsSearchHistoryStore(context) }
+    var searchHistory by remember { mutableStateOf(historyStore.load()) }
     var showArchived by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
-    var bodyMatchedKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var searchScope by remember { mutableStateOf(SmsSearchScope.ALL) }
+    var deepResult by remember { mutableStateOf(SmsDeepSearchResult()) }
+    var isScanning by remember { mutableStateOf(false) }
     val selectedKeys = remember { mutableStateListOf<String>() }
     var showStarredDeleteDialog by remember { mutableStateOf(false) }
     val inSelection = selectedKeys.isNotEmpty()
+    val isSearching = searchQuery.isNotBlank() || searchScope != SmsSearchScope.ALL
 
-    LaunchedEffect(searchQuery) {
+    LaunchedEffect(searchQuery, searchScope, extras.starredMessageIds) {
         val q = searchQuery.trim()
-        if (q.length < 2) {
-            bodyMatchedKeys = emptySet()
+        val needsDeep =
+            q.length >= 2 ||
+                searchScope == SmsSearchScope.STARRED ||
+                searchScope == SmsSearchScope.OTP_CODES ||
+                searchScope == SmsSearchScope.LINKS
+        if (!needsDeep) {
+            deepResult = SmsDeepSearchResult()
+            isScanning = false
             return@LaunchedEffect
         }
-        delay(220L)
-        bodyMatchedKeys = SmsArchiveHelper.searchThreadKeysByBody(context, q)
+        isScanning = true
+        delay(if (q.isNotEmpty()) 140L else 20L)
+        deepResult = SmsSearchEngine.deepSearch(context, q, searchScope, extras.starredMessageIds)
+        isScanning = false
+        if (q.length >= 2) {
+            searchHistory = historyStore.add(q)
+        }
     }
 
     BackHandler(enabled = inSelection) { selectedKeys.clear() }
@@ -114,20 +125,44 @@ internal fun SmsInboxThreadsList(
         }
         map
     }
-    val displayedThreads = remember(threads, contactByKey, extras.archivedThreadKeys, pinnedRank, showArchived, searchQuery, bodyMatchedKeys) {
+    val displayedThreads = remember(
+        threads,
+        contactByKey,
+        extras.archivedThreadKeys,
+        extras.unreadOverrideKeys,
+        pinnedRank,
+        showArchived,
+        searchQuery,
+        searchScope,
+        deepResult,
+    ) {
         val q = searchQuery.trim()
+        val qNorm = SmsSearchEngine.normalizeForSearch(q)
+        val qDigits = SmsSearchEngine.normalizeDigitsToAscii(q)
         val paired = ArrayList<Pair<String, SmsThreadSummary>>(threads.size)
         for (t in threads) {
             val key = smsThreadKey(t.address)
-            if ((key in extras.archivedThreadKeys) != showArchived) continue
+            val isArch = key in extras.archivedThreadKeys
+            // When actively searching, include archived matches so nothing stays hidden!
+            if (!isSearching && isArch != showArchived) continue
+            if (searchScope == SmsSearchScope.UNREAD && t.unreadCount <= 0 && key !in extras.unreadOverrideKeys) continue
+            if (searchScope == SmsSearchScope.STARRED || searchScope == SmsSearchScope.OTP_CODES || searchScope == SmsSearchScope.LINKS) {
+                if (key !in deepResult.matchedThreadKeys) continue
+            }
             if (q.isNotBlank()) {
-                val name = contactByKey[key]?.displayName.orEmpty()
-                if (!ArabicPhoneUtils.matchesQuery(q, name, t.address, t.lastBody) && key !in bodyMatchedKeys) continue
+                val contact = contactByKey[key]
+                val nameMatch = contact != null && SmsSearchEngine.normalizeForSearch(contact.displayName).contains(qNorm)
+                val phoneMatch = SmsSearchEngine.normalizeDigitsToAscii(t.address).contains(qDigits) ||
+                    (contact?.numbers?.any { SmsSearchEngine.normalizeDigitsToAscii(it.number).contains(qDigits) } == true)
+                val snippetMatch = SmsSearchEngine.normalizeForSearch(t.lastBody).contains(qNorm)
+                val bodyMatch = key in deepResult.matchedThreadKeys
+                if (!nameMatch && !phoneMatch && !snippetMatch && !bodyMatch) continue
             }
             paired.add(key to t)
         }
         paired.sortWith(
             compareBy<Pair<String, SmsThreadSummary>> { pinnedRank[it.first] ?: Int.MAX_VALUE }
+                .thenByDescending { deepResult.matchCountByThread[it.first] ?: 0 }
                 .thenByDescending { it.second.lastDate },
         )
         paired.map { it.second }
@@ -141,6 +176,10 @@ internal fun SmsInboxThreadsList(
         .filter { smsThreadKey(it.address) in selectedKeys }
         .map { it.address }
     val isPinnedAll = selectedKeys.isNotEmpty() && selectedKeys.all { it in pinnedRank }
+    val rowPadV = if (settings.compactDensity) 7.dp else 10.dp
+    val showThreadsSection = searchScope != SmsSearchScope.MESSAGES
+    val showMessageHitsSection =
+        isSearching && searchScope != SmsSearchScope.THREADS && deepResult.messageHits.isNotEmpty()
 
     if (showStarredDeleteDialog) {
         SmsStarredDeleteDialog(
@@ -166,156 +205,144 @@ internal fun SmsInboxThreadsList(
                 selectedCount = selectedKeys.size,
                 onClose = { selectedKeys.clear() },
             )
-        } else {
+        } else if (settings.sms.showSearchBar) {
             AppSearchPill(
                 query = searchQuery,
                 onQueryChange = { searchQuery = it },
-                placeholder = "ابحث بالاسم أو الرقم أو داخل نص الرسائل...",
-                modifier = Modifier.padding(bottom = 6.dp).testTag("sms_inbox_search"),
+                placeholder = "ابحث بالاسم أو الرقم أو داخل الرسائل أو الأكواد...",
+                modifier = Modifier.padding(bottom = 4.dp).testTag("sms_inbox_search"),
             )
-            SmsPinnedRecipientsRow(
-                slots = extras.quickSlots,
-                contacts = contacts,
-                onOpenThread = onOpenThread,
-                onSaveSlot = onSaveQuickSlot,
-                onSwapSlots = onSwapQuickSlots,
-                onClearSlot = onClearQuickSlot,
-            )
-            if (archivedCount > 0 || showArchived) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
-                    horizontalArrangement = Arrangement.Start,
-                ) {
-                    FilterChip(
-                        selected = showArchived,
-                        onClick = { showArchived = !showArchived; selectedKeys.clear() },
-                        leadingIcon = { Icon(Icons.Default.Archive, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                        label = { Text(if (showArchived) "عرض الوارد" else "المؤرشفة ($archivedCount)") },
-                        shape = RoundedCornerShape(50),
-                        border = null,
-                        colors = appFilterChipColors(),
-                        modifier = Modifier.testTag("sms_archive_toggle_chip"),
-                    )
-                }
-            }
         }
+
+        val noMatches = isSearching && !isScanning &&
+            (!showThreadsSection || displayedThreads.isEmpty()) && !showMessageHitsSection
 
         LazyColumn(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(6.dp),
             contentPadding = PaddingValues(vertical = 4.dp),
         ) {
-            itemsIndexed(displayedThreads, key = { _, it -> "sms_${it.threadId}_${it.address}" }) { _, thread ->
-                val threadKey = smsThreadKey(thread.address)
-                val isSelected = threadKey in selectedKeys
-                val isPinned = threadKey in pinnedRank
-                val isUnread = thread.unreadCount > 0 || threadKey in extras.unreadOverrideKeys
-                val matched = contactByKey[threadKey]
-                val title = matched?.displayName ?: ArabicPhoneUtils.formatLtr(thread.address)
-                val bgColor = when {
-                    isSelected -> MaterialTheme.colorScheme.secondaryContainer
-                    isUnread -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
-                    else -> MaterialTheme.colorScheme.surfaceContainerLow
+            if (!inSelection) {
+                item(key = "sms_inbox_scroll_header") {
+                    Column {
+                        topChrome?.invoke()
+                        if (settings.sms.showSearchBar) {
+                            SmsSearchControlsStrip(
+                                query = searchQuery,
+                                activeScope = searchScope,
+                                isScanning = isScanning,
+                                threadCount = displayedThreads.size,
+                                messageHitCount = deepResult.messageHits.size,
+                                totalScanned = deepResult.totalScanned,
+                                history = searchHistory,
+                                onSelectScope = { searchScope = it },
+                                onPickHistory = { searchQuery = it },
+                                onRemoveHistory = { searchHistory = historyStore.remove(it) },
+                                onClearHistory = { searchHistory = historyStore.clear() },
+                            )
+                        }
+                        if (!isSearching && settings.sms.showPinnedRow) {
+                            SmsPinnedRecipientsRow(
+                                slots = extras.quickSlots,
+                                contacts = contacts,
+                                onOpenThread = onOpenThread,
+                                onSaveSlot = onSaveQuickSlot,
+                                onSwapSlots = onSwapQuickSlots,
+                                onClearSlot = onClearQuickSlot,
+                            )
+                        }
+                        if (!isSearching && settings.sms.showArchiveChip && (archivedCount > 0 || showArchived)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
+                                horizontalArrangement = Arrangement.Start,
+                            ) {
+                                FilterChip(
+                                    selected = showArchived,
+                                    onClick = { showArchived = !showArchived; selectedKeys.clear() },
+                                    leadingIcon = { Icon(Icons.Default.Archive, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                                    label = { Text(if (showArchived) "عرض الوارد" else "المؤرشفة ($archivedCount)") },
+                                    shape = RoundedCornerShape(50),
+                                    border = null,
+                                    colors = appFilterChipColors(),
+                                    modifier = Modifier.testTag("sms_archive_toggle_chip"),
+                                )
+                            }
+                        }
+                    }
                 }
-                Surface(
-                    shape = RoundedCornerShape(cardCorner),
-                    color = bgColor,
-                    border = if (isSelected) BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary) else null,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(cardCorner))
-                        .tapOrLongPress750(
-                            onClick = {
-                                if (inSelection) toggleSelect(threadKey) else onOpenThread(thread.address)
-                            },
+            }
+
+            if (noMatches) {
+                item(key = "sms_inbox_no_matches") {
+                    EmptyCallsIllustration(
+                        title = "لا توجد نتائج مطابقة",
+                        subtitle = "جرّب كلمة أقصر أو غيّر نطاق البحث إلى «الأكواد» أو «الروابط» أو «الكل».",
+                        actionLabel = "مسح البحث",
+                        onAction = {
+                            searchQuery = ""
+                            searchScope = SmsSearchScope.ALL
+                        },
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
+                    )
+                }
+            } else {
+                if (showThreadsSection && displayedThreads.isNotEmpty()) {
+                    if (isSearching && showMessageHitsSection) {
+                        item(key = "hdr_threads") {
+                            Text(
+                                "المحادثات (${displayedThreads.size})",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+                            )
+                        }
+                    }
+                    itemsIndexed(displayedThreads, key = { _, it -> "sms_${it.threadId}_${it.address}" }) { _, thread ->
+                        val threadKey = smsThreadKey(thread.address)
+                        SmsInboxThreadCard(
+                            thread = thread,
+                            threadKey = threadKey,
+                            matched = contactByKey[threadKey],
+                            isSelected = threadKey in selectedKeys,
+                            isPinned = threadKey in pinnedRank,
+                            isArch = threadKey in extras.archivedThreadKeys,
+                            isUnread = thread.unreadCount > 0 || threadKey in extras.unreadOverrideKeys,
+                            isSearching = isSearching,
+                            inSelection = inSelection,
+                            matchCount = deepResult.matchCountByThread[threadKey] ?: 0,
+                            searchQuery = searchQuery,
+                            settings = settings,
+                            showAvatars = showAvatars,
+                            avatarDp = avatarDp,
+                            cardCorner = cardCorner,
+                            rowPadV = rowPadV,
+                            onClick = { if (inSelection) toggleSelect(threadKey) else onOpenThread(thread.address) },
                             onLongPress = { toggleSelect(threadKey) },
                         )
-                        .testTag("sms_thread_card_$threadKey"),
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        if (isSelected) {
-                            Icon(
-                                Icons.Default.CheckCircle,
-                                contentDescription = "محدد",
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(avatarDp),
-                            )
-                        } else if (showAvatars) {
-                            ContactAvatar(title, matched?.photoUri, size = avatarDp)
-                        }
-                        Column(modifier = Modifier.weight(1f)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Row(
-                                    modifier = Modifier.weight(1f),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                ) {
-                                    if (isPinned) {
-                                        Icon(
-                                            Icons.Default.PushPin,
-                                            contentDescription = "مثبتة",
-                                            tint = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.size(14.dp),
-                                        )
-                                    }
-                                    Text(
-                                        text = title,
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = if (isUnread) FontWeight.Bold else FontWeight.SemiBold,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                                Text(
-                                    ArabicPhoneUtils.formatRelativeTime(thread.lastDate),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                Text(
-                                    text = when {
-                                        thread.isLastFailed -> "فشل الإرسال: ${thread.lastBody}"
-                                        thread.isOutgoingLast -> "أنت: ${thread.lastBody}"
-                                        else -> thread.lastBody
-                                    },
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = if (thread.isLastFailed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                if (thread.lastSimSlot in 1..2) {
-                                    val c = simColorFor(
-                                        if (thread.lastSimSlot == 1) settings.sim1ColorHex else settings.sim2ColorHex,
-                                        thread.lastSimSlot,
-                                    )
-                                    val ic = simIconFor(if (thread.lastSimSlot == 1) settings.sim1IconName else settings.sim2IconName)
-                                    Icon(ic, contentDescription = "SIM ${thread.lastSimSlot}", tint = c, modifier = Modifier.size(14.dp))
-                                }
-                            }
-                        }
-                        if (isUnread) {
-                            Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.primary) {
-                                Text(
-                                    text = if (thread.unreadCount > 0) "${thread.unreadCount}" else "•",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onPrimary,
-                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
-                                )
-                            }
-                        }
+                    }
+                }
+                if (showMessageHitsSection) {
+                    item(key = "hdr_hits") {
+                        Text(
+                            "الرسائل المطابقة (${deepResult.messageHits.size})",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
+                        )
+                    }
+                    items(deepResult.messageHits, key = { "hit_${it.messageId}" }) { hit ->
+                        SmsMessageHitCard(
+                            hit = hit,
+                            contact = contactByKey[hit.threadKey],
+                            query = searchQuery,
+                            settings = settings,
+                            showAvatars = showAvatars,
+                            avatarDp = avatarDp,
+                            cardCorner = cardCorner,
+                            onOpenThread = onOpenThread,
+                        )
                     }
                 }
             }

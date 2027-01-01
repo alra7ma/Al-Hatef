@@ -10,7 +10,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.AddToHomeScreen
 import androidx.compose.material.icons.automirrored.filled.PhoneForwarded
 import androidx.compose.material.icons.automirrored.filled.PhoneMissed
 import androidx.compose.material.icons.filled.AccessTime
@@ -23,11 +22,9 @@ import androidx.compose.material.icons.filled.FormatSize
 import androidx.compose.material.icons.filled.Forum
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.NotificationsOff
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.SettingsApplications
-import androidx.compose.material.icons.filled.SimCard
 import androidx.compose.material.icons.filled.ViewCarousel
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
@@ -48,8 +45,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.data.model.AppSettings
 import com.example.data.model.AppTab
-import com.example.system.SmsDeliverReceiver
-import com.example.system.TabShortcutHelper
 import com.example.util.SystemSettingsHelper
 
 @Composable
@@ -57,6 +52,7 @@ internal fun ToolsAndSimsPage(
     settings: AppSettings,
     cornerDp: Dp,
     onOpenFakeCall: () -> Unit,
+    onOpenMessagesSettings: () -> Unit,
     onOpenSpeedDial: () -> Unit,
     onOpenCallRecordings: () -> Unit,
     onClearCallLogs: () -> Unit,
@@ -99,19 +95,14 @@ internal fun ToolsAndSimsPage(
         item {
             SettingsSectionHeader("الرسائل النصية")
             SettingsGroupedCard {
-                SettingsToggleItem("اختيار شريحة SIM للرسائل", "زر SIM بجوار إرسال مع حفظ الاختيار لكل محادثة", icon = Icons.Default.SimCard, iconColor = SettingsBadgeColors.Teal, checked = settings.smsShowSimPickerPerMsg, showDividerAfter = true) { v ->
-                    onUpdateSettings { it.copy(smsShowSimPickerPerMsg = v) }
-                }
-                SettingsNavRow("إشعارات الرسائل", subtitle = "الصوت والنافذة المنبثقة وشاشة القفل", icon = Icons.Default.Notifications, iconColor = SettingsBadgeColors.Coral, showDividerAfter = true) {
-                    SystemSettingsHelper.openNotificationChannelSettings(context, SmsDeliverReceiver.CHANNEL_ID)
-                }
-                SettingsToggleItem("إشعارات الرسائل بنمط الدردشة", icon = Icons.Default.ChatBubble, iconColor = SettingsBadgeColors.Green, checked = settings.smsChatBubbleNotifs, showDividerAfter = true) { v ->
-                    onUpdateSettings { it.copy(smsChatBubbleNotifs = v) }
-                }
-                SettingsNavRow("إضافة الرسائل إلى الشاشة الرئيسية", subtitle = "وضع اختصار مباشر للرسائل", icon = Icons.AutoMirrored.Filled.AddToHomeScreen, iconColor = SettingsBadgeColors.Blue, showDividerAfter = false) {
-                    val ok = TabShortcutHelper.pinTabShortcut(context, AppTab.MESSAGES)
-                    onShowMessage(if (ok) "تم إرسال طلب إضافة الاختصار" else "تعذر إضافة الاختصار على هذا المشغل")
-                }
+                SettingsNavRow(
+                    title = "إعدادات الرسائل المتقدمة",
+                    subtitle = "الشريحة، البحث الذكي، المعاينة، العدّاد، التوقيع والإشعارات",
+                    icon = Icons.Default.Forum,
+                    iconColor = SettingsBadgeColors.Indigo,
+                    showDividerAfter = false,
+                    onClick = onOpenMessagesSettings,
+                )
             }
         }
         item {

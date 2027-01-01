@@ -8,30 +8,26 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -53,6 +49,8 @@ import androidx.compose.ui.unit.dp
 import com.example.data.model.AppSettings
 import com.example.data.prefs.planStarredDeletion
 import com.example.system.SmsMessageItem
+import com.example.system.SmsSearchEngine
+import com.example.ui.components.CollapsingHeaderColumn
 import com.example.ui.components.ContactAvatar
 import com.example.ui.components.CopyableText
 import com.example.ui.components.LtrPhoneText
@@ -93,11 +91,16 @@ internal fun SmsConversationThreadScreen(
     var draft by remember { mutableStateOf("") }
     val selectedIds = remember(address) { mutableStateListOf<Long>() }
     var showStarredDeleteDialog by remember { mutableStateOf(false) }
+    var searchOpen by remember(address) { mutableStateOf(false) }
+    var threadQuery by remember(address) { mutableStateOf("") }
+    var activeMatchIdx by remember(address) { mutableIntStateOf(0) }
     val inSelection = selectedIds.isNotEmpty()
     val canCall = remember(address) { ArabicPhoneUtils.isDialableAddress(address) }
     val canReply = remember(address) { ArabicPhoneUtils.isSmsReplyableAddress(address) }
 
-    BackHandler(enabled = inSelection) { selectedIds.clear() }
+    BackHandler(enabled = inSelection || searchOpen) {
+        if (inSelection) selectedIds.clear() else { searchOpen = false; threadQuery = "" }
+    }
 
     val listState = rememberLazyListState()
     var scrolledForAddress by remember(address) { mutableStateOf<String?>(null) }
@@ -109,6 +112,20 @@ internal fun SmsConversationThreadScreen(
     }
     val dayHeaders = remember(orderedMessages) {
         orderedMessages.map { ArabicPhoneUtils.formatDayHeader(it.date) }
+    }
+    val matchIndices = remember(orderedMessages, threadQuery) {
+        val toks = SmsSearchEngine.tokenize(threadQuery)
+        if (toks.isEmpty()) emptyList() else orderedMessages.mapIndexedNotNull { idx, m ->
+            val norm = SmsSearchEngine.normalizeForSearch(m.body)
+            if (toks.all { it in norm }) idx else null
+        }
+    }
+    LaunchedEffect(matchIndices, activeMatchIdx) {
+        if (matchIndices.isNotEmpty()) {
+            val safe = activeMatchIdx.coerceIn(0, matchIndices.lastIndex)
+            if (safe != activeMatchIdx) activeMatchIdx = safe
+            listState.animateScrollToItem(matchIndices[safe])
+        }
     }
 
     LaunchedEffect(address, orderedMessages) {
@@ -162,52 +179,81 @@ internal fun SmsConversationThreadScreen(
         )
     }
 
-    Column(modifier = Modifier.fillMaxSize().imePadding().padding(horizontal = 12.dp, vertical = 6.dp)) {
-        if (inSelection) {
-            SmsSelectionActionHeader(
-                selectedCount = selectedIds.size,
-                allStarred = allSelectedStarred,
-                showStarAction = true,
-                onToggleStar = { onSetStarredForMessages(selectedIds.toList(), !allSelectedStarred) },
-                onClose = { selectedIds.clear() },
-            )
-        } else {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "رجوع")
-                }
-                ContactAvatar(contactName ?: address, photoUri, size = 38.dp)
-                Column(modifier = Modifier.weight(1f)) {
-                    CopyableText(contactName ?: ArabicPhoneUtils.formatLtr(address), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1)
-                    if (contactName != null) {
-                        LtrPhoneText(address, style = MaterialTheme.typography.labelSmall)
+    CollapsingHeaderColumn(
+        modifier = Modifier.fillMaxSize().imePadding().padding(horizontal = 12.dp, vertical = 6.dp),
+        collapseEnabled = !inSelection && !searchOpen,
+        header = {
+            if (!inSelection) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "رجوع")
                     }
-                }
-                if (canCall) {
-                    IconButton(onClick = { onCall(address) }) {
-                        Icon(Icons.Default.Call, contentDescription = "اتصال", tint = MaterialTheme.colorScheme.primary)
+                    ContactAvatar(contactName ?: address, photoUri, size = 38.dp)
+                    Column(modifier = Modifier.weight(1f)) {
+                        CopyableText(contactName ?: ArabicPhoneUtils.formatLtr(address), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1)
+                        if (contactName != null) {
+                            LtrPhoneText(address, style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                    IconButton(onClick = { searchOpen = !searchOpen; if (!searchOpen) threadQuery = "" }) {
+                        Icon(Icons.Default.Search, contentDescription = "بحث داخل المحادثة", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    if (canCall) {
+                        IconButton(onClick = { onCall(address) }) {
+                            Icon(Icons.Default.Call, contentDescription = "اتصال", tint = MaterialTheme.colorScheme.primary)
+                        }
                     }
                 }
             }
-        }
-
-        LazyColumn(
-            state = listState,
-            modifier = Modifier.weight(1f).fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-            contentPadding = PaddingValues(vertical = 6.dp),
-        ) {
+        },
+        pinnedAfterHeader = {
+            if (inSelection) {
+                SmsSelectionActionHeader(
+                    selectedCount = selectedIds.size,
+                    allStarred = allSelectedStarred,
+                    showStarAction = true,
+                    onToggleStar = { onSetStarredForMessages(selectedIds.toList(), !allSelectedStarred) },
+                    onClose = { selectedIds.clear() },
+                )
+            } else if (searchOpen) {
+                SmsInThreadSearchBar(
+                    query = threadQuery,
+                    matchCount = matchIndices.size,
+                    activeMatchIdx = activeMatchIdx.coerceIn(0, (matchIndices.size - 1).coerceAtLeast(0)),
+                    onQueryChange = { threadQuery = it; activeMatchIdx = 0 },
+                    onPrevMatch = {
+                        if (matchIndices.isNotEmpty()) {
+                            activeMatchIdx = if (activeMatchIdx <= 0) matchIndices.lastIndex else activeMatchIdx - 1
+                        }
+                    },
+                    onNextMatch = {
+                        if (matchIndices.isNotEmpty()) {
+                            activeMatchIdx = (activeMatchIdx + 1) % matchIndices.size
+                        }
+                    },
+                    onClose = { searchOpen = false; threadQuery = "" },
+                )
+            }
+        },
+        content = {
+            Column(modifier = Modifier.fillMaxSize()) {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    contentPadding = PaddingValues(vertical = 6.dp),
+                ) {
             itemsIndexed(orderedMessages, key = { _, it -> "msg_${it.id}_${it.date}" }) { index, msg ->
                 val dayLabel = dayHeaders[index]
                 val showDayHeader = index == 0 || dayHeaders[index - 1] != dayLabel
                 val isSelected = msg.id in selectedIds
                 val isStarred = msg.id in starredIds
                 Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    if (showDayHeader && dayLabel.isNotBlank()) {
+                    if (settings.sms.showDayHeaders && showDayHeader && dayLabel.isNotBlank()) {
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                             horizontalArrangement = Arrangement.Center,
@@ -267,7 +313,12 @@ internal fun SmsConversationThreadScreen(
                                     ),
                             ) {
                                 Text(
-                                    text = msg.body,
+                                    text = SmsSearchEngine.buildHighlightedSnippet(
+                                        text = msg.body,
+                                        rawQuery = if (searchOpen) threadQuery else "",
+                                        highlightBg = MaterialTheme.colorScheme.tertiaryContainer,
+                                        highlightFg = MaterialTheme.colorScheme.onTertiaryContainer,
+                                    ),
                                     style = MaterialTheme.typography.bodyMedium,
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                                 )
@@ -293,13 +344,15 @@ internal fun SmsConversationThreadScreen(
                                 horizontalArrangement = Arrangement.spacedBy(5.dp),
                                 modifier = Modifier.padding(horizontal = 6.dp),
                             ) {
-                                Icon(simIcon, contentDescription = "شريحة $simText", tint = simTint, modifier = Modifier.size(13.dp))
-                                Text(
-                                    text = if (msg.simSlot in 1..2) "SIM $simText" else "SIM",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = simTint,
-                                )
+                                if (settings.sms.showSimBadges) {
+                                    Icon(simIcon, contentDescription = "شريحة $simText", tint = simTint, modifier = Modifier.size(13.dp))
+                                    Text(
+                                        text = if (msg.simSlot in 1..2) "SIM $simText" else "SIM",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = simTint,
+                                    )
+                                }
                                 Text(
                                     text = ArabicPhoneUtils.formatExactTime(msg.date),
                                     style = MaterialTheme.typography.labelSmall,
@@ -348,9 +401,9 @@ internal fun SmsConversationThreadScreen(
                     ) {
                         if (msg.isOutgoing) {
                             bubbleAndMeta(Modifier.weight(1f, fill = false))
-                            starButton()
+                            if (settings.sms.showStarButtons) starButton()
                         } else {
-                            starButton()
+                            if (settings.sms.showStarButtons) starButton()
                             bubbleAndMeta(Modifier.weight(1f, fill = false))
                         }
                     }
@@ -415,65 +468,26 @@ internal fun SmsConversationThreadScreen(
                 }
             }
         } else {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                OutlinedTextField(
-                    value = draft,
-                    onValueChange = { draft = it },
-                    placeholder = { Text("اكتب رسالتك...") },
-                    maxLines = 4,
-                    shape = RoundedCornerShape(22.dp),
-                    modifier = Modifier.weight(1f),
-                )
-                if (showSimPickerPerMsg) {
-                    val pickerTint = when (threadSim) {
-                        1 -> simColorFor(settings.sim1ColorHex, 1)
-                        2 -> simColorFor(settings.sim2ColorHex, 2)
-                        else -> MaterialTheme.colorScheme.onSecondaryContainer
-                    }
-                    Surface(
-                        shape = RoundedCornerShape(50),
-                        color = if (threadSim in 1..2) pickerTint.copy(alpha = 0.16f) else MaterialTheme.colorScheme.secondaryContainer,
-                        border = if (threadSim in 1..2) BorderStroke(1.dp, pickerTint.copy(alpha = 0.45f)) else null,
-                        onClick = {
-                            val next = when (threadSim) { 1 -> 2; 2 -> 0; else -> 1 }
-                            threadSim = next
-                            simPrefs.edit().putInt(address, next).apply()
-                        },
-                        modifier = Modifier.heightIn(min = 48.dp),
-                    ) {
-                        Text(
-                            text = when (threadSim) { 1 -> sim1Label.take(4); 2 -> sim2Label.take(4); else -> "SIM" },
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = pickerTint,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 14.dp),
-                        )
-                    }
-                }
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = if (draft.isNotBlank()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
-                    onClick = {
-                        if (draft.isNotBlank()) {
-                            onSend(address, draft, threadSim)
-                            draft = ""
-                        }
-                    },
-                    modifier = Modifier.size(48.dp),
-                ) {
-                    Icon(
-                        Icons.AutoMirrored.Filled.Send,
-                        contentDescription = "إرسال",
-                        tint = if (draft.isNotBlank()) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(12.dp),
-                    )
-                }
-                Spacer(Modifier.width(2.dp))
-            }
+            SmsConversationComposerBar(
+                draft = draft,
+                threadSim = threadSim,
+                settings = settings,
+                showSimPickerPerMsg = showSimPickerPerMsg,
+                sim1Label = sim1Label,
+                sim2Label = sim2Label,
+                onDraftChange = { draft = it },
+                onCycleSim = {
+                    val next = when (threadSim) { 1 -> 2; 2 -> 0; else -> 1 }
+                    threadSim = next
+                    simPrefs.edit().putInt(address, next).apply()
+                },
+                onSend = {
+                    onSend(address, draft, threadSim)
+                    draft = ""
+                },
+            )
         }
-    }
+            }
+        },
+    )
 }

@@ -3,25 +3,20 @@ package com.example.ui.screens
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ScheduleSend
-import androidx.compose.material.icons.filled.CloudDownload
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -34,6 +29,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -50,8 +46,6 @@ import com.example.ui.components.AppSearchPill
 import com.example.ui.components.DefaultSmsPromptBanner
 import com.example.ui.components.EmptyCallsIllustration
 import com.example.ui.components.appFilterChipColors
-import com.example.ui.components.simColorFor
-import com.example.ui.components.simIconFor
 import com.example.ui.viewmodel.contactCallCount
 import com.example.util.ArabicPhoneUtils
 
@@ -93,15 +87,29 @@ fun MessagesScreen(
     onSaveQuickSlot: (index: Int, name: String, phone: String, photoUri: String) -> Unit = { _, _, _, _ -> },
     onSwapQuickSlots: (fromIndex: Int, toIndex: Int) -> Unit = { _, _ -> },
     onClearQuickSlot: (index: Int) -> Unit = {},
+    onClearAllQuickSlots: () -> Unit = {},
+    onUnpinAllThreads: () -> Unit = {},
+    onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit = {},
     onExportSmsBackup: () -> Unit = {},
     onShowMessage: (String) -> Unit = {},
 ) {
+    val context = LocalContext.current
     val messagesStateHolder = rememberSaveableStateHolder()
     var userPickedMode by rememberSaveable { mutableStateOf(false) }
-    var mode by rememberSaveable { mutableIntStateOf(if (smsThreads.isNotEmpty()) 3 else 0) } // 3=inbox, 0=quick, 1=compose, 2=templates
+    val initialMode = when (settings.sms.defaultMode) {
+        "INBOX" -> 3
+        "QUICK" -> 0
+        "COMPOSE" -> 1
+        "TEMPLATES" -> 2
+        else -> if (smsThreads.isNotEmpty()) 3 else 0
+    }
+    var mode by rememberSaveable { mutableIntStateOf(initialMode) } // 3=inbox, 0=quick, 1=compose, 2=templates
     var draftNumber by rememberSaveable { mutableStateOf("") }
     var draftBody by rememberSaveable { mutableStateOf("") }
     var query by rememberSaveable { mutableStateOf("") }
+    var showMessagesSettings by rememberSaveable { mutableStateOf(false) }
+    var showAddTemplate by remember { mutableStateOf(false) }
+    var showScheduledDialog by remember { mutableStateOf(false) }
     if (activeThreadAddress != null) {
         val matched = remember(activeThreadAddress, contacts) {
             contacts.firstOrNull { c ->
@@ -141,11 +149,37 @@ fun MessagesScreen(
     }
 
     LaunchedEffect(isDefaultSmsApp, smsThreads.isNotEmpty()) {
-        if (smsThreads.isNotEmpty() && !userPickedMode) mode = 3
-        else if (mode == 3 && !isDefaultSmsApp && smsThreads.isEmpty()) mode = 0
+        if (settings.sms.defaultMode == "AUTO" && !userPickedMode) {
+            if (smsThreads.isNotEmpty()) mode = 3
+            else if (mode == 3 && !isDefaultSmsApp) mode = 0
+        }
     }
-    var showAddTemplate by remember { mutableStateOf(false) }
-    var showScheduledDialog by remember { mutableStateOf(false) }
+    if (showMessagesSettings) {
+        MessagesSettingsOverlayHost(
+            context = context,
+            settings = settings,
+            isDefaultSmsApp = isDefaultSmsApp,
+            smsThreads = smsThreads,
+            smsExtras = smsExtras,
+            quickReplies = quickReplies,
+            draftNumber = draftNumber,
+            draftBody = draftBody,
+            showAddTemplate = showAddTemplate,
+            showScheduledDialog = showScheduledDialog,
+            onSetShowAddTemplate = { showAddTemplate = it },
+            onSetShowScheduledDialog = { showScheduledDialog = it },
+            onBack = { showMessagesSettings = false },
+            onUpdateSettings = onUpdateSettings,
+            onRequestDefaultSms = onRequestDefaultSms,
+            onExportSmsBackup = onExportSmsBackup,
+            onAddQuickReply = onAddQuickReply,
+            onDeleteQuickReply = onDeleteQuickReply,
+            onUnpinAllThreads = onUnpinAllThreads,
+            onClearAllQuickSlots = onClearAllQuickSlots,
+            onShowMessage = onShowMessage,
+        )
+        return
+    }
     val selectedNumbers = remember { mutableStateListOf<String>() }
 
     val cardCorner = settings.cardCornerRadiusDp.coerceIn(8, 28).dp
@@ -177,132 +211,88 @@ fun MessagesScreen(
         out
     }
 
-    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        AppScreenHeader(
-            title = "الرسائل",
-            subtitle = if (smsThreads.isNotEmpty()) "${smsThreads.size} محادثة" else "رسائل سريعة وقوالب جاهزة",
-        ) {
-            IconButton(
-                onClick = { showScheduledDialog = true },
-                modifier = Modifier.testTag("messages_scheduled_btn"),
+    val scrollableTopChrome: @Composable () -> Unit = {
+        Column {
+            AppScreenHeader(
+                title = "الرسائل",
+                subtitle = if (smsThreads.isNotEmpty()) "${smsThreads.size} محادثة" else "رسائل سريعة وقوالب جاهزة",
             ) {
-                Icon(Icons.AutoMirrored.Filled.ScheduleSend, contentDescription = "الرسائل المجدولة", tint = MaterialTheme.colorScheme.primary)
-            }
-            if (isDefaultSmsApp || smsThreads.isNotEmpty()) {
                 IconButton(
-                    onClick = onExportSmsBackup,
-                    modifier = Modifier.testTag("messages_export_backup_btn"),
+                    onClick = { showMessagesSettings = true },
+                    modifier = Modifier.testTag("messages_settings_btn"),
                 ) {
-                    Icon(Icons.Default.CloudDownload, contentDescription = "نسخ الرسائل احتياطياً", tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-            val simColor = when (settings.defaultSmsSim) {
-                1 -> simColorFor(settings.sim1ColorHex, 1)
-                2 -> simColorFor(settings.sim2ColorHex, 2)
-                else -> MaterialTheme.colorScheme.onSurfaceVariant
-            }
-            val simIcon = when (settings.defaultSmsSim) {
-                1 -> simIconFor(settings.sim1IconName)
-                2 -> simIconFor(settings.sim2IconName)
-                else -> simIconFor("SIM")
-            }
-            Surface(
-                shape = RoundedCornerShape(50),
-                color = when (settings.defaultSmsSim) {
-                    1, 2 -> simColor.copy(alpha = 0.16f)
-                    else -> MaterialTheme.colorScheme.surfaceContainerHigh
-                },
-                onClick = { onUpdateSmsSim((settings.defaultSmsSim + 1) % 3) },
-                modifier = Modifier.minimumInteractiveComponentSize().testTag("messages_sim_switcher"),
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Icon(simIcon, contentDescription = "شريحة الرسائل", modifier = Modifier.size(15.dp), tint = simColor)
-                    Text(
-                        text = when (settings.defaultSmsSim) {
-                            1 -> settings.sim1Label.take(10)
-                            2 -> settings.sim2Label.take(10)
-                            else -> "تلقائي"
-                        },
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = simColor,
+                    Icon(
+                        Icons.Outlined.Settings,
+                        contentDescription = "إعدادات الرسائل",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+                MessagesHeaderSimPill(settings = settings, onUpdateSmsSim = onUpdateSmsSim)
             }
-        }
-
-        if (!isDefaultSmsApp) {
-            DefaultSmsPromptBanner(
-                onSetDefault = onRequestDefaultSms,
-                modifier = Modifier.padding(bottom = 8.dp),
-            )
-        }
-
-        val msgChipColors = appFilterChipColors()
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 8.dp)) {
-            if (isDefaultSmsApp || smsThreads.isNotEmpty()) {
+            if (!isDefaultSmsApp) {
+                DefaultSmsPromptBanner(onSetDefault = onRequestDefaultSms, modifier = Modifier.padding(bottom = 8.dp))
+            }
+            val msgChipColors = appFilterChipColors()
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 8.dp)) {
+                if (isDefaultSmsApp || smsThreads.isNotEmpty()) {
+                    item {
+                        FilterChip(
+                            selected = mode == 3,
+                            onClick = { userPickedMode = true; mode = 3 },
+                            label = { Text("صندوق الوارد (${smsThreads.size})", fontWeight = if (mode == 3) FontWeight.Bold else FontWeight.Medium) },
+                            shape = RoundedCornerShape(50), border = null, colors = msgChipColors,
+                            modifier = Modifier.testTag("messages_tab_inbox"),
+                        )
+                    }
+                }
                 item {
                     FilterChip(
-                        selected = mode == 3,
-                        onClick = { userPickedMode = true; mode = 3 },
-                        label = { Text("صندوق الوارد (${smsThreads.size})", fontWeight = if (mode == 3) FontWeight.Bold else FontWeight.Medium) },
-                        shape = RoundedCornerShape(50),
-                        border = null,
-                        colors = msgChipColors,
-                        modifier = Modifier.testTag("messages_tab_inbox"),
+                        selected = mode == 0,
+                        onClick = { userPickedMode = true; mode = 0 },
+                        label = { Text("مراسلة سريعة", fontWeight = if (mode == 0) FontWeight.Bold else FontWeight.Medium) },
+                        shape = RoundedCornerShape(50), border = null, colors = msgChipColors,
+                        modifier = Modifier.testTag("messages_tab_quick"),
+                    )
+                }
+                item {
+                    FilterChip(
+                        selected = mode == 1,
+                        onClick = { userPickedMode = true; mode = 1 },
+                        label = { Text("إنشاء رسالة", fontWeight = if (mode == 1) FontWeight.Bold else FontWeight.Medium) },
+                        shape = RoundedCornerShape(50), border = null, colors = msgChipColors,
+                        modifier = Modifier.testTag("messages_tab_compose"),
+                    )
+                }
+                item {
+                    FilterChip(
+                        selected = mode == 2,
+                        onClick = { userPickedMode = true; mode = 2 },
+                        label = { Text("القوالب والجماعي (${quickReplies.size})", fontWeight = if (mode == 2) FontWeight.Bold else FontWeight.Medium) },
+                        shape = RoundedCornerShape(50), border = null, colors = msgChipColors,
+                        modifier = Modifier.testTag("messages_tab_templates"),
                     )
                 }
             }
-            item {
-                FilterChip(
-                    selected = mode == 0,
-                    onClick = { userPickedMode = true; mode = 0 },
-                    label = { Text("مراسلة سريعة", fontWeight = if (mode == 0) FontWeight.Bold else FontWeight.Medium) },
-                    shape = RoundedCornerShape(50),
-                    border = null,
-                    colors = msgChipColors,
-                    modifier = Modifier.testTag("messages_tab_quick"),
-                )
-            }
-            item {
-                FilterChip(
-                    selected = mode == 1,
-                    onClick = { userPickedMode = true; mode = 1 },
-                    label = { Text("إنشاء رسالة", fontWeight = if (mode == 1) FontWeight.Bold else FontWeight.Medium) },
-                    shape = RoundedCornerShape(50),
-                    border = null,
-                    colors = msgChipColors,
-                    modifier = Modifier.testTag("messages_tab_compose"),
-                )
-            }
-            item {
-                FilterChip(
-                    selected = mode == 2,
-                    onClick = { userPickedMode = true; mode = 2 },
-                    label = { Text("القوالب والجماعي (${quickReplies.size})", fontWeight = if (mode == 2) FontWeight.Bold else FontWeight.Medium) },
-                    shape = RoundedCornerShape(50),
-                    border = null,
-                    colors = msgChipColors,
-                    modifier = Modifier.testTag("messages_tab_templates"),
-                )
-            }
         }
+    }
 
+    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         messagesStateHolder.SaveableStateProvider(key = "sms_mode_$mode") {
         when (mode) {
             3 -> {
                 if (smsThreads.isEmpty()) {
-                    EmptyCallsIllustration(
-                        title = "لا توجد رسائل نصية بعد",
-                        subtitle = if (isDefaultSmsApp) "ستظهر رسائلك الواردة والصادرة هنا مباشرة." else "فعّل تطبيق الهاتف كتطبيق الرسائل الافتراضي لقراءة الرسائل هنا.",
-                        actionLabel = "إنشاء رسالة جديدة",
-                        onAction = { mode = 1 },
-                        modifier = Modifier.weight(1f),
-                    )
+                    LazyColumn(modifier = Modifier.weight(1f), contentPadding = PaddingValues(vertical = 4.dp)) {
+                        item(key = "msg_inbox_empty_chrome") { scrollableTopChrome() }
+                        item(key = "msg_inbox_empty_body") {
+                            EmptyCallsIllustration(
+                                title = "لا توجد رسائل نصية بعد",
+                                subtitle = if (isDefaultSmsApp) "ستظهر رسائلك الواردة والصادرة هنا مباشرة." else "فعّل تطبيق الهاتف كتطبيق الرسائل الافتراضي لقراءة الرسائل هنا.",
+                                actionLabel = "إنشاء رسالة جديدة",
+                                onAction = { mode = 1 },
+                                modifier = Modifier.fillParentMaxWidth().padding(vertical = 24.dp),
+                            )
+                        }
+                    }
                 } else {
                     SmsInboxThreadsList(
                         modifier = Modifier.weight(1f),
@@ -323,6 +313,7 @@ fun MessagesScreen(
                         onSaveQuickSlot = onSaveQuickSlot,
                         onSwapQuickSlots = onSwapQuickSlots,
                         onClearQuickSlot = onClearQuickSlot,
+                        topChrome = scrollableTopChrome,
                     )
                 }
             }
@@ -332,23 +323,25 @@ fun MessagesScreen(
                     query = query,
                     onQueryChange = { query = it },
                     placeholder = "ابحث بالاسم أو الرقم للمراسلة...",
-                    modifier = Modifier.padding(bottom = 8.dp),
+                    modifier = Modifier.padding(bottom = 6.dp),
                 )
-
-                if (recentNumbers.isEmpty() && visibleContacts.isEmpty()) {
-                    EmptyCallsIllustration(
-                        title = "لا توجد أرقام جاهزة للمراسلة",
-                        subtitle = "استخدم تبويب «إنشاء رسالة» لإدخال رقم مباشرة أو اختر قالباً جاهزاً.",
-                        actionLabel = "إنشاء رسالة جديدة",
-                        onAction = { mode = 1 },
-                        modifier = Modifier.weight(1f),
-                    )
-                } else {
-                    LazyColumn(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                        contentPadding = PaddingValues(vertical = 4.dp),
-                    ) {
+                LazyColumn(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    contentPadding = PaddingValues(vertical = 4.dp),
+                ) {
+                    item(key = "msg_quick_chrome") { scrollableTopChrome() }
+                    if (recentNumbers.isEmpty() && visibleContacts.isEmpty()) {
+                        item(key = "msg_quick_empty") {
+                            EmptyCallsIllustration(
+                                title = "لا توجد أرقام جاهزة للمراسلة",
+                                subtitle = "استخدم تبويب «إنشاء رسالة» لإدخال رقم مباشرة أو اختر قالباً جاهزاً.",
+                                actionLabel = "إنشاء رسالة جديدة",
+                                onAction = { mode = 1 },
+                                modifier = Modifier.fillParentMaxWidth().padding(vertical = 24.dp),
+                            )
+                        }
+                    } else {
                         if (recentNumbers.isNotEmpty()) {
                             item(key = "hdr_recent") {
                                 Text(
@@ -434,6 +427,7 @@ fun MessagesScreen(
                 onOpenTelegram = onOpenTelegram,
                 onCopy = onCopy,
                 onShare = onShare,
+                topChrome = scrollableTopChrome,
             )
 
             else -> MessageTemplatesAndGroupSection(
@@ -453,6 +447,7 @@ fun MessagesScreen(
                 onShowAddTemplate = { showAddTemplate = true },
                 onCopy = onCopy,
                 onDeleteQuickReply = onDeleteQuickReply,
+                topChrome = scrollableTopChrome,
             )
         }
         }

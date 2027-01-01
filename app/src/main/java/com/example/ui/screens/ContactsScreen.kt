@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
@@ -163,32 +164,116 @@ fun ContactsScreen(
         m
     }
 
+    val scrollableHeader: @Composable () -> Unit = {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            AppScreenHeader(
+                title = if (showArchived) "الأرشيف" else "جهات الاتصال",
+                subtitle = if (settings.contactsShowCountHeader) "${filtered.size} جهة اتصال" else null,
+            ) {
+                IconButton(onClick = onToggleGrid) {
+                    Icon(if (settings.showContactGrid) Icons.AutoMirrored.Filled.ViewList else Icons.Default.GridView, contentDescription = "تغيير العرض")
+                }
+                IconButton(onClick = { showAddSheet = true }) {
+                    Icon(Icons.Default.Add, contentDescription = "إضافة جهة اتصال", tint = MaterialTheme.colorScheme.primary)
+                }
+                IconButton(onClick = onOpenSettings, modifier = Modifier.testTag("contacts_open_settings")) {
+                    Icon(Icons.Outlined.Settings, contentDescription = "الإعدادات", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+
+            if (!hasPermission) {
+                PermissionRequestBanner(
+                    title = "مزامنة أسماء الهاتف",
+                    description = "امنح صلاحية جهات الاتصال لعرضها وتنظيمها والبحث فيها بـ T9 العربي",
+                    buttonLabel = "تفعيل",
+                    onGrant = onRequestPermission,
+                    modifier = Modifier.padding(vertical = 6.dp),
+                )
+            }
+
+            if (settings.contactsShowFilterBar && (visibleTags.isNotEmpty() || settings.contactsShowExportVcfChip)) {
+                val chipColors = appFilterChipColors()
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 6.dp)) {
+                    items(visibleTags, key = { it }) { tag ->
+                        val selected = effectiveTag == tag
+                        FilterChip(
+                            selected = selected,
+                            onClick = { onTagSelect(tag) },
+                            label = { Text(tag, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium) },
+                            shape = RoundedCornerShape(50),
+                            border = null,
+                            colors = chipColors,
+                        )
+                    }
+                    if (settings.contactsShowExportVcfChip) {
+                        item(key = "export_vcf") {
+                            FilterChip(
+                                selected = false,
+                                onClick = onExportVcf,
+                                label = { Text("تصدير VCF") },
+                                shape = RoundedCornerShape(50),
+                                border = null,
+                                colors = chipColors,
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (settings.showMyCardInContacts && !showArchived && query.isBlank()) {
+                Card(
+                    onClick = onOpenMyCard,
+                    shape = AppCardShape,
+                    border = appCardBorder(alpha = 0.55f),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.52f),
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 6.dp)
+                        .testTag("contacts_my_card"),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primary, modifier = Modifier.size(44.dp)) {
+                            val iconFallback: @Composable () -> Unit = { Icon(Icons.Outlined.Person, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(22.dp)) }
+                            Box(contentAlignment = Alignment.Center) {
+                                if (settings.myCardPhotoUri.isNotBlank()) LocalContactPhoto(settings.myCardPhotoUri, "بطاقتي", 44.dp, Modifier.fillMaxSize().clip(CircleShape), iconFallback) else iconFallback()
+                            }
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "بطاقتي",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            )
+                            val summary = settings.myCardName.ifBlank { "أضف معلوماتك الشخصية" }
+                            Text(
+                                text = if (settings.myCardPhone.isNotBlank() && settings.myCardName.isNotBlank()) "$summary • \u2066${settings.myCardPhone}\u2069" else summary,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.82f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            contentDescription = "فتح بطاقتي",
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        )
+                    }
+                }
+            }
+        }
+    }
+
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        AppScreenHeader(
-            title = if (showArchived) "الأرشيف" else "جهات الاتصال",
-            subtitle = if (settings.contactsShowCountHeader) "${filtered.size} جهة اتصال" else null,
-        ) {
-            IconButton(onClick = onToggleGrid) {
-                Icon(if (settings.showContactGrid) Icons.AutoMirrored.Filled.ViewList else Icons.Default.GridView, contentDescription = "تغيير العرض")
-            }
-            IconButton(onClick = { showAddSheet = true }) {
-                Icon(Icons.Default.Add, contentDescription = "إضافة جهة اتصال", tint = MaterialTheme.colorScheme.primary)
-            }
-            IconButton(onClick = onOpenSettings, modifier = Modifier.testTag("contacts_open_settings")) {
-                Icon(Icons.Outlined.Settings, contentDescription = "الإعدادات", tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-
-        if (!hasPermission) {
-            PermissionRequestBanner(
-                title = "مزامنة أسماء الهاتف",
-                description = "امنح صلاحية جهات الاتصال لعرضها وتنظيمها والبحث فيها بـ T9 العربي",
-                buttonLabel = "تفعيل",
-                onGrant = onRequestPermission,
-                modifier = Modifier.padding(vertical = 6.dp),
-            )
-        }
-
         if (settings.contactsShowSearchBar) {
             AppSearchPill(
                 query = query,
@@ -198,98 +283,26 @@ fun ContactsScreen(
                 showLeadingIcon = settings.contactsShowSearchIcon,
                 showPlaceholder = settings.contactsShowSearchHint,
                 showClearButton = settings.contactsShowSearchClear,
-                modifier = Modifier.padding(vertical = 4.dp),
+                modifier = Modifier.padding(top = 8.dp, bottom = 4.dp),
             )
-        }
-
-        if (settings.contactsShowFilterBar && (visibleTags.isNotEmpty() || settings.contactsShowExportVcfChip)) {
-            val chipColors = appFilterChipColors()
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 6.dp)) {
-                items(visibleTags, key = { it }) { tag ->
-                    val selected = effectiveTag == tag
-                    FilterChip(
-                        selected = selected,
-                        onClick = { onTagSelect(tag) },
-                        label = { Text(tag, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium) },
-                        shape = RoundedCornerShape(50),
-                        border = null,
-                        colors = chipColors,
-                    )
-                }
-                if (settings.contactsShowExportVcfChip) {
-                    item(key = "export_vcf") {
-                        FilterChip(
-                            selected = false,
-                            onClick = onExportVcf,
-                            label = { Text("تصدير VCF") },
-                            shape = RoundedCornerShape(50),
-                            border = null,
-                            colors = chipColors,
-                        )
-                    }
-                }
-            }
-        }
-
-        if (settings.showMyCardInContacts && !showArchived && query.isBlank()) {
-            Card(
-                onClick = onOpenMyCard,
-                shape = AppCardShape,
-                border = appCardBorder(alpha = 0.55f),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.52f),
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 6.dp)
-                    .testTag("contacts_my_card"),
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primary, modifier = Modifier.size(44.dp)) {
-                        val iconFallback: @Composable () -> Unit = { Icon(Icons.Outlined.Person, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(22.dp)) }
-                        Box(contentAlignment = Alignment.Center) {
-                            if (settings.myCardPhotoUri.isNotBlank()) LocalContactPhoto(settings.myCardPhotoUri, "بطاقتي", 44.dp, Modifier.fillMaxSize().clip(CircleShape), iconFallback) else iconFallback()
-                        }
-                    }
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "بطاقتي",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        )
-                        val summary = settings.myCardName.ifBlank { "أضف معلوماتك الشخصية" }
-                        Text(
-                            text = if (settings.myCardPhone.isNotBlank() && settings.myCardName.isNotBlank()) "$summary • \u2066${settings.myCardPhone}\u2069" else summary,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.82f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                        contentDescription = "فتح بطاقتي",
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    )
-                }
-            }
         }
 
         if (filtered.isEmpty()) {
-            EmptyCallsIllustration(
-                title = "لا توجد جهات اتصال",
-                subtitle = "اضغط على زر + لإضافة جهة اتصال جديدة أو امنح صلاحية الوصول للأسماء.",
-                actionLabel = "إضافة جهة اتصال",
-                onAction = { showAddSheet = true },
+            LazyColumn(
                 modifier = Modifier.weight(1f),
-            )
+                contentPadding = PaddingValues(bottom = 16.dp),
+            ) {
+                item(key = "contacts_scroll_header") { scrollableHeader() }
+                item(key = "contacts_empty") {
+                    EmptyCallsIllustration(
+                        title = "لا توجد جهات اتصال",
+                        subtitle = "اضغط على زر + لإضافة جهة اتصال جديدة أو امنح صلاحية الوصول للأسماء.",
+                        actionLabel = "إضافة جهة اتصال",
+                        onAction = { showAddSheet = true },
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 28.dp),
+                    )
+                }
+            }
         } else if (settings.showContactGrid) {
             LazyVerticalGrid(
                 columns = GridCells.Fixed(settings.contactGridColumns.coerceIn(2, 4)),
@@ -298,6 +311,9 @@ fun ContactsScreen(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 contentPadding = PaddingValues(vertical = 8.dp),
             ) {
+                item(key = "contacts_scroll_header", span = { GridItemSpan(maxLineSpan) }) {
+                    scrollableHeader()
+                }
                 items(filtered, key = { it.id }) { contact ->
                     ContactGridCard(
                         contact = contact,
@@ -331,7 +347,7 @@ fun ContactsScreen(
                                 .toInt()
                                 .coerceIn(0, letters.lastIndex)
                             latestIndexMap[letters[idx]]?.let { targetIdx ->
-                                scope.launch { listState.scrollToItem(targetIdx) }
+                                scope.launch { listState.scrollToItem(targetIdx + 1) }
                             }
                         }
                     }
@@ -388,6 +404,7 @@ fun ContactsScreen(
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                     contentPadding = PaddingValues(vertical = 8.dp),
                 ) {
+                    item(key = "contacts_scroll_header") { scrollableHeader() }
                     items(filtered, key = { it.id }) { contact ->
                         ContactListRow(
                             contact = contact,

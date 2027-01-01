@@ -245,6 +245,18 @@ class SmsExtrasStore(context: Context) {
         saveQuickSlot(index, "", "", "")
     }
 
+    fun clearAllQuickSlots() {
+        val cur = _state.value
+        commit(cur.copy(quickSlots = defaultEmptyQuickSlots()))
+    }
+
+    fun unpinAllThreads() {
+        val cur = _state.value
+        if (cur.pinnedThreadKeys.isNotEmpty()) {
+            commit(cur.copy(pinnedThreadKeys = emptyList()))
+        }
+    }
+
     companion object {
         private const val PREFS_NAME = "alhatef_sms_extras"
         private const val KEY_STARRED = "starred_msg_ids"

@@ -24,6 +24,7 @@ import com.example.data.model.ContactEntry
 import com.example.data.model.SimInfo
 import com.example.data.model.ToolsDestination
 import com.example.data.prefs.SmsExtrasState
+import com.example.system.ScheduledSmsStore
 import com.example.system.SmsArchiveHelper
 import com.example.system.SmsMessageItem
 import com.example.system.SmsThreadSummary
@@ -34,6 +35,7 @@ import com.example.ui.screens.KeypadScreen
 import com.example.ui.screens.MessagesScreen
 import com.example.ui.screens.RecentsScreen
 import com.example.ui.screens.settings.SettingsTabScreen
+import com.example.ui.screens.settings.buildMessagesTelemetry
 import com.example.ui.viewmodel.AlHatefViewModel
 import com.example.ui.viewmodel.KeypadMatchItem
 import com.example.util.SafFolderHelper
@@ -249,6 +251,9 @@ internal fun AlHatefTabContent(
             onSaveQuickSlot = { i, n, p, u -> viewModel.smsActions.saveQuickSlot(i, n, p, u) },
             onSwapQuickSlots = { f, t -> viewModel.smsActions.swapQuickSlots(f, t) },
             onClearQuickSlot = { i -> viewModel.smsActions.clearQuickSlot(i) },
+            onClearAllQuickSlots = { viewModel.smsActions.clearAllQuickSlots() },
+            onUnpinAllThreads = { viewModel.smsActions.unpinAllThreads() },
+            onUpdateSettings = { viewModel.updateSettings(it) },
             onExportSmsBackup = {
                 scope.launch {
                     val json = SmsArchiveHelper.exportAllSmsJson(app)
@@ -274,13 +279,25 @@ internal fun AlHatefTabContent(
         AppTab.SETTINGS -> {
             val hasCallPhonePerm = remember(resumeTick, hasContactsPerm, hasCallLogPerm, isDefaultDialer) { viewModel.telecom.hasCallPhonePermission() }
             val isScreeningHolder = remember(resumeTick, hasContactsPerm, isDefaultDialer, isDefaultSms) { viewModel.telecom.isCallScreeningHolder() }
+            val liveMsgTelemetry = remember(smsThreads, smsExtras, quickReplies, resumeTick, isDecoyMode) {
+                val scheduledCount = if (isDecoyMode) 0 else runCatching { ScheduledSmsStore(app).loadAll().size }.getOrDefault(0)
+                buildMessagesTelemetry(
+                    threads = if (isDecoyMode) emptyList() else smsThreads,
+                    extras = smsExtras,
+                    templateCount = quickReplies.size,
+                    scheduledCount = scheduledCount,
+                )
+            }
             SettingsTabScreen(
                 settings = settings, hasContactsPerm = hasContactsPerm, hasCallLogPerm = hasCallLogPerm,
                 hasCallPhonePerm = hasCallPhonePerm, isDefaultDialer = isDefaultDialer, isDefaultSms = isDefaultSms,
                 isScreeningHolder = isScreeningHolder, hasOverlayPerm = hasOverlayPerm, onRequestOverlayPerm = onRequestOverlayPerm,
                 quickReplies = quickReplies.filter { it.category == "رفض" }.map { it.body },
+                messagesTelemetry = liveMsgTelemetry,
                 allContacts = allContacts,
                 onSaveQuickRejectReplies = { viewModel.saveQuickRejectReplies(it) },
+                onUnpinAllThreads = { viewModel.smsActions.unpinAllThreads() },
+                onClearAllQuickSlots = { viewModel.smsActions.clearAllQuickSlots() },
                 onOpenBlocklist = { viewModel.openTools(ToolsDestination.BLOCKLIST) },
                 onOpenSpeedDial = { viewModel.setTab(AppTab.FAVORITES) },
                 onOpenNotesHub = { viewModel.openTools(ToolsDestination.NOTES_HUB) },
