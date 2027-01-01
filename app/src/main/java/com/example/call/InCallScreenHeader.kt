@@ -54,21 +54,24 @@ internal fun InCallCallerHeader(
     elapsedSec: Long,
 ) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Surface(shape = RoundedCornerShape(50), color = SalmonPrimary.copy(alpha = 0.18f)) {
-            Text(
-                text = when {
-                    isPreview -> "معاينة شاشة المكالمة"
-                    state.isIncoming -> "مكالمة واردة"
-                    state.isHeld -> "المكالمة معلّقة"
-                    state.callState == Call.STATE_ACTIVE -> "مكالمة جارية"
-                    else -> "جارٍ الاتصال..."
-                },
-                color = Color(0xFFFFC9B9),
-                style = MaterialTheme.typography.labelLarge,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
-            )
+        val topStatusLabel = when {
+            isPreview -> "معاينة شاشة المكالمة"
+            state.isIncoming -> if (settings.showIncomingTopLabel) "مكالمة واردة" else ""
+            state.isHeld -> "المكالمة معلّقة"
+            state.callState == Call.STATE_ACTIVE -> if (settings.showActiveTopLabel) "مكالمة جارية" else ""
+            else -> "جارٍ الاتصال..."
         }
-        Spacer(Modifier.height(22.dp))
+        if (topStatusLabel.isNotBlank()) {
+            Surface(shape = RoundedCornerShape(50), color = SalmonPrimary.copy(alpha = 0.18f)) {
+                Text(
+                    text = topStatusLabel,
+                    color = Color(0xFFFFC9B9),
+                    style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                )
+            }
+            Spacer(Modifier.height(22.dp))
+        }
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = if (privacyBlurActive && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) Modifier.blur(18.dp) else Modifier,

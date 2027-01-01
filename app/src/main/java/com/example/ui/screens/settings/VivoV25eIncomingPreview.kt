@@ -145,7 +145,7 @@ internal fun VivoIncomingCallViewport(
                     statusLabel = when (stage) {
                         "REJECTED" -> "تم رفض المكالمة"
                         "REPLIED" -> "تم إرسال رد سريع"
-                        else -> "مكالمة واردة"
+                        else -> if (settings.showIncomingTopLabel) "مكالمة واردة" else ""
                     },
                     settings = effectiveSettings,
                     showPulse = stage == "RINGING" && settings.incomingCallAnimation,

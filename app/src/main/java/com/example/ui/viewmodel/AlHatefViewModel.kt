@@ -402,6 +402,7 @@ class AlHatefViewModel(application: Application) : AndroidViewModel(application)
         draft: com.example.data.repository.ContactEditDraft,
         onResult: (com.example.data.repository.ContactEditResult) -> Unit = {},
     ) = contactEditHelper.updateContact(contact, draft, onResult)
+    fun setContactStarred(contact: ContactEntry, starred: Boolean) = contactEditHelper.setContactStarred(contact, starred)
     fun saveContactMeta(
         number: String, tag: String? = null, notes: String? = null, preferredSim: Int? = null,
         crmStage: CrmStage? = null, dealValue: String? = null, rating: Int? = null,

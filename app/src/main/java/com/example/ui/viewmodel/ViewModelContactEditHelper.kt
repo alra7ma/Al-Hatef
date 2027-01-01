@@ -1,6 +1,12 @@
 package com.example.ui.viewmodel
 
+import android.Manifest
 import android.app.Application
+import android.content.ContentUris
+import android.content.ContentValues
+import android.content.pm.PackageManager
+import android.provider.ContactsContract
+import androidx.core.content.ContextCompat
 import com.example.data.local.AlHatefDao
 import com.example.data.local.ContactMetaEntity
 import com.example.data.model.ContactEntry
@@ -11,7 +17,9 @@ import com.example.data.repository.ContactEditorHelper
 import com.example.data.repository.LoadedSystemContactDetails
 import com.example.util.ArabicPhoneUtils
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 internal class ViewModelContactEditHelper(
     private val app: Application,
@@ -30,6 +38,44 @@ internal class ViewModelContactEditHelper(
         } else {
             ContactEditorHelper.loadSystemContactDetails(app, contact)
         }
+
+    fun setContactStarred(contact: ContactEntry, starred: Boolean) {
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                if (contact.isLocalOnly || contact.id < 0L) {
+                    val existing = dao.getLocalContactById(-contact.id)
+                    if (existing == null) {
+                        ContactEditResult.Failed
+                    } else {
+                        dao.upsertLocalContact(existing.copy(isStarred = starred))
+                        ContactEditResult.Success
+                    }
+                } else {
+                    if (ContextCompat.checkSelfPermission(app, Manifest.permission.WRITE_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
+                        ContactEditResult.PermissionMissing
+                    } else {
+                        runCatching {
+                            val uri = ContentUris.withAppendedId(ContactsContract.Contacts.CONTENT_URI, contact.id)
+                            val values = ContentValues().apply {
+                                put(ContactsContract.Contacts.STARRED, if (starred) 1 else 0)
+                            }
+                            val updatedRows = app.contentResolver.update(uri, values, null, null)
+                            if (updatedRows > 0) ContactEditResult.Success else ContactEditResult.Failed
+                        }.getOrDefault(ContactEditResult.Failed)
+                    }
+                }
+            }
+            when (result) {
+                ContactEditResult.Success -> {
+                    onContactUpdated(contact.copy(isStarred = starred))
+                    onRefresh()
+                    onMessage(if (starred) "تمت إضافة «${contact.displayName}» إلى المفضلة" else "تمت إزالة «${contact.displayName}» من المفضلة")
+                }
+                ContactEditResult.PermissionMissing -> onMessage("يرجى منح صلاحية تعديل جهات الاتصال")
+                else -> onMessage("تعذر تحديث المفضلة")
+            }
+        }
+    }
 
     fun updateContact(
         contact: ContactEntry,

@@ -34,7 +34,6 @@ import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Sensors
 import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material.icons.filled.Timer
-import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.ViewAgenda
 import androidx.compose.material.icons.filled.Visibility
@@ -110,7 +109,7 @@ private fun CallAppearancePreviewScaffold(
             listState = listState,
             onDismiss = { previewVisible = false },
             onRestore = { previewVisible = true },
-            onSelectAnswerStyle = { style -> onUpdateSettings { it.copy(answerStyle = style) } },
+            onSelectAnswerStyle = { style -> onUpdateSettings { it.copy(answerStyle = style, answerStyleConfirmed = true) } },
         )
     }
 }
@@ -133,86 +132,77 @@ internal fun IncomingCallAppearancePage(
         onUpdateSettings = onUpdateSettings,
     ) { onShowPreview ->
         item {
-            SettingsSectionHeader("خلفية المكالمة الواردة")
-            SingleCallBgPickerCard(
-                title = "اختر خلفية الرنين",
-                selectedStyle = settings.inCallIncomingBgStyle.ifBlank { settings.inCallBgStyle },
-                customUri = settings.inCallIncomingBgUri,
-                onSelectPreset = { key ->
-                    onUpdateSettings { it.copy(inCallIncomingBgStyle = key, inCallIncomingBgUri = "") }
-                },
-                onPickedImageUri = { uri ->
-                    onUpdateSettings { it.copy(inCallIncomingBgStyle = "CUSTOM_IMAGE", inCallIncomingBgUri = uri) }
-                    onShowMessage("تم تعيين خلفية المكالمات الواردة")
-                },
-                onReset = {
-                    onUpdateSettings { it.copy(inCallIncomingBgStyle = "", inCallIncomingBgUri = "") }
-                },
-                onShowMessage = onShowMessage,
-                onPreview = onShowPreview,
-            )
-        }
-        item {
-            SettingsSectionHeader("طريقة الرد الأساسية")
-            SettingsGroupedCard {
-                SettingsNavRow(
-                    title = "نمط الرد",
-                    subtitle = "8 طرق مختلفة للرد والرفض",
-                    valueText = settings.answerStyle.labelAr,
-                    icon = Icons.Default.TouchApp,
-                    iconColor = SettingsBadgeColors.Green,
-                    showDividerAfter = true,
-                    onClick = onOpenAnswerStyle,
-                )
-                SettingsNavRow(
-                    title = "ردود الرفض السريعة الجاهزة",
-                    subtitle = "رسائل معدّة مسبقاً تُرسل عند رفض المكالمة",
-                    icon = Icons.AutoMirrored.Filled.Message,
-                    iconColor = SettingsBadgeColors.Blue,
-                    showDividerAfter = false,
-                    onClick = onOpenQuickReject,
-                )
-            }
-        }
-        item {
-            AnswerStyleSpecificSettingsSection(
+            IncomingAnswerStyleStepSection(
                 settings = settings,
+                onOpenAnswerStyle = onOpenAnswerStyle,
+                onOpenQuickReject = onOpenQuickReject,
                 onUpdateSettings = onUpdateSettings,
             )
         }
-        item {
-            SettingsSectionHeader("أزرار شاشة الرنين")
-            SettingsGroupedCard {
-                SettingsToggleItem("إظهار زر الرد برسالة", icon = Icons.AutoMirrored.Filled.Message, iconColor = SettingsBadgeColors.Slate, checked = !settings.answerHideMsgBtn, showDividerAfter = true) { v ->
-                    onUpdateSettings { it.copy(answerHideMsgBtn = !v) }
-                }
-                SettingsToggleItem("إظهار زر تذكير", icon = Icons.Default.AccessAlarm, iconColor = SettingsBadgeColors.Amber, checked = settings.answerShowRemindBtn, showDividerAfter = true) { v ->
-                    onUpdateSettings { it.copy(answerShowRemindBtn = v) }
-                }
-                SettingsToggleItem("إظهار زر إسكات", icon = Icons.Default.NotificationsOff, iconColor = SettingsBadgeColors.Indigo, checked = settings.answerShowSilenceBtn, showDividerAfter = false) { v ->
-                    onUpdateSettings { it.copy(answerShowSilenceBtn = v) }
+        if (settings.answerStyleConfirmed) {
+            item {
+                AnswerStyleSpecificSettingsSection(
+                    settings = settings,
+                    onUpdateSettings = onUpdateSettings,
+                )
+            }
+            item {
+                SettingsSectionHeader("خلفية المكالمة الواردة")
+                SingleCallBgPickerCard(
+                    title = "اختر خلفية الرنين",
+                    selectedStyle = settings.inCallIncomingBgStyle.ifBlank { settings.inCallBgStyle },
+                    customUri = settings.inCallIncomingBgUri,
+                    onSelectPreset = { key ->
+                        onUpdateSettings { it.copy(inCallIncomingBgStyle = key, inCallIncomingBgUri = "") }
+                    },
+                    onPickedImageUri = { uri ->
+                        onUpdateSettings { it.copy(inCallIncomingBgStyle = "CUSTOM_IMAGE", inCallIncomingBgUri = uri) }
+                        onShowMessage("تم تعيين خلفية المكالمات الواردة")
+                    },
+                    onReset = {
+                        onUpdateSettings { it.copy(inCallIncomingBgStyle = "", inCallIncomingBgUri = "") }
+                    },
+                    onShowMessage = onShowMessage,
+                    onPreview = onShowPreview,
+                )
+            }
+            item {
+                SettingsSectionHeader("أزرار شاشة الرنين")
+                SettingsGroupedCard {
+                    SettingsToggleItem("إظهار زر الرد برسالة", icon = Icons.AutoMirrored.Filled.Message, iconColor = SettingsBadgeColors.Slate, checked = !settings.answerHideMsgBtn, showDividerAfter = true) { v ->
+                        onUpdateSettings { it.copy(answerHideMsgBtn = !v) }
+                    }
+                    SettingsToggleItem("إظهار زر تذكير", icon = Icons.Default.AccessAlarm, iconColor = SettingsBadgeColors.Amber, checked = settings.answerShowRemindBtn, showDividerAfter = true) { v ->
+                        onUpdateSettings { it.copy(answerShowRemindBtn = v) }
+                    }
+                    SettingsToggleItem("إظهار زر إسكات", icon = Icons.Default.NotificationsOff, iconColor = SettingsBadgeColors.Indigo, checked = settings.answerShowSilenceBtn, showDividerAfter = false) { v ->
+                        onUpdateSettings { it.copy(answerShowSilenceBtn = v) }
+                    }
                 }
             }
-        }
-        item {
-            SettingsSectionHeader("التأثيرات وكتم الرنين")
-            SettingsGroupedCard {
-                SettingsToggleItem("حركة المكالمة الواردة", "يتوهج زر الرد ويلمع شريط السحب أثناء الرنين", icon = Icons.Default.AutoAwesome, iconColor = SettingsBadgeColors.Green, checked = settings.incomingCallAnimation, showDividerAfter = true) { v ->
-                    onUpdateSettings { it.copy(incomingCallAnimation = v) }
-                }
-                SettingsToggleItem("كتم الرنين بزر الصوت", "تفعيل الصامت عند الضغط على زر رفع أو خفض الصوت", icon = Icons.AutoMirrored.Filled.VolumeOff, iconColor = SettingsBadgeColors.Blue, checked = settings.volumeKeySilence, showDividerAfter = false) { v ->
-                    onUpdateSettings { it.copy(volumeKeySilence = v) }
+            item {
+                SettingsSectionHeader("التأثيرات وعنوان الشاشة وكتم الرنين")
+                SettingsGroupedCard {
+                    SettingsToggleItem("عرض كلمة مكالمة واردة بالأعلى", "إظهار عبارة «مكالمة واردة» أعلى شاشة الرنين", icon = Icons.Default.Visibility, iconColor = SettingsBadgeColors.Indigo, checked = settings.showIncomingTopLabel, showDividerAfter = true) { v ->
+                        onUpdateSettings { it.copy(showIncomingTopLabel = v) }
+                    }
+                    SettingsToggleItem("حركة المكالمة الواردة", "يتوهج زر الرد ويلمع شريط السحب أثناء الرنين", icon = Icons.Default.AutoAwesome, iconColor = SettingsBadgeColors.Green, checked = settings.incomingCallAnimation, showDividerAfter = true) { v ->
+                        onUpdateSettings { it.copy(incomingCallAnimation = v) }
+                    }
+                    SettingsToggleItem("كتم الرنين بزر الصوت", "تفعيل الصامت عند الضغط على زر رفع أو خفض الصوت", icon = Icons.AutoMirrored.Filled.VolumeOff, iconColor = SettingsBadgeColors.Blue, checked = settings.volumeKeySilence, showDividerAfter = false) { v ->
+                        onUpdateSettings { it.copy(volumeKeySilence = v) }
+                    }
                 }
             }
-        }
-        item {
-            SettingsSectionHeader("الخصوصية على شاشة القفل")
-            SettingsGroupedCard {
-                SettingsToggleItem("إخفاء بيانات المتصل على شاشة القفل", icon = Icons.Default.VisibilityOff, iconColor = SettingsBadgeColors.Slate, checked = settings.hideCallerOnLockscreen, showDividerAfter = true) { v ->
-                    onUpdateSettings { it.copy(hideCallerOnLockscreen = v) }
-                }
-                SettingsToggleItem("تمويه شاشة المكالمة عند قفل الهاتف", icon = Icons.Default.Security, iconColor = SettingsBadgeColors.Indigo, checked = settings.lockScreenPrivacyBlur, showDividerAfter = false) { v ->
-                    onUpdateSettings { it.copy(lockScreenPrivacyBlur = v) }
+            item {
+                SettingsSectionHeader("الخصوصية على شاشة القفل")
+                SettingsGroupedCard {
+                    SettingsToggleItem("إخفاء بيانات المتصل على شاشة القفل", icon = Icons.Default.VisibilityOff, iconColor = SettingsBadgeColors.Slate, checked = settings.hideCallerOnLockscreen, showDividerAfter = true) { v ->
+                        onUpdateSettings { it.copy(hideCallerOnLockscreen = v) }
+                    }
+                    SettingsToggleItem("تمويه شاشة المكالمة عند قفل الهاتف", icon = Icons.Default.Security, iconColor = SettingsBadgeColors.Indigo, checked = settings.lockScreenPrivacyBlur, showDividerAfter = false) { v ->
+                        onUpdateSettings { it.copy(lockScreenPrivacyBlur = v) }
+                    }
                 }
             }
         }
@@ -300,6 +290,9 @@ internal fun ActiveCallAppearancePage(
                     }
                 }
                 SettingsRowDivider()
+                SettingsToggleItem("عرض كلمة مكالمة جارية بالأعلى", "إظهار عبارة «مكالمة جارية» أعلى شاشة المكالمة المتصلة", icon = Icons.Default.Visibility, iconColor = SettingsBadgeColors.Indigo, checked = settings.showActiveTopLabel, showDividerAfter = true) { v ->
+                    onUpdateSettings { it.copy(showActiveTopLabel = v) }
+                }
                 SettingsToggleItem("إظهار مؤقت المكالمة", icon = Icons.Default.Timer, iconColor = SettingsBadgeColors.Green, checked = settings.inCallShowTimer, showDividerAfter = true) { v ->
                     onUpdateSettings { it.copy(inCallShowTimer = v) }
                 }

@@ -263,7 +263,7 @@ object FloatingPreviewOverlay {
                             },
                             onDragBy = { dx, dy -> moveBy(appCtx, dx, dy) },
                             onSelectAnswerStyle = { style ->
-                                settingsFlow.value = settingsFlow.value.copy(answerStyle = style)
+                                settingsFlow.value = settingsFlow.value.copy(answerStyle = style, answerStyleConfirmed = true)
                                 onAnswerStyleCallback?.invoke(style)
                             },
                             onClose = { dismissByUser() },

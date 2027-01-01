@@ -212,6 +212,7 @@ internal fun AlHatefTabContent(
                     viewModel.showMessage("تم حذف الصفحة وإعادة ترقيم الصفحات")
                 }
             },
+            onToggleFavorite = { contact, starred -> viewModel.setContactStarred(contact, starred) },
         )
         AppTab.MESSAGES -> MessagesScreen(
             contacts = allContacts, recentLogs = allCallLogs, callCounts = callCounts,

@@ -317,6 +317,7 @@ data class AppSettings(
     val prayerModeDurationMin: Int = 30, // 0 = ask every time
     // Answering & Answer Style
     val answerStyle: AnswerStyle = AnswerStyle.SLIDE,
+    val answerStyleConfirmed: Boolean = false,
     val answerBarSize: String = "NORMAL", // NORMAL, LARGE
     val answerGreenHandle: Boolean = false,
     val answerHuaweiStyle: Boolean = false,
@@ -337,6 +338,7 @@ data class AppSettings(
     // Ringtone & Vibration
     val strongRingVibration: Boolean = false,
     val incomingCallAnimation: Boolean = true,
+    val showIncomingTopLabel: Boolean = true,
     val hideVibrationTip: Boolean = false,
     val customRingtoneUri: String = "",
     val sim1RingtoneUri: String = "",
@@ -354,6 +356,7 @@ data class AppSettings(
     val inCallPortraitLock: Boolean = true,
     val inCallButtonsPosition: String = "DEFAULT", // DEFAULT, LOWER, BOTTOM
     val inCallShowNumberUnderName: Boolean = true,
+    val showActiveTopLabel: Boolean = true,
     val inCallEndScreenDurationSec: Int = 1, // 1, 3, 5, -1 (until tap)
     val inCallPostCallButtons: Boolean = true,
     val inCallHideAvatarOverPhoto: Boolean = false,

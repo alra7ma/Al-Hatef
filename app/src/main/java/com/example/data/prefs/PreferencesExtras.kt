@@ -13,6 +13,7 @@ import com.example.data.model.DEFAULT_INCALL_BTN_ORDER_CSV
 
 internal object PreferencesExtraKeys {
     val ANSWER_STYLE = stringPreferencesKey("answer_style")
+    val ANSWER_STYLE_CONFIRMED = booleanPreferencesKey("answer_style_confirmed")
     val ANSWER_BAR_SIZE = stringPreferencesKey("answer_bar_size")
     val ANSWER_GREEN_HANDLE = booleanPreferencesKey("answer_green_handle")
     val ANSWER_HUAWEI_STYLE = booleanPreferencesKey("answer_huawei_style")
@@ -34,6 +35,7 @@ internal object PreferencesExtraKeys {
 
     val STRONG_RING_VIBRATION = booleanPreferencesKey("strong_ring_vibration")
     val INCOMING_CALL_ANIM = booleanPreferencesKey("incoming_call_anim")
+    val SHOW_INCOMING_TOP_LABEL = booleanPreferencesKey("show_incoming_top_label")
     val HIDE_VIBRATION_TIP = booleanPreferencesKey("hide_vibration_tip")
     val CUSTOM_RINGTONE_URI = stringPreferencesKey("custom_ringtone_uri")
     val SIM1_RINGTONE_URI = stringPreferencesKey("sim1_ringtone_uri")
@@ -51,6 +53,7 @@ internal object PreferencesExtraKeys {
     val INCALL_PORTRAIT_LOCK = booleanPreferencesKey("incall_portrait_lock")
     val INCALL_BTNS_POS = stringPreferencesKey("incall_btns_pos")
     val INCALL_SHOW_NUM_UNDER_NAME = booleanPreferencesKey("incall_show_num_under_name")
+    val SHOW_ACTIVE_TOP_LABEL = booleanPreferencesKey("show_active_top_label")
     val INCALL_END_DUR_SEC = intPreferencesKey("incall_end_dur_sec")
     val INCALL_POST_CALL_BTNS = booleanPreferencesKey("incall_post_call_btns")
     val INCALL_HIDE_AVATAR_OVER_PHOTO = booleanPreferencesKey("incall_hide_avatar_over_photo")
@@ -129,6 +132,7 @@ internal object PreferencesExtraKeys {
 internal fun MutablePreferences.writeSettingsExtras(updated: AppSettings) {
     val k = PreferencesExtraKeys
     this[k.ANSWER_STYLE] = updated.answerStyle.name
+    this[k.ANSWER_STYLE_CONFIRMED] = updated.answerStyleConfirmed
     this[k.ANSWER_BAR_SIZE] = updated.answerBarSize
     this[k.ANSWER_GREEN_HANDLE] = updated.answerGreenHandle
     this[k.ANSWER_HUAWEI_STYLE] = updated.answerHuaweiStyle
@@ -149,6 +153,7 @@ internal fun MutablePreferences.writeSettingsExtras(updated: AppSettings) {
     this[k.VOLUME_KEY_SILENCE] = updated.volumeKeySilence
     this[k.STRONG_RING_VIBRATION] = updated.strongRingVibration
     this[k.INCOMING_CALL_ANIM] = updated.incomingCallAnimation
+    this[k.SHOW_INCOMING_TOP_LABEL] = updated.showIncomingTopLabel
     this[k.HIDE_VIBRATION_TIP] = updated.hideVibrationTip
     this[k.CUSTOM_RINGTONE_URI] = updated.customRingtoneUri
     this[k.SIM1_RINGTONE_URI] = updated.sim1RingtoneUri
@@ -165,6 +170,7 @@ internal fun MutablePreferences.writeSettingsExtras(updated: AppSettings) {
     this[k.INCALL_PORTRAIT_LOCK] = updated.inCallPortraitLock
     this[k.INCALL_BTNS_POS] = updated.inCallButtonsPosition
     this[k.INCALL_SHOW_NUM_UNDER_NAME] = updated.inCallShowNumberUnderName
+    this[k.SHOW_ACTIVE_TOP_LABEL] = updated.showActiveTopLabel
     this[k.INCALL_END_DUR_SEC] = updated.inCallEndScreenDurationSec
     this[k.INCALL_POST_CALL_BTNS] = updated.inCallPostCallButtons
     this[k.INCALL_HIDE_AVATAR_OVER_PHOTO] = updated.inCallHideAvatarOverPhoto
@@ -245,6 +251,7 @@ internal fun Preferences.applySettingsExtras(base: AppSettings): AppSettings {
     }
     return base.copy(
         answerStyle = resolvedAnswerStyle,
+        answerStyleConfirmed = this[k.ANSWER_STYLE_CONFIRMED] ?: false,
         answerBarSize = this[k.ANSWER_BAR_SIZE] ?: "NORMAL",
         answerGreenHandle = this[k.ANSWER_GREEN_HANDLE] ?: false,
         answerHuaweiStyle = this[k.ANSWER_HUAWEI_STYLE] ?: false,
@@ -265,6 +272,7 @@ internal fun Preferences.applySettingsExtras(base: AppSettings): AppSettings {
         volumeKeySilence = this[k.VOLUME_KEY_SILENCE] ?: true,
         strongRingVibration = this[k.STRONG_RING_VIBRATION] ?: false,
         incomingCallAnimation = this[k.INCOMING_CALL_ANIM] ?: true,
+        showIncomingTopLabel = this[k.SHOW_INCOMING_TOP_LABEL] ?: true,
         hideVibrationTip = this[k.HIDE_VIBRATION_TIP] ?: false,
         customRingtoneUri = this[k.CUSTOM_RINGTONE_URI] ?: "",
         sim1RingtoneUri = this[k.SIM1_RINGTONE_URI] ?: "",
@@ -281,6 +289,7 @@ internal fun Preferences.applySettingsExtras(base: AppSettings): AppSettings {
         inCallPortraitLock = this[k.INCALL_PORTRAIT_LOCK] ?: true,
         inCallButtonsPosition = this[k.INCALL_BTNS_POS] ?: "DEFAULT",
         inCallShowNumberUnderName = this[k.INCALL_SHOW_NUM_UNDER_NAME] ?: true,
+        showActiveTopLabel = this[k.SHOW_ACTIVE_TOP_LABEL] ?: true,
         inCallEndScreenDurationSec = this[k.INCALL_END_DUR_SEC] ?: 1,
         inCallPostCallButtons = this[k.INCALL_POST_CALL_BTNS] ?: true,
         inCallHideAvatarOverPhoto = this[k.INCALL_HIDE_AVATAR_OVER_PHOTO] ?: false,

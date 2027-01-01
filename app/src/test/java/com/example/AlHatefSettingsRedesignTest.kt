@@ -50,6 +50,7 @@ class AlHatefSettingsRedesignTest {
     fun settingsJsonExtras_roundTripsAllNewFields() {
         val original = AppSettings(
             answerStyle = AnswerStyle.CIRCLE_DRAG,
+            answerStyleConfirmed = true,
             answerBarSize = "LARGE",
             answerGreenHandle = true,
             answerHuaweiStyle = true,
@@ -71,6 +72,7 @@ class AlHatefSettingsRedesignTest {
             volumeKeySilence = false,
             strongRingVibration = true,
             incomingCallAnimation = false,
+            showIncomingTopLabel = false,
             hideVibrationTip = true,
             customRingtoneUri = "content://media/internal/audio/media/42",
             sim1RingtoneUri = "content://media/internal/audio/media/101",
@@ -87,6 +89,7 @@ class AlHatefSettingsRedesignTest {
             inCallPortraitLock = false,
             inCallButtonsPosition = "BOTTOM",
             inCallShowNumberUnderName = false,
+            showActiveTopLabel = false,
             inCallEndScreenDurationSec = 5,
             inCallPostCallButtons = false,
             inCallHideAvatarOverPhoto = true,
@@ -127,6 +130,7 @@ class AlHatefSettingsRedesignTest {
         val decoded = SettingsJsonCodec.decode(encoded, AppSettings())
 
         assertEquals(AnswerStyle.CIRCLE_DRAG, decoded.answerStyle)
+        assertTrue(decoded.answerStyleConfirmed)
         assertEquals("LARGE", decoded.answerBarSize)
         assertTrue(decoded.answerGreenHandle)
         assertTrue(decoded.answerHuaweiStyle)
@@ -148,6 +152,7 @@ class AlHatefSettingsRedesignTest {
         assertFalse(decoded.volumeKeySilence)
         assertTrue(decoded.strongRingVibration)
         assertFalse(decoded.incomingCallAnimation)
+        assertFalse(decoded.showIncomingTopLabel)
         assertTrue(decoded.hideVibrationTip)
         assertEquals("content://media/internal/audio/media/42", decoded.customRingtoneUri)
         assertEquals("content://media/internal/audio/media/101", decoded.sim1RingtoneUri)
@@ -164,6 +169,7 @@ class AlHatefSettingsRedesignTest {
         assertFalse(decoded.inCallPortraitLock)
         assertEquals("BOTTOM", decoded.inCallButtonsPosition)
         assertFalse(decoded.inCallShowNumberUnderName)
+        assertFalse(decoded.showActiveTopLabel)
         assertEquals(5, decoded.inCallEndScreenDurationSec)
         assertFalse(decoded.inCallPostCallButtons)
         assertTrue(decoded.inCallHideAvatarOverPhoto)

@@ -7,6 +7,7 @@ import org.json.JSONObject
 internal object SettingsJsonExtras {
     fun encodeInto(o: JSONObject, s: AppSettings) {
         o.put("answerStyle", s.answerStyle.name)
+        o.put("answerStyleConfirmed", s.answerStyleConfirmed)
         o.put("answerBarSize", s.answerBarSize)
         o.put("answerGreenHandle", s.answerGreenHandle)
         o.put("answerHuaweiStyle", s.answerHuaweiStyle)
@@ -27,6 +28,7 @@ internal object SettingsJsonExtras {
         o.put("volumeKeySilence", s.volumeKeySilence)
         o.put("strongRingVibration", s.strongRingVibration)
         o.put("incomingCallAnimation", s.incomingCallAnimation)
+        o.put("showIncomingTopLabel", s.showIncomingTopLabel)
         o.put("hideVibrationTip", s.hideVibrationTip)
         o.put("customRingtoneUri", s.customRingtoneUri)
         o.put("sim1RingtoneUri", s.sim1RingtoneUri)
@@ -43,6 +45,7 @@ internal object SettingsJsonExtras {
         o.put("inCallPortraitLock", s.inCallPortraitLock)
         o.put("inCallButtonsPosition", s.inCallButtonsPosition)
         o.put("inCallShowNumberUnderName", s.inCallShowNumberUnderName)
+        o.put("showActiveTopLabel", s.showActiveTopLabel)
         o.put("inCallEndScreenDurationSec", s.inCallEndScreenDurationSec)
         o.put("inCallPostCallButtons", s.inCallPostCallButtons)
         o.put("inCallHideAvatarOverPhoto", s.inCallHideAvatarOverPhoto)
@@ -120,6 +123,7 @@ internal object SettingsJsonExtras {
         }
         return base.copy(
             answerStyle = resolvedAnswerStyle,
+            answerStyleConfirmed = o.optBoolean("answerStyleConfirmed", base.answerStyleConfirmed),
             answerBarSize = o.optString("answerBarSize", base.answerBarSize).takeIf { it in setOf("NORMAL", "LARGE") } ?: "NORMAL",
             answerGreenHandle = o.optBoolean("answerGreenHandle", base.answerGreenHandle),
             answerHuaweiStyle = o.optBoolean("answerHuaweiStyle", base.answerHuaweiStyle),
@@ -146,6 +150,7 @@ internal object SettingsJsonExtras {
         volumeKeySilence = o.optBoolean("volumeKeySilence", base.volumeKeySilence),
         strongRingVibration = o.optBoolean("strongRingVibration", base.strongRingVibration),
         incomingCallAnimation = o.optBoolean("incomingCallAnimation", base.incomingCallAnimation),
+        showIncomingTopLabel = o.optBoolean("showIncomingTopLabel", base.showIncomingTopLabel),
         hideVibrationTip = o.optBoolean("hideVibrationTip", base.hideVibrationTip),
         customRingtoneUri = o.optString("customRingtoneUri", base.customRingtoneUri),
         sim1RingtoneUri = o.optString("sim1RingtoneUri", base.sim1RingtoneUri),
@@ -162,6 +167,7 @@ internal object SettingsJsonExtras {
         inCallPortraitLock = o.optBoolean("inCallPortraitLock", base.inCallPortraitLock),
         inCallButtonsPosition = o.optString("inCallButtonsPosition", base.inCallButtonsPosition).takeIf { it in setOf("DEFAULT", "LOWER", "BOTTOM") } ?: "DEFAULT",
         inCallShowNumberUnderName = o.optBoolean("inCallShowNumberUnderName", base.inCallShowNumberUnderName),
+        showActiveTopLabel = o.optBoolean("showActiveTopLabel", base.showActiveTopLabel),
         inCallEndScreenDurationSec = o.optInt("inCallEndScreenDurationSec", base.inCallEndScreenDurationSec).takeIf { it in setOf(-1, 1, 3, 5) } ?: 1,
         inCallPostCallButtons = o.optBoolean("inCallPostCallButtons", base.inCallPostCallButtons),
         inCallHideAvatarOverPhoto = o.optBoolean("inCallHideAvatarOverPhoto", base.inCallHideAvatarOverPhoto),

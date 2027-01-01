@@ -209,7 +209,11 @@ internal fun VivoConnectedCallViewport(
     val statusText = when {
         callEnded -> "انتهت المكالمة"
         isHeld -> "المكالمة معلّقة"
-        isConnected -> if (isRecording) "● جارٍ التسجيل" else "مكالمة جارية"
+        isConnected -> when {
+            isRecording -> "● جارٍ التسجيل"
+            settings.showActiveTopLabel -> "مكالمة جارية"
+            else -> ""
+        }
         isRingingRemote -> "يرن الآن..."
         else -> "جارٍ الاتصال..."
     }

@@ -127,7 +127,7 @@ internal fun AnswerStylePickerPage(
                                 .fillMaxWidth()
                                 .heightIn(min = 60.dp)
                                 .background(if (selected) settingsAccent().copy(alpha = 0.08f) else Color.Transparent)
-                                .clickable { onUpdateSettings { it.copy(answerStyle = style) } }
+                                .clickable { onUpdateSettings { it.copy(answerStyle = style, answerStyleConfirmed = true) } }
                                 .padding(horizontal = 16.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
@@ -184,7 +184,7 @@ internal fun AnswerStylePickerPage(
             listState = listState,
             onDismiss = { previewVisible = false },
             onRestore = { previewVisible = true },
-            onSelectAnswerStyle = { style -> onUpdateSettings { it.copy(answerStyle = style) } },
+            onSelectAnswerStyle = { style -> onUpdateSettings { it.copy(answerStyle = style, answerStyleConfirmed = true) } },
         )
     }
 }

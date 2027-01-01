@@ -56,7 +56,6 @@ import com.example.ui.components.AppCardShape
 import com.example.ui.components.AppScreenHeader
 import com.example.ui.components.ContactAvatar
 import com.example.ui.components.CopyableText
-import com.example.ui.components.EmptyCallsIllustration
 import com.example.ui.components.LtrPhoneText
 import com.example.ui.components.SectionHeaderRow
 import com.example.ui.components.appCardBorder
@@ -80,6 +79,7 @@ fun FavoritesScreen(
     onAddFavoritePage: () -> Unit = {},
     onRenameFavoritePage: (Int, String) -> Unit = { _, _ -> },
     onDeleteFavoritePage: (Int) -> Unit = {},
+    onToggleFavorite: (ContactEntry, Boolean) -> Unit = { _, _ -> },
 ) {
     val favorites = remember(contacts) { contacts.filter { it.isStarred && !it.isVaulted && !it.isArchived } }
     val birthdays = remember(contacts) { contacts.filter { it.birthday.isNotBlank() } }
@@ -120,6 +120,7 @@ fun FavoritesScreen(
     var sdPhone by remember { mutableStateOf("") }
     var renamingPage by remember { mutableIntStateOf(-1) }
     var deletingPage by remember { mutableIntStateOf(-1) }
+    var showFavoritePicker by remember { mutableStateOf(false) }
 
     val dueReconnect = remember(contacts, callLogs) {
         val periodicContacts = contacts.filter { it.periodicDays > 0 }
@@ -267,14 +268,42 @@ fun FavoritesScreen(
                             }
                         }
                     }
+                    item(key = "fav_add_card") {
+                        AddFavoriteCard(
+                            elderlyMode = settings.elderlyMode,
+                            onClick = { showFavoritePicker = true },
+                        )
+                    }
                 }
             }
         } else {
+            item(key = "fav_section_hdr_empty") { SectionHeaderRow("جهات الاتصال المفضلة") }
             item(key = "fav_empty") {
-                EmptyCallsIllustration(
-                    title = "لا توجد مفضلة بعد",
-                    subtitle = "ميّز أقرب الأشخاص إليك بنجمة من تبويب الأسماء ليظهروا هنا للاتصال بلمسة واحدة.",
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    AddFavoriteCard(
+                        elderlyMode = settings.elderlyMode,
+                        onClick = { showFavoritePicker = true },
+                    )
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(
+                            text = "لا توجد مفضلة بعد",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(
+                            text = "اضغط على المربع لاختيار أقرب الأشخاص إليك وإضافتهم للاتصال بلمسة واحدة.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
             }
         }
 
@@ -436,6 +465,14 @@ fun FavoritesScreen(
                 onDeleteSpeedDial(existingKey)
                 editingSlot = -1
             },
+        )
+    }
+
+    if (showFavoritePicker) {
+        AddFavoriteContactPickerDialog(
+            contacts = contacts,
+            onToggleFavorite = onToggleFavorite,
+            onDismiss = { showFavoritePicker = false },
         )
     }
 }

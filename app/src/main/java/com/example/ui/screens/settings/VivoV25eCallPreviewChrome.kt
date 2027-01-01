@@ -98,21 +98,23 @@ internal fun VivoCallHeader(
     } else 1f
 
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Surface(
-            shape = RoundedCornerShape(50),
-            color = statusAccent.copy(alpha = 0.24f),
-            modifier = Modifier
-                .clip(RoundedCornerShape(50))
-                .then(if (onStatusClick != null) Modifier.clickable(onClick = onStatusClick) else Modifier),
-        ) {
-            Text(
-                text = statusLabel,
-                color = Color.White,
-                style = MaterialTheme.typography.labelLarge,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
-            )
+        if (statusLabel.isNotBlank()) {
+            Surface(
+                shape = RoundedCornerShape(50),
+                color = statusAccent.copy(alpha = 0.24f),
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .then(if (onStatusClick != null) Modifier.clickable(onClick = onStatusClick) else Modifier),
+            ) {
+                Text(
+                    text = statusLabel,
+                    color = Color.White,
+                    style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                )
+            }
+            Spacer(Modifier.height(if (compact) 10.dp else 18.dp))
         }
-        Spacer(Modifier.height(if (compact) 10.dp else 18.dp))
         if (!settings.inCallHideAvatarOverPhoto) {
             Box(contentAlignment = Alignment.Center) {
                 if (showPulse) {

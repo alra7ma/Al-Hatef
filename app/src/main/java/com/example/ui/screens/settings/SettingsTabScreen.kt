@@ -121,7 +121,7 @@ fun SettingsTabScreen(
                 settings = settings,
                 onClose = { openPreviewSection = null },
                 onAnswerStyleChanged = if (section == FloatingPreviewMode.INCALL) {
-                    { style -> onUpdateSettings { it.copy(answerStyle = style) } }
+                    { style -> onUpdateSettings { it.copy(answerStyle = style, answerStyleConfirmed = true) } }
                 } else {
                     null
                 },
@@ -139,7 +139,7 @@ fun SettingsTabScreen(
                 settings = settings,
                 onClose = { openPreviewSection = null },
                 onAnswerStyleChanged = if (target == FloatingPreviewMode.INCALL) {
-                    { style -> onUpdateSettings { it.copy(answerStyle = style) } }
+                    { style -> onUpdateSettings { it.copy(answerStyle = style, answerStyleConfirmed = true) } }
                 } else {
                     null
                 },
