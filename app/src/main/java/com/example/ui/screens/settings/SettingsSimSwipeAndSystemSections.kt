@@ -6,18 +6,13 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.SimCard
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -25,13 +20,9 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,11 +34,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.data.model.AppSettings
-import com.example.data.model.AppThemeMode
 import com.example.ui.components.SIM_COLOR_OPTIONS
 import com.example.ui.components.SIM_ICON_OPTIONS
 import com.example.ui.components.simColorFor
-import kotlin.math.roundToInt
 
 @Composable
 internal fun SettingsSimAndCallsCard(
@@ -230,98 +219,6 @@ private fun SimStylePicker(
                     ),
                 )
             }
-        }
-    }
-}
-
-@Composable
-internal fun SettingsAppearanceCard(
-    settings: AppSettings,
-    cornerDp: Dp,
-    expanded: Boolean? = null,
-    onExpandedChange: ((Boolean) -> Unit)? = null,
-    hasOverlayPerm: Boolean = false,
-    isFloatingShowing: Boolean = false,
-    onShowFloating: () -> Unit = {},
-    onHideFloating: () -> Unit = {},
-    onRequestOverlayPerm: () -> Unit = {},
-    onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
-    showHeader: Boolean = true,
-) {
-    SettingsSectionCard(
-        title = "المظهر العام وأحجام التطبيق",
-        subtitle = "افتح القسم لإظهار معاينة تبويب الأسماء العائمة فوق التطبيقات وتكبيرها أو سحبها.",
-        cornerDp = cornerDp,
-        icon = Icons.Default.Palette,
-        expanded = expanded,
-        onExpandedChange = onExpandedChange,
-        showHeader = showHeader,
-    ) {
-        FloatingPreviewControlBar(
-            hasOverlayPerm = hasOverlayPerm,
-            isFloatingShowing = isFloatingShowing,
-            onShowFloating = onShowFloating,
-            onHideFloating = onHideFloating,
-            onRequestOverlayPerm = onRequestOverlayPerm,
-        )
-        if (!isFloatingShowing) {
-            LiveContactsPreview(settings)
-        }
-        Text("السمة اللونية والأحجام", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = settingsAccent())
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            items(AppThemeMode.entries, key = { it.name }) { mode ->
-                val sel = settings.themeMode == mode
-                FilterChip(
-                    selected = sel,
-                    onClick = { onUpdateSettings { it.copy(themeMode = mode) } },
-                    label = { Text(mode.labelAr, fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium) },
-                    shape = RoundedCornerShape(50),
-                    border = null,
-                    colors = FilterChipDefaults.filterChipColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        selectedContainerColor = settingsAccent(),
-                        selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-                    ),
-                )
-            }
-        }
-
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("مقياس الخط العام", style = MaterialTheme.typography.bodyMedium)
-            Text("${(settings.fontScale * 100).roundToInt()}%", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-        }
-        Slider(
-            value = settings.fontScale,
-            onValueChange = { v -> onUpdateSettings { it.copy(fontScale = v.coerceIn(0.8f, 1.4f)) } },
-            valueRange = 0.8f..1.4f,
-        )
-
-        SettingsIntSliderRow("حجم الصورة الدائرية في القوائم", settings.avatarSizeDp, 32..64, "dp") { v ->
-            onUpdateSettings { it.copy(avatarSizeDp = v) }
-        }
-        SettingsIntSliderRow("المسافة العمودية لصفوف القوائم", settings.listRowPaddingDp, 6..22, "dp") { v ->
-            onUpdateSettings { it.copy(listRowPaddingDp = v) }
-        }
-        SettingsIntSliderRow("استدارة البطاقات ومربعات البحث", settings.cardCornerRadiusDp, 8..28, "dp") { v ->
-            onUpdateSettings { it.copy(cardCornerRadiusDp = v) }
-        }
-
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
-        Text("أوضاع القراءة والراحة", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = settingsAccent())
-        SettingsSwitchRow("إظهار الصور الرمزية", settings.showAvatars) { v ->
-            onUpdateSettings { it.copy(showAvatars = v) }
-        }
-        SettingsSwitchRow("كثافة مضغوطة (مساحات أقل)", settings.compactDensity) { v ->
-            onUpdateSettings { it.copy(compactDensity = v) }
-        }
-        SettingsSwitchRow("تباين عالٍ لسهولة القراءة", settings.highContrast) { v ->
-            onUpdateSettings { it.copy(highContrast = v) }
-        }
-        SettingsSwitchRow("وضع كبار السن (أزرار وخطوط أكبر)", settings.elderlyMode) { v ->
-            onUpdateSettings { it.copy(elderlyMode = v) }
-        }
-        SettingsSwitchRow("وضع القيادة", settings.driverMode) { v ->
-            onUpdateSettings { it.copy(driverMode = v) }
         }
     }
 }

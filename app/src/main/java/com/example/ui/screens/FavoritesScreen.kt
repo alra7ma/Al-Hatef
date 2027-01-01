@@ -20,8 +20,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -39,16 +37,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.example.data.local.EmergencyCardEntity
 import com.example.data.local.SpeedDialEntity
 import com.example.data.model.AppSettings
 import com.example.data.model.CallLogEntry
-import com.example.data.model.CallStats
 import com.example.data.model.ContactEntry
 import com.example.ui.components.AppCardShape
 import com.example.ui.components.AppScreenHeader
@@ -60,7 +55,6 @@ import com.example.ui.components.PhoneNumberPickerSheet
 import com.example.ui.components.SectionHeaderRow
 import com.example.ui.components.appCardBorder
 import com.example.ui.components.hasMultipleNumbers
-import com.example.ui.theme.CallMissedRed
 import com.example.ui.theme.FavoriteGold
 import com.example.util.ArabicPhoneUtils
 
@@ -69,14 +63,11 @@ fun FavoritesScreen(
     contacts: List<ContactEntry>,
     callLogs: List<CallLogEntry> = emptyList(),
     speedDial: List<SpeedDialEntity>,
-    stats: CallStats,
-    emergencyCard: EmergencyCardEntity?,
     settings: AppSettings,
     onCall: (String, Int) -> Unit,
     onOpenContact: (ContactEntry) -> Unit,
     onSaveSpeedDial: (Int, Int, String, String) -> Unit,
     onDeleteSpeedDial: (String) -> Unit = {},
-    onOpenEmergency: () -> Unit,
     onAddFavoritePage: () -> Unit = {},
     onRenameFavoritePage: (Int, String) -> Unit = { _, _ -> },
     onDeleteFavoritePage: (Int) -> Unit = {},

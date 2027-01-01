@@ -2,9 +2,7 @@ package com.example.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -19,7 +17,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -33,13 +30,10 @@ import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Sms
 import androidx.compose.material.icons.outlined.Tag
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -74,7 +68,6 @@ import com.example.data.model.ContactEntry
 import com.example.data.model.SimInfo
 import com.example.system.PrayerModeHelper
 import com.example.ui.components.DefaultDialerPromptBanner
-import com.example.ui.components.LtrPhoneText
 import com.example.ui.components.WhatsAppBrandIcon
 import com.example.ui.viewmodel.KeypadMatchItem
 import com.example.util.ArabicPhoneUtils
@@ -433,67 +426,27 @@ fun KeypadScreen(
     }
 
     if (showPrayerDialog) {
-        val durations = listOf(15, 20, 30, 45, 60, 90)
-        AlertDialog(
-            onDismissRequest = { showPrayerDialog = false },
-            title = { Text("تفعيل وضع الصلاة (صامت مؤقت)") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("اختر مدة كتم الصوت قبل إعادته تلقائياً:", style = MaterialTheme.typography.bodySmall)
-                    durations.chunked(3).forEach { rowItems ->
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            rowItems.forEach { mins ->
-                                OutlinedButton(
-                                    onClick = {
-                                        onActivatePrayerMode(mins)
-                                        prayerBannerTick++
-                                        showPrayerDialog = false
-                                    },
-                                    modifier = Modifier.weight(1f),
-                                ) {
-                                    Text("$mins د", maxLines = 1)
-                                }
-                            }
-                        }
-                    }
-                }
+        KeypadPrayerModeDialog(
+            onActivate = { mins ->
+                onActivatePrayerMode(mins)
+                prayerBannerTick++
+                showPrayerDialog = false
             },
-            confirmButton = {},
-            dismissButton = {
-                TextButton(onClick = { showPrayerDialog = false }) { Text("إلغاء") }
-            },
+            onDismiss = { showPrayerDialog = false },
         )
     }
 
     if (showAddDialog) {
-        AlertDialog(
-            onDismissRequest = { showAddDialog = false },
-            title = { Text("حفظ الرقم في الأسماء") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    LtrPhoneText(input, style = MaterialTheme.typography.titleMedium)
-                    OutlinedTextField(
-                        value = newName,
-                        onValueChange = { newName = it },
-                        label = { Text("الاسم") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
+        KeypadAddContactDialog(
+            phoneNumber = input,
+            name = newName,
+            onNameChange = { newName = it },
+            onSave = {
+                onAddContact(newName, input)
+                newName = ""
+                showAddDialog = false
             },
-            confirmButton = {
-                Button(
-                    enabled = newName.isNotBlank(),
-                    onClick = {
-                        onAddContact(newName, input)
-                        newName = ""
-                        showAddDialog = false
-                    },
-                ) { Text("حفظ") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showAddDialog = false }) { Text("إلغاء") }
-            },
+            onDismiss = { showAddDialog = false },
         )
     }
     numberPickerTarget?.let { (contact, action) ->

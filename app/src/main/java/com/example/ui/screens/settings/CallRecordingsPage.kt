@@ -18,10 +18,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Rule
 import androidx.compose.material.icons.filled.AudioFile
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Rule
 import androidx.compose.material.icons.filled.SelectAll
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Icon
@@ -77,7 +77,7 @@ private enum class RecordingsTab(
     val icon: ImageVector,
 ) {
     LIBRARY("المكتبة", Icons.Default.LibraryMusic),
-    RULES("قواعد التسجيل", Icons.Default.Rule),
+    RULES("قواعد التسجيل", Icons.AutoMirrored.Filled.Rule),
     AUDIO("الصوت والحفظ", Icons.Default.Tune),
 }
 

@@ -2,7 +2,6 @@ package com.example.ui.screens
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -68,7 +67,6 @@ import com.example.data.local.SpeedDialEntity
 import com.example.data.model.AppSettings
 import com.example.data.model.KeypadLettersMode
 import com.example.data.model.KeypadStyle
-import com.example.data.model.SimInfo
 import com.example.ui.components.LtrPhoneText
 import com.example.ui.components.simColorFor
 import com.example.ui.components.simIconFor

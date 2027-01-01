@@ -35,8 +35,6 @@ import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Sms
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -72,13 +70,10 @@ import com.example.data.model.CallDirection
 import com.example.data.model.CallLogEntry
 import com.example.data.model.SwipeAction
 import com.example.ui.components.CallReminderDialog
-import com.example.ui.components.appCardBorder
 import com.example.ui.components.ContactAvatar
 import com.example.ui.components.CopyableText
 import com.example.ui.components.LtrPhoneText
 import com.example.ui.components.WhatsAppBrandIcon
-import com.example.ui.components.simColorFor
-import com.example.ui.components.simIconFor
 import com.example.ui.theme.CallBlockedAmber
 import com.example.ui.theme.CallIncomingGreen
 import com.example.ui.theme.CallMissedRed

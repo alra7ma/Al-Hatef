@@ -9,7 +9,6 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import android.provider.Settings
-import android.widget.Toast
 import androidx.core.net.toUri
 
 object SystemSettingsHelper {
@@ -24,14 +23,6 @@ object SystemSettingsHelper {
 
     fun canWriteSystemSettings(context: Context): Boolean =
         runCatching { Settings.System.canWrite(context) }.getOrDefault(false)
-
-    fun openWriteSettings(context: Context) {
-        val intent = Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, "package:${context.packageName}".toUri()).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-        runCatching { context.startActivity(intent) }
-            .onFailure { Toast.makeText(context, "تعذر فتح إعدادات تعديل النظام", Toast.LENGTH_SHORT).show() }
-    }
 
     fun setSystemRingtone(context: Context, uri: Uri): Boolean {
         if (!canWriteSystemSettings(context)) return false

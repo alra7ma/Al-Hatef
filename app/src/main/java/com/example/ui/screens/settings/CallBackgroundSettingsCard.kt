@@ -42,7 +42,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.call.CALL_BG_PRESETS
 import com.example.call.resolveCallBgColors
-import com.example.data.model.AppSettings
 
 @Composable
 internal fun SingleCallBgPickerCard(

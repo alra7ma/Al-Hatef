@@ -66,7 +66,6 @@ import com.example.ui.screens.tools.saveLastToolDestination
 import com.example.ui.screens.tools.savePinnedToolNames
 import com.example.ui.screens.tools.togglePinnedToolSet
 import com.example.ui.theme.CallBlockedAmber
-import com.example.ui.theme.CallOutgoingBlue
 import com.example.ui.theme.FavoriteGold
 import com.example.ui.theme.SalmonPrimary
 import com.example.ui.theme.SimTwoColor

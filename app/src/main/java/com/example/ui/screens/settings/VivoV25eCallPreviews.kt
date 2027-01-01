@@ -21,7 +21,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -29,7 +28,6 @@ import com.example.call.ActiveCallUiState
 import com.example.call.CallBackgroundLayer
 import com.example.call.InCallActiveControls
 import com.example.call.resolveActiveCallBg
-import com.example.data.model.AnswerStyle
 import com.example.data.model.AppSettings
 import com.example.system.FloatingPreviewData
 import com.example.ui.theme.CallIncomingGreen
@@ -41,77 +39,6 @@ enum class VivoCallPreviewMode(val labelAr: String) {
     INCOMING("الواردة"),
     ACTIVE("الجارية"),
     OUTGOING("الصادرة"),
-}
-
-@Composable
-internal fun VivoV25eIncomingCallPreview(
-    settings: AppSettings,
-    scale: Float = 1f,
-    interactive: Boolean = true,
-    showLabel: Boolean = false,
-    onSelectAnswerStyle: ((AnswerStyle) -> Unit)? = null,
-    modifier: Modifier = Modifier,
-    viewportWidthDp: Dp = VIVO_VIEWPORT_W_DP,
-    viewportHeightDp: Dp = VIVO_VIEWPORT_H_DP,
-) {
-    VivoV25ePhoneShell(
-        scale = scale,
-        showLabel = showLabel,
-        labelText = "معاينة الواردة • Vivo V25e (20:9)",
-        modifier = modifier,
-        viewportWidthDp = viewportWidthDp,
-        viewportHeightDp = viewportHeightDp,
-    ) {
-        VivoIncomingCallViewport(
-            settings = settings,
-            interactive = interactive,
-            onSelectAnswerStyle = onSelectAnswerStyle,
-        )
-    }
-}
-
-@Composable
-internal fun VivoV25eActiveCallPreview(
-    settings: AppSettings,
-    scale: Float = 1f,
-    interactive: Boolean = true,
-    showLabel: Boolean = false,
-    modifier: Modifier = Modifier,
-) {
-    VivoV25ePhoneShell(
-        scale = scale,
-        showLabel = showLabel,
-        labelText = "معاينة الجارية • Vivo V25e (20:9)",
-        modifier = modifier,
-    ) {
-        VivoConnectedCallViewport(
-            settings = settings,
-            interactive = interactive,
-            isActiveMode = true,
-        )
-    }
-}
-
-@Composable
-internal fun VivoV25eOutgoingCallPreview(
-    settings: AppSettings,
-    scale: Float = 1f,
-    interactive: Boolean = true,
-    showLabel: Boolean = false,
-    modifier: Modifier = Modifier,
-) {
-    VivoV25ePhoneShell(
-        scale = scale,
-        showLabel = showLabel,
-        labelText = "معاينة الصادرة • Vivo V25e (20:9)",
-        modifier = modifier,
-    ) {
-        VivoConnectedCallViewport(
-            settings = settings,
-            interactive = interactive,
-            isActiveMode = false,
-        )
-    }
 }
 
 @Composable

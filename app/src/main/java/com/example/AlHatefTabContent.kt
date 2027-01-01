@@ -189,12 +189,11 @@ internal fun AlHatefTabContent(
         )
         AppTab.FAVORITES -> FavoritesScreen(
             contacts = allContacts, callLogs = allCallLogs, speedDial = if (isDecoyMode) emptyList() else speedDial,
-            stats = stats, emergencyCard = if (isDecoyMode) null else emergencyCard, settings = settings,
+            settings = settings,
             onCall = { num, sim -> viewModel.requestCall(num, sim) },
             onOpenContact = { viewModel.openContactDetail(it) },
             onSaveSpeedDial = { p, s, l, num -> viewModel.setSpeedDial(p, s, l, num) },
             onDeleteSpeedDial = { viewModel.deleteSpeedDial(it) },
-            onOpenEmergency = { viewModel.openTools(ToolsDestination.EMERGENCY_CARD) },
             onAddFavoritePage = {
                 val next = (settings.favoritePagesCount + 1).coerceAtMost(10)
                 val names = settings.favoritePageNames().toMutableList()

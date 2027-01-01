@@ -98,14 +98,6 @@ internal object CallRecordingMetaStore {
         return updated
     }
 
-    fun moveId(context: Context, oldId: String, newId: String) {
-        if (oldId == newId) return
-        ensureLoaded(context)
-        val existing = cache.remove(oldId) ?: return
-        cache[newId] = existing
-        persist(context)
-    }
-
     fun remove(context: Context, id: String) {
         ensureLoaded(context)
         if (cache.remove(id) != null) persist(context)

@@ -23,7 +23,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AlarmOn
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PersonAdd
@@ -31,7 +30,6 @@ import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.outlined.AccessAlarm
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material3.BottomSheetDefaults
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -405,44 +403,14 @@ fun CallReminderDialog(
                 }
 
                 // Smart Time Selection Card
-                Surface(
-                    shape = RoundedCornerShape(20.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    border = appCardBorder(alpha = 0.45f),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Column(
-                        modifier = Modifier.padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Text(
-                            "الموعد والاختيار السريع",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            timePresets.forEach { (key, label, offset) ->
-                                FilterChip(
-                                    selected = selectedPresetKey == key,
-                                    onClick = { applyPreset(key, offset) },
-                                    label = { Text(label) },
-                                    colors = appFilterChipColors(),
-                                    modifier = Modifier
-                                        .heightIn(min = 48.dp)
-                                        .testTag("reminder_preset_${key.lowercase()}"),
-                                )
-                            }
-                        }
-                        ReminderDateAndTimeCards(
-                            dueAt = dueAt,
-                            onPickDate = ::pickDate,
-                            onPickTime = ::pickTime,
-                        )
-                    }
-                }
+                ReminderTimeSelectionCard(
+                    timePresets = timePresets,
+                    selectedPresetKey = selectedPresetKey,
+                    dueAt = dueAt,
+                    onApplyPreset = ::applyPreset,
+                    onPickDate = ::pickDate,
+                    onPickTime = ::pickTime,
+                )
 
                 // Priority, Repeat & SIM Options
                 ReminderPriorityRepeatSimSection(
@@ -456,45 +424,20 @@ fun CallReminderDialog(
             }
 
             // Sticky Full-Width Bottom Action Bar
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Button(
-                    enabled = phone.isNotBlank(),
-                    onClick = {
-                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                        val finalTitle = title.trim().ifBlank { "معاودة الاتصال" }
-                        if (onConfirmExtended != null) {
-                            onConfirmExtended(name, phone, finalTitle, dueAt, priority, repeatRule, preferredSim)
-                        } else {
-                            onConfirm(name, phone, finalTitle, dueAt)
-                        }
-                        onDismiss()
-                    },
-                    shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(52.dp)
-                        .testTag("reminder_save_button"),
-                ) {
-                    Icon(Icons.Default.AlarmOn, contentDescription = null, modifier = Modifier.size(20.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text("حفظ التذكير", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                }
-                TextButton(
-                    onClick = onDismiss,
-                    modifier = Modifier
-                        .height(52.dp)
-                        .testTag("reminder_cancel_button"),
-                ) {
-                    Text("إلغاء", style = MaterialTheme.typography.titleSmall)
-                }
-            }
+            ReminderBottomActionBar(
+                canSave = phone.isNotBlank(),
+                onSave = {
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    val finalTitle = title.trim().ifBlank { "معاودة الاتصال" }
+                    if (onConfirmExtended != null) {
+                        onConfirmExtended(name, phone, finalTitle, dueAt, priority, repeatRule, preferredSim)
+                    } else {
+                        onConfirm(name, phone, finalTitle, dueAt)
+                    }
+                    onDismiss()
+                },
+                onDismiss = onDismiss,
+            )
         }
     }
 

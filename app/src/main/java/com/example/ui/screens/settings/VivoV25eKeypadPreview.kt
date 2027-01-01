@@ -14,13 +14,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Backspace
-import androidx.compose.material.icons.filled.CallReceived
+import androidx.compose.material.icons.automirrored.filled.CallReceived
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.outlined.NotificationsOff
@@ -39,14 +38,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalClipboardManager
+import android.content.ClipData
+import android.content.ClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -59,11 +58,7 @@ import com.example.data.model.AppSettings
 import com.example.data.model.KeypadLettersMode
 import com.example.data.model.KeypadStyle
 import com.example.system.FloatingPreviewData
-import com.example.ui.components.simColorFor
-import com.example.ui.components.simIconFor
 import com.example.ui.screens.KEYPAD_ROWS
-import com.example.ui.theme.SalmonDeep
-import com.example.ui.theme.SalmonPrimary
 import com.example.util.ArabicPhoneUtils
 import kotlinx.coroutines.delay
 
@@ -71,28 +66,6 @@ private fun toEasternDigits(text: String): String {
     val map = charArrayOf('٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩')
     return buildString(text.length) {
         for (ch in text) append(if (ch in '0'..'9') map[ch - '0'] else ch)
-    }
-}
-
-@Composable
-fun VivoV25eKeypadPreview(
-    settings: AppSettings,
-    scale: Float = 1f,
-    interactive: Boolean = true,
-    showLabel: Boolean = true,
-    modifier: Modifier = Modifier,
-    viewportWidthDp: Dp = VIVO_VIEWPORT_W_DP,
-    viewportHeightDp: Dp = VIVO_VIEWPORT_H_DP,
-) {
-    VivoV25ePhoneShell(
-        scale = scale,
-        showLabel = showLabel,
-        labelText = "معاينة حية • Vivo V25e (20:9)",
-        modifier = modifier,
-        viewportWidthDp = viewportWidthDp,
-        viewportHeightDp = viewportHeightDp,
-    ) {
-        VivoKeypadViewportContent(settings = settings, interactive = interactive)
     }
 }
 
@@ -118,7 +91,8 @@ internal fun VivoKeypadViewportContent(
     var activeUssdCode by remember { mutableStateOf<String?>(null) }
     val activeSim = settings.defaultSim
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val clipboardManager = LocalClipboardManager.current
+    val context = LocalContext.current
+    val clipboardManager = context.getSystemService(ClipboardManager::class.java)
     val haptics = LocalHapticFeedback.current
 
     LaunchedEffect(feedback) {
@@ -198,7 +172,7 @@ internal fun VivoKeypadViewportContent(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(3.dp),
                                 ) {
-                                    Icon(Icons.Default.CallReceived, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(13.dp))
+                                    Icon(Icons.AutoMirrored.Filled.CallReceived, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(13.dp))
                                     Text("واردة", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                                 }
                             }
@@ -297,7 +271,7 @@ internal fun VivoKeypadViewportContent(
                                 .then(
                                     if (interactive && input.isNotEmpty() && settings.keypadShowCopyButton) {
                                         Modifier.clickable {
-                                            clipboardManager.setText(AnnotatedString(input))
+                                            clipboardManager?.setPrimaryClip(ClipData.newPlainText("phone", input))
                                             feedback = "تم نسخ الرقم للحافظة"
                                         }
                                     } else Modifier,

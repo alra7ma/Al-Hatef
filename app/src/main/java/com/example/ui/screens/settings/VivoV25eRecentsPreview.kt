@@ -21,8 +21,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Backspace
+import androidx.compose.material.icons.automirrored.filled.CallReceived
 import androidx.compose.material.icons.filled.Call
-import androidx.compose.material.icons.filled.CallReceived
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Dialpad
 import androidx.compose.material.icons.filled.History
@@ -48,8 +48,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.text.AnnotatedString
+import android.content.ClipData
+import android.content.ClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -98,24 +99,6 @@ private val PREVIEW_FILTERS = listOf(
 )
 
 @Composable
-internal fun VivoV25eRecentsPreview(
-    settings: AppSettings,
-    scale: Float = 1f,
-    interactive: Boolean = true,
-    showLabel: Boolean = true,
-    modifier: Modifier = Modifier,
-) {
-    VivoV25ePhoneShell(
-        scale = scale,
-        showLabel = showLabel,
-        labelText = "معاينة السجل • Vivo V25e (20:9)",
-        modifier = modifier,
-    ) {
-        VivoRecentsViewportContent(settings = settings, interactive = interactive)
-    }
-}
-
-@Composable
 internal fun VivoRecentsViewportContent(
     settings: AppSettings,
     interactive: Boolean,
@@ -125,7 +108,8 @@ internal fun VivoRecentsViewportContent(
     onSimulateIncoming: ((name: String?, number: String?) -> Unit)? = null,
 ) {
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val clipboard = LocalClipboardManager.current
+    val context = LocalContext.current
+    val clipboard = context.getSystemService(ClipboardManager::class.java)
     val realLogs by FloatingPreviewData.callLogs.collectAsStateWithLifecycle()
     val combinedLogs = remember(extraSessionLogs, realLogs) {
         if (extraSessionLogs.isEmpty()) realLogs else (extraSessionLogs + realLogs).take(FloatingPreviewData.MAX_PREVIEW_ITEMS)
@@ -234,7 +218,7 @@ internal fun VivoRecentsViewportContent(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
-                                Icon(Icons.Default.CallReceived, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(13.dp))
+                                Icon(Icons.AutoMirrored.Filled.CallReceived, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(13.dp))
                                 Text("واردة", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                             }
                         }
@@ -361,7 +345,7 @@ internal fun VivoRecentsViewportContent(
                                             SwipeAction.CALL -> onStartCall?.invoke(item.name, item.number)
                                                 ?: run { feedback = "اتصال بـ ${item.name ?: item.number}" }
                                             SwipeAction.COPY -> {
-                                                clipboard.setText(AnnotatedString(item.number))
+                                                clipboard?.setPrimaryClip(ClipData.newPlainText("phone", item.number))
                                                 feedback = "تم نسخ ${item.number}"
                                             }
                                             else -> feedback = "${action.labelAr}: ${item.name ?: item.number}"
@@ -459,7 +443,7 @@ internal fun VivoRecentsViewportContent(
                     onDismiss = { selectedDetail = null },
                     onCall = { selectedDetail = null; onStartCall?.invoke(detail.name, detail.number) ?: run { feedback = "اتصال بـ ${detail.name ?: detail.number}" } },
                     onSimulateIncoming = onSimulateIncoming?.let { cb -> { selectedDetail = null; cb(detail.name, detail.number) } },
-                    onCopy = { clipboard.setText(AnnotatedString(detail.number)); selectedDetail = null; feedback = "تم نسخ ${detail.number}" },
+                    onCopy = { clipboard?.setPrimaryClip(ClipData.newPlainText("phone", detail.number)); selectedDetail = null; feedback = "تم نسخ ${detail.number}" },
                 )
             }
 

@@ -6,15 +6,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CallMade
-import androidx.compose.material.icons.filled.CallReceived
+import androidx.compose.material.icons.automirrored.filled.CallMade
+import androidx.compose.material.icons.automirrored.filled.CallReceived
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
@@ -145,8 +143,8 @@ internal fun CallRecordingsLibraryCard(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
                                 when (rec.direction) {
-                                    "INCOMING" -> Icon(Icons.Default.CallReceived, contentDescription = "واردة", tint = SettingsBadgeColors.Green, modifier = Modifier.size(14.dp))
-                                    "OUTGOING" -> Icon(Icons.Default.CallMade, contentDescription = "صادرة", tint = SettingsBadgeColors.Blue, modifier = Modifier.size(14.dp))
+                                    "INCOMING" -> Icon(Icons.AutoMirrored.Filled.CallReceived, contentDescription = "واردة", tint = SettingsBadgeColors.Green, modifier = Modifier.size(14.dp))
+                                    "OUTGOING" -> Icon(Icons.AutoMirrored.Filled.CallMade, contentDescription = "صادرة", tint = SettingsBadgeColors.Blue, modifier = Modifier.size(14.dp))
                                     "MANUAL" -> Icon(Icons.Default.Mic, contentDescription = "يدوي", tint = SettingsBadgeColors.Red, modifier = Modifier.size(14.dp))
                                 }
                                 Text(

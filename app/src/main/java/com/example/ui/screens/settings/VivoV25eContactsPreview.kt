@@ -54,9 +54,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.platform.LocalClipboardManager
+import android.content.ClipData
+import android.content.ClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -88,26 +89,6 @@ private data class SampleContactPreviewItem(
 )
 
 @Composable
-internal fun VivoV25eContactsPreview(
-    settings: AppSettings,
-    scale: Float = 1f,
-    showLabel: Boolean = false,
-    interactive: Boolean = true,
-    viewportWidthDp: Dp = VIVO_VIEWPORT_W_DP,
-    viewportHeightDp: Dp = VIVO_VIEWPORT_H_DP,
-) {
-    VivoV25ePhoneShell(
-        scale = scale,
-        showLabel = showLabel,
-        labelText = "معاينة الأسماء",
-        viewportWidthDp = viewportWidthDp,
-        viewportHeightDp = viewportHeightDp,
-    ) {
-        VivoContactsViewportContent(settings = settings, interactive = interactive)
-    }
-}
-
-@Composable
 internal fun VivoContactsViewportContent(
     settings: AppSettings,
     interactive: Boolean,
@@ -118,7 +99,8 @@ internal fun VivoContactsViewportContent(
     onSimulateIncoming: ((name: String?, number: String?) -> Unit)? = null,
 ) {
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val clipboard = LocalClipboardManager.current
+    val context = LocalContext.current
+    val clipboard = context.getSystemService(ClipboardManager::class.java)
     val corner = settings.cardCornerRadiusDp.coerceIn(8, 28).dp
     val avatarSize = settings.avatarSizeDp.coerceIn(32, 60).dp
     val rowPadV = (if (settings.compactDensity) settings.listRowPaddingDp - 3 else settings.listRowPaddingDp).coerceIn(5, 18).dp
@@ -427,7 +409,7 @@ internal fun VivoContactsViewportContent(
                 onToggleStar = onToggleStar?.let { cb -> { val next = !detail.isStarred; cb(detail.id, next); feedback = if (next) "أُضيف للمفضلة (معاينة)" else "أُزيل من المفضلة (معاينة)" } },
                 onCall = { selectedContact = null; onStartCall?.invoke(detail.name, detail.number) ?: run { feedback = "اتصال بـ ${detail.name}" } },
                 onSimulateIncoming = onSimulateIncoming?.let { cb -> { selectedContact = null; cb(detail.name, detail.number) } },
-                onCopy = { clipboard.setText(AnnotatedString(detail.number)); selectedContact = null; feedback = "تم نسخ ${detail.number}" },
+                onCopy = { clipboard?.setPrimaryClip(ClipData.newPlainText("phone", detail.number)); selectedContact = null; feedback = "تم نسخ ${detail.number}" },
                 onDismiss = { selectedContact = null },
             )
         }

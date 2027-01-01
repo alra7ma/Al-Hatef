@@ -15,12 +15,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Dialpad
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.RestartAlt
@@ -382,7 +382,7 @@ internal fun AppearanceTabsManagerSection(
                                     modifier = Modifier.testTag("move_tab_right_${tab.name.lowercase()}"),
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Default.KeyboardArrowRight,
+                                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                                         contentDescription = "تحريك لليمين",
                                         modifier = Modifier.size(22.dp),
                                     )
@@ -393,7 +393,7 @@ internal fun AppearanceTabsManagerSection(
                                     modifier = Modifier.testTag("move_tab_left_${tab.name.lowercase()}"),
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Default.KeyboardArrowLeft,
+                                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
                                         contentDescription = "تحريك لليسار",
                                         modifier = Modifier.size(22.dp),
                                     )

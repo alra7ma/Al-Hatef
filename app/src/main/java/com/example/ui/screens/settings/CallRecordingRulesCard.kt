@@ -11,8 +11,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CallMade
-import androidx.compose.material.icons.filled.CallReceived
+import androidx.compose.material.icons.automirrored.filled.CallMade
+import androidx.compose.material.icons.automirrored.filled.CallReceived
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.FilterChip
@@ -172,7 +172,7 @@ internal fun AutoCallRecordRulesCard(
             SettingsToggleItem(
                 title = "تسجيل المكالمات الواردة",
                 subtitle = "تطبيق قاعدة التسجيل التلقائي على المكالمات التي تستقبلها",
-                icon = Icons.Default.CallReceived,
+                icon = Icons.AutoMirrored.Filled.CallReceived,
                 iconColor = SettingsBadgeColors.Green,
                 checked = settings.autoRecordIncoming,
                 showDividerAfter = true,
@@ -181,7 +181,7 @@ internal fun AutoCallRecordRulesCard(
             SettingsToggleItem(
                 title = "تسجيل المكالمات الصادرة",
                 subtitle = "تطبيق قاعدة التسجيل التلقائي على المكالمات التي تجريها",
-                icon = Icons.Default.CallMade,
+                icon = Icons.AutoMirrored.Filled.CallMade,
                 iconColor = SettingsBadgeColors.Blue,
                 checked = settings.autoRecordOutgoing,
                 showDividerAfter = true,

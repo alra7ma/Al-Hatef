@@ -5,7 +5,6 @@ import com.example.data.local.BlockedEventEntity
 import com.example.data.local.CallLogFlagEntity
 import com.example.data.local.EmergencyCardEntity
 import com.example.data.local.LocalContactEntity
-import com.example.data.model.AppSettings
 import com.example.data.model.CallLogEntry
 import com.example.data.model.ContactEntry
 import com.example.data.prefs.PreferencesManager

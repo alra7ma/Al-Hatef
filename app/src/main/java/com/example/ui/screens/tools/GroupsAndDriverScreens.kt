@@ -57,7 +57,6 @@ import com.example.ui.components.ContactAvatar
 import com.example.ui.components.SectionHeaderRow
 import com.example.ui.screens.ToolsSubScreenScaffold
 import com.example.ui.theme.CallIncomingGreen
-import com.example.ui.theme.SalmonDeep
 import com.example.ui.theme.SalmonPrimary
 import com.example.ui.theme.WhatsAppGreen
 

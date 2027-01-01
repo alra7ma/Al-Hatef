@@ -212,7 +212,7 @@ internal fun VivoIncomingCallViewport(
                                                     .clickable {
                                                         val prev = allStyles[(currentIdx - 1 + allStyles.size) % allStyles.size]
                                                         previewStyle = prev
-                                                        onSelectAnswerStyle?.invoke(prev)
+                                                        onSelectAnswerStyle(prev)
                                                     },
                                                 contentAlignment = Alignment.Center,
                                             ) {
@@ -239,7 +239,7 @@ internal fun VivoIncomingCallViewport(
                                                     .clickable {
                                                         val next = allStyles[(currentIdx + 1) % allStyles.size]
                                                         previewStyle = next
-                                                        onSelectAnswerStyle?.invoke(next)
+                                                        onSelectAnswerStyle(next)
                                                     },
                                                 contentAlignment = Alignment.Center,
                                             ) {

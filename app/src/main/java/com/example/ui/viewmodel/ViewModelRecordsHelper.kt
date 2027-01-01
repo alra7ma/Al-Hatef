@@ -6,10 +6,8 @@ import com.example.data.local.AutomationRuleEntity
 import com.example.data.local.BlockedRuleEntity
 import com.example.data.local.CallLogFlagEntity
 import com.example.data.local.CallNoteEntity
-import com.example.data.local.CallScriptEntity
 import com.example.data.local.CampaignItemEntity
 import com.example.data.local.ContactMetaEntity
-import com.example.data.local.CustomGroupEntity
 import com.example.data.local.EmergencyCardEntity
 import com.example.data.local.LocalContactEntity
 import com.example.data.local.QuickReplyEntity
@@ -459,51 +457,24 @@ internal class ViewModelRecordsHelper(
 
     fun deleteAutomationRule(id: Long) { scope.launch { dao.deleteAutomationRule(id) } }
 
-    fun addCampaignItem(name: String, phone: String, campaignName: String) {
-        val cleanPhone = ArabicPhoneUtils.cleanDialInput(phone)
-        if (cleanPhone.isBlank()) return
-        val cleanName = name.trim().ifBlank { cleanPhone }
-        val cleanCampaign = campaignName.trim().ifBlank { "حملة المتابعة" }
-        scope.launch {
-            dao.upsertCampaignItem(CampaignItemEntity(campaignName = cleanCampaign, contactName = cleanName, phoneNumber = cleanPhone))
-            onMessage("تمت الإضافة لقائمة الاتصال")
-        }
-    }
+    fun addCampaignItem(name: String, phone: String, campaignName: String) =
+        scope.addCampaignItemRecord(dao, name, phone, campaignName, onMessage)
 
-    fun updateCampaignStatus(item: CampaignItemEntity, status: String, note: String) {
-        scope.launch {
-            dao.upsertCampaignItem(
-                item.copy(status = status, attempts = item.attempts + 1, note = note, updatedAt = System.currentTimeMillis())
-            )
-        }
-    }
+    fun updateCampaignStatus(item: CampaignItemEntity, status: String, note: String) =
+        scope.updateCampaignStatusRecord(dao, item, status, note)
 
     fun deleteCampaignItem(id: Long) { scope.launch { dao.deleteCampaignItem(id) } }
 
-    fun saveEmergencyCard(card: EmergencyCardEntity) {
-        scope.launch {
-            dao.upsertEmergencyCard(card)
-            onMessage("تم حفظ بطاقة الطوارئ الطبية")
-        }
-    }
+    fun saveEmergencyCard(card: EmergencyCardEntity) =
+        scope.saveEmergencyCardRecord(dao, card, onMessage)
 
-    fun addCustomGroup(name: String, colorHex: String, preferredSim: Int) {
-        if (name.isBlank()) return
-        scope.launch {
-            dao.upsertCustomGroup(CustomGroupEntity(name = name.trim(), colorHex = colorHex, preferredSim = preferredSim))
-            onMessage("تم إنشاء المجموعة")
-        }
-    }
+    fun addCustomGroup(name: String, colorHex: String, preferredSim: Int) =
+        scope.addCustomGroupRecord(dao, name, colorHex, preferredSim, onMessage)
 
     fun deleteCustomGroup(id: Long) { scope.launch { dao.deleteCustomGroup(id) } }
 
-    fun addCallScript(title: String, body: String, category: String) {
-        if (title.isBlank() || body.isBlank()) return
-        scope.launch {
-            dao.upsertCallScript(CallScriptEntity(title = title.trim(), body = body.trim(), category = category))
-            onMessage("تم حفظ نص المكالمة")
-        }
-    }
+    fun addCallScript(title: String, body: String, category: String) =
+        scope.addCallScriptRecord(dao, title, body, category, onMessage)
 
     fun deleteCallScript(id: Long) { scope.launch { dao.deleteCallScript(id) } }
 }
