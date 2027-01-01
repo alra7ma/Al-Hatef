@@ -84,6 +84,7 @@ import com.example.data.model.AppSettings
 import com.example.data.model.CallDirection
 import com.example.data.model.CallFilter
 import com.example.data.model.CallLogEntry
+import com.example.data.model.ContactEntry
 import com.example.data.model.SwipeAction
 import com.example.data.model.visibleRecentsFilters
 import com.example.ui.components.AppScreenHeader
@@ -108,6 +109,8 @@ import com.example.util.ArabicPhoneUtils
 @Composable
 fun RecentsScreen(
     logs: List<CallLogEntry>,
+    topContacts: List<Pair<String, Pair<Int, Long>>> = emptyList(),
+    contacts: List<ContactEntry> = emptyList(),
     hasPermission: Boolean,
     isDefaultDialer: Boolean = true,
     onRequestDialerRole: () -> Unit = {},
@@ -283,6 +286,9 @@ fun RecentsScreen(
                 showClearButton = settings.recentsShowSearchClear,
                 modifier = Modifier.padding(vertical = 4.dp),
             )
+        }
+        if (topContacts.isNotEmpty() && effectiveQuery.isBlank()) {
+            MostContactedStrip(topContacts, contacts, logs, settings.defaultSim, onCall, Modifier.padding(top = 4.dp, bottom = 2.dp))
         }
 
         // Filter Chips

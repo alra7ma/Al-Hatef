@@ -15,11 +15,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Call
-import androidx.compose.material.icons.filled.LocalHospital
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Button
@@ -94,7 +92,6 @@ fun FavoritesScreen(
         if (speedPage < 1) speedPage = 1
     }
     val speedMap = remember(speedDial, speedPage) { speedDial.filter { it.page == speedPage }.associateBy { it.slot } }
-    val contactsByName = remember(contacts) { contacts.associateBy { it.displayName } }
     val contactsBySuffix = remember(contacts) {
         val m = HashMap<String, ContactEntry>(contacts.size * 2)
         for (c in contacts) {
@@ -102,20 +99,6 @@ fun FavoritesScreen(
             if (k.length >= 7) m.putIfAbsent(k, c)
         }
         m
-    }
-    val topNumbersByLabel = remember(stats.topContacts, callLogs) {
-        val needed = stats.topContacts.take(6).mapTo(HashSet()) { it.first }
-        val out = HashMap<String, String>(needed.size)
-        if (needed.isNotEmpty()) {
-            for (log in callLogs) {
-                val n = log.cachedName
-                if (n != null && n in needed && n !in out) {
-                    out[n] = log.number
-                    if (out.size == needed.size) break
-                }
-            }
-        }
-        out
     }
 
     var editingSlot by remember { mutableIntStateOf(-1) }
@@ -179,50 +162,11 @@ fun FavoritesScreen(
             }
         }
 
-        // SOS Banner
-        item(key = "fav_sos") {
-            Card(
-                onClick = onOpenEmergency,
-                shape = AppCardShape,
-                border = appCardBorder(alpha = 0.35f),
-                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-                colors = CardDefaults.cardColors(containerColor = CallMissedRed.copy(alpha = 0.10f)),
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Surface(shape = RoundedCornerShape(14.dp), color = CallMissedRed, modifier = Modifier.size(44.dp)) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Default.LocalHospital, contentDescription = null, tint = Color.White)
-                        }
-                    }
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("بطاقة الطوارئ الطبية", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                        Text(
-                            if (emergencyCard?.contact1Phone?.isNotBlank() == true) "جهة الطوارئ: ${emergencyCard.contact1Name}"
-                            else "أضف فصيلة الدم وأرقام العائلة للطوارئ",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    if (emergencyCard?.contact1Phone?.isNotBlank() == true) {
-                        Button(
-                            onClick = { onCall(emergencyCard.contact1Phone, 0) },
-                            colors = ButtonDefaults.buttonColors(containerColor = CallMissedRed),
-                        ) { Text("اتصال") }
-                    }
-                }
-            }
-        }
-
         // Favorites Cards
         if (favorites.isNotEmpty()) {
             item(key = "fav_section_hdr") { SectionHeaderRow("جهات الاتصال المفضلة (${favorites.size})") }
             item(key = "fav_cards_row") {
+                val anyHasExtra = remember(favorites) { favorites.any { extraNumbersLabel(it.numbers.size) != null } }
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     items(favorites, key = { it.id }) { c ->
                         Card(
@@ -255,8 +199,11 @@ fun FavoritesScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
                                 )
-                                extraNumbersLabel(c.numbers.size)?.let { lbl ->
-                                    Text(lbl, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, maxLines = 1)
+                                val extraLbl = extraNumbersLabel(c.numbers.size)
+                                if (extraLbl != null) {
+                                    Text(extraLbl, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, maxLines = 1)
+                                } else if (anyHasExtra) {
+                                    Text(" ", style = MaterialTheme.typography.labelSmall, maxLines = 1)
                                 }
                                 Surface(
                                     onClick = { onOpenContact(c) },
@@ -278,6 +225,7 @@ fun FavoritesScreen(
                     item(key = "fav_add_card") {
                         AddFavoriteCard(
                             elderlyMode = settings.elderlyMode,
+                            reserveExtraLine = anyHasExtra,
                             onClick = { showFavoritePicker = true },
                         )
                     }
@@ -309,48 +257,6 @@ fun FavoritesScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                    }
-                }
-            }
-        }
-
-        // Most Contacted
-        if (stats.topContacts.isNotEmpty()) {
-            item(key = "top_hdr") { SectionHeaderRow("الأكثر تواصلاً") }
-            item(key = "top_row") {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    itemsIndexed(stats.topContacts.take(6), key = { idx, item -> "top_${idx}_${item.first}" }) { _, (label, pair) ->
-                        val matchedContact = contactsByName[label] ?: topNumbersByLabel[label]?.let { num ->
-                            val k = ArabicPhoneUtils.digitsOnly(num).takeLast(9)
-                            if (k.length >= 7) contactsBySuffix[k] else null
-                        }
-                        val fallbackPhone = remember(label) { ArabicPhoneUtils.looksLikePhoneNumber(label) ?: label }
-                        val resolvedNumber = matchedContact?.primaryNumber ?: topNumbersByLabel[label] ?: fallbackPhone
-                        val resolvedSim = matchedContact?.preferredSim ?: settings.defaultSim
-                        val looksLikePhone = remember(label) { ArabicPhoneUtils.looksLikePhoneNumber(label) != null }
-                        Card(
-                            onClick = { onCall(resolvedNumber, resolvedSim) },
-                            shape = RoundedCornerShape(18.dp),
-                            border = appCardBorder(alpha = 0.35f),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                            modifier = Modifier.width(172.dp),
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                ContactAvatar(label, matchedContact?.photoUri, size = 38.dp)
-                                Column(modifier = Modifier.weight(1f)) {
-                                    if (looksLikePhone) {
-                                        LtrPhoneText(label, style = MaterialTheme.typography.titleSmall, maxLines = 1)
-                                    } else {
-                                        CopyableText(label, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    }
-                                    Text("${pair.first} مكالمة", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                            }
-                        }
                     }
                 }
             }
@@ -414,7 +320,12 @@ fun FavoritesScreen(
                 speedPage = (maxPages + 1).coerceAtMost(10)
             },
             onRequestRenamePage = { renamingPage = it },
-            onRequestDeletePage = { deletingPage = it },
+            onRequestDeletePage = { target ->
+                if (maxPages > 1 && speedDial.none { it.page == target && it.phoneNumber.isNotBlank() }) {
+                    if (speedPage >= target) speedPage = (speedPage - 1).coerceAtLeast(1)
+                    onDeleteFavoritePage(target)
+                } else deletingPage = target
+            },
             onCall = onCall,
             onEditSlot = { slot, existing ->
                 editingSlot = slot

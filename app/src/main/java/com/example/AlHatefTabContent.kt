@@ -133,7 +133,8 @@ internal fun AlHatefTabContent(
                 onVerify = { pin -> viewModel.verifyPin(pin) },
             )
         } else RecentsScreen(
-            logs = allCallLogs, hasPermission = hasCallLogPerm,
+            logs = allCallLogs, topContacts = stats.topContacts, contacts = allContacts,
+            hasPermission = hasCallLogPerm,
             isDefaultDialer = isDefaultDialer, onRequestDialerRole = requestDialerRole,
             filter = recentsFilter, query = recentsQuery, settings = settings,
             onRequestPermission = onLaunchPermissions,

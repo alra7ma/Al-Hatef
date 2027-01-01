@@ -23,8 +23,9 @@ class ToolsHubStateTest {
             quickRepliesCount = 6,
             ussdCount = 7,
         )
-        assertEquals(10, tiles.size)
+        assertEquals(11, tiles.size)
         assertTrue(tiles.any { it.dest == ToolsDestination.CALL_RECORDINGS })
+        assertTrue(tiles.any { it.dest == ToolsDestination.EMERGENCY_CARD })
         val disabledAnnounce = tiles.first { it.dest == ToolsDestination.CALLER_ANNOUNCEMENT }
         assertTrue(disabledAnnounce.subtitle.contains("متوقف"))
         val crm = tiles.first { it.dest == ToolsDestination.CRM_QUEUE }
@@ -45,7 +46,7 @@ class ToolsHubStateTest {
             announceRepeatCount = 2,
             announceSpeechRate = 1.2f,
         )
-        assertEquals(10, withAnnounce.size)
+        assertEquals(11, withAnnounce.size)
         val announceTile = withAnnounce.first { it.dest == ToolsDestination.CALLER_ANNOUNCEMENT }
         assertTrue(announceTile.subtitle.contains("مرتان") && announceTile.subtitle.contains("1.2"))
         val filtered = filterToolTiles(withAnnounce, "نطق")

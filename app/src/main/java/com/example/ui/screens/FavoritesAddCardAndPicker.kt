@@ -44,6 +44,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.material3.minimumInteractiveComponentSize
+import com.example.ui.components.appCardBorder
 import com.example.data.model.ContactEntry
 import com.example.ui.components.AppCardShape
 import com.example.ui.components.ContactAvatar
@@ -56,29 +58,26 @@ internal fun AddFavoriteCard(
     elderlyMode: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    reserveExtraLine: Boolean = false,
 ) {
     val cardWidth = if (elderlyMode) 152.dp else 124.dp
-    val minHeight = if (elderlyMode) 196.dp else 174.dp
-    val iconBadgeSize = if (elderlyMode) 64.dp else 54.dp
+    val iconBadgeSize = if (elderlyMode) 68.dp else 54.dp
 
     Card(
         onClick = onClick,
         modifier = modifier
             .width(cardWidth)
-            .heightIn(min = minHeight)
             .testTag("add_favorite_card"),
         shape = AppCardShape,
-        border = BorderStroke(1.2.dp, FavoriteGold.copy(alpha = 0.55f)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        border = appCardBorder(alpha = 0.4f),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = minHeight)
-                .padding(horizontal = 10.dp, vertical = 14.dp),
+                .padding(horizontal = 10.dp, vertical = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
+            verticalArrangement = Arrangement.spacedBy(5.dp),
         ) {
             Surface(
                 shape = CircleShape,
@@ -99,7 +98,7 @@ internal fun AddFavoriteCard(
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center,
-                maxLines = 2,
+                maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
@@ -109,6 +108,27 @@ internal fun AddFavoriteCard(
                 textAlign = TextAlign.Center,
                 maxLines = 1,
             )
+            if (reserveExtraLine) {
+                Text(
+                    text = " ",
+                    style = MaterialTheme.typography.labelSmall,
+                    maxLines = 1,
+                )
+            }
+            Surface(
+                onClick = onClick,
+                shape = RoundedCornerShape(50),
+                color = MaterialTheme.colorScheme.primaryContainer,
+                modifier = Modifier.minimumInteractiveComponentSize(),
+            ) {
+                Text(
+                    text = "إضافة",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                )
+            }
         }
     }
 }

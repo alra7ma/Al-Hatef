@@ -8,6 +8,7 @@ import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.BusinessCenter
 import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.CleaningServices
+import androidx.compose.material.icons.outlined.LocalHospital
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.NoteAlt
 import androidx.compose.material.icons.outlined.QrCode2
@@ -172,6 +173,17 @@ internal fun buildToolTiles(
             category = "الأتمتة والهوية",
             icon = Icons.Outlined.QrCode2,
             tint = SalmonPrimary,
+        ),
+    )
+    add(
+        ToolTile(
+            dest = ToolsDestination.EMERGENCY_CARD,
+            title = "بطاقة الطوارئ الطبية",
+            subtitle = "فصيلة الدم وأرقام الطوارئ SOS",
+            keywords = "طوارئ طبي اسعاف فصيلة دم sos emergency",
+            category = "الأتمتة والهوية",
+            icon = Icons.Outlined.LocalHospital,
+            tint = CallMissedRed,
         ),
     )
     add(
